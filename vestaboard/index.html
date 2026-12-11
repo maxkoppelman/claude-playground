@@ -93,22 +93,6 @@ label.f>input,label.f>select,label.f>textarea{margin-top:5px;color:var(--ink)}
 .conn{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
 .conn i{width:9px;height:9px;border-radius:50%;background:var(--mute)}
 .conn.ok i{background:var(--ok);box-shadow:0 0 0 4px #2e9e5b22}.conn.bad i{background:var(--acc);box-shadow:0 0 0 4px #e4382c22}
-@media (max-width:880px){
-  body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
-  .stage{padding-top:calc(14px + env(safe-area-inset-top))}
-  .side{position:fixed!important;top:auto!important;bottom:0;left:0;right:0;height:auto!important;padding:6px 6px calc(6px + env(safe-area-inset-bottom))!important;border-top:1px solid var(--line);border-bottom:0!important;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
-  .nav button{flex-direction:column;gap:3px!important;min-height:54px;min-width:68px;padding:4px 6px!important;font-size:11px;justify-content:center;text-align:center}
-  .nav button svg{width:22px;height:22px}
-  .nav button[aria-current=page]{box-shadow:none;border-color:transparent;background:var(--panel2)}
-  .side-foot{display:none!important}
-  #toasts{bottom:calc(84px + env(safe-area-inset-bottom))!important}
-  .app{grid-template-columns:minmax(0,1fr)}
-  .side{position:sticky;height:auto;flex-direction:row;align-items:center;padding:8px 10px;border-right:0;border-bottom:1px solid var(--line);gap:8px}
-  .brand,.side-foot .btn{display:none}
-  .nav{flex-direction:row;overflow-x:auto;scrollbar-width:none}
-  .nav button{flex:none;gap:7px;padding:0 10px}
-  .side-foot{margin:0;padding:0}.conn span{display:none}
-}
 </style>
 <div class="app">
 <aside class="side" aria-label="Sections">
@@ -152,18 +136,19 @@ label.f>input,label.f>select,label.f>textarea{margin-top:5px;color:var(--ink)}
 </style>
 <section class="stage" aria-label="Board editor">
   <div id="previewNote" hidden style="margin-bottom:14px;padding:12px 16px;border-radius:13px;background:#e4382c;color:#fff;font-size:14.5px;font-weight:500">You're looking at a preview, which can't connect to your board. Open the app from its web address instead.</div>
-  <div class="board" id="board" tabindex="0" aria-label="Board editor: 3 rows of 15 tiles. Click a tile and type to write on it."></div>
+  <div class="boardwrap"><div class="board" id="board" tabindex="0" aria-label="Board editor: 3 rows of 15 tiles. Click a tile and type to write on it."></div><input id="ghost" aria-hidden="true" tabindex="-1" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next"></div>
   <div class="toolbar">
     <div class="seg" id="tools" role="group" aria-label="Tool"></div>
     <div class="pal" id="pal" role="group" aria-label="Colour"></div>
     <div class="spacer"></div>
-    <button class="ib" id="undoBtn" title="Undo (Ctrl/⌘ Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-    <button class="ib" id="redoBtn" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
-    <button class="ib" id="clearBtn" title="Clear the board" aria-label="Clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+    <button class="ib" id="undoBtn" title="Undo (Ctrl/⌘ Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span class="lbl">Undo</span></button>
+    <button class="ib" id="redoBtn" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span class="lbl">Redo</span></button>
+    <button class="ib" id="clearBtn" title="Clear the board" aria-label="Clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="lbl">Clear</span></button>
   </div>
   <div class="statusbar">
-    <span id="qStat">Click a tile and start typing, or pick a colour and paint.</span>
+    <span id="qStat">Tap a tile and type, or pick a colour and paint.</span>
     <div class="nowbox" id="nowBox" title="Load what's on the board into the editor"><div class="mini" id="nowMini"></div><div><div style="color:var(--ink);font-weight:600;font-size:13px">On the board now</div><div id="nowMeta">Checking…</div></div></div>
+    <button class="btn phone-edit" id="editBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>Edit</button>
     <button class="btn pri send" id="sendBtn" title="Send (Ctrl/⌘ Enter)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg><span id="sendLab">Send to board</span></button>
   </div>
 </section>
@@ -189,6 +174,7 @@ label.f>input,label.f>select,label.f>textarea{margin-top:5px;color:var(--ink)}
   <form class="quick" id="quickForm"><input id="quickMsg" placeholder="Type a message, press Enter, and it's on the board" autocomplete="off" aria-label="Quick message"><button class="btn pri">Send</button></form>
   <h2>One-tap status</h2>
   <div class="chips" id="statusChips"></div>
+  <div class="phone-only"><h2>Everything</h2><div class="jump" id="homeJump"></div></div>
   <h2>At a glance</h2>
   <div class="cards3">
     <div class="card"><h3 style="margin-top:0">Coming up</h3><div class="upnext" id="homeNext"></div></div>
@@ -212,7 +198,7 @@ kbd{font:600 12px Inter,sans-serif;padding:2px 6px;border-radius:6px;border:1px 
 .bgs .mini{padding:3px;gap:1px}.bgs .mini i{border-radius:1px}
 </style>
 <section class="view" id="v-compose" hidden>
-  <div class="vhead"><div><h1>Compose</h1><p class="lede">Write a message and it wraps across the three rows as you type. You can also click any tile and type right on the board.</p></div></div>
+  <div class="vhead"><div><h1>Board</h1><p class="lede">Write a message and it wraps across the three rows as you type. You can also click any tile and type right on the board.</p></div></div>
   <div class="two">
     <div>
       <label class="f" for="msg">Message</label>
@@ -224,14 +210,14 @@ kbd{font:600 12px Inter,sans-serif;padding:2px 6px;border-radius:6px;border:1px 
         <label class="chk"><input type="checkbox" id="keepColors" checked> Keep colour tiles behind text</label>
       </div>
     </div>
-    <div class="card tips"><h3 style="margin-top:0">Working the board</h3><ul>
+    <details class="card tips" id="tipsBox"><summary><h3 style="margin:0;display:inline">How to use the board</h3></summary><ul>
       <li><b>Type</b>: click a tile and type. Arrows move, <kbd>Enter</kbd> jumps to the next row, <kbd>Backspace</kbd> erases. Paste works too.</li>
       <li><b>Paint</b>: pick a colour, then click or drag across tiles.</li>
       <li><b>Fill</b>: floods every touching tile of the same kind with the colour.</li>
       <li><b>Erase</b>: drag to blank tiles out.</li>
       <li><kbd>Ctrl/⌘</kbd> <kbd>Enter</kbd> sends. <kbd>Ctrl/⌘</kbd> <kbd>Z</kbd> undoes.</li>
       <li>Letters, numbers and <code>! @ # $ ( ) - + &amp; = ; : ' " % , . / ? °</code> are on the flaps. Anything else is skipped.</li>
-    </ul></div>
+    </ul></details>
   </div>
   <h2>Backgrounds</h2>
   <p class="meta" style="margin:-4px 0 12px">Fills the empty tiles behind your text. Letters stay put.</p>
@@ -457,6 +443,8 @@ kbd{font:600 12px Inter,sans-serif;padding:2px 6px;border-radius:6px;border:1px 
 </section>
 </main>
 </div>
+<nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
+<dialog id="moreSheet" class="sheet"><div class="sheethead"><h2 style="margin:0">All sections</h2><button class="ib" id="moreClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="jump" id="moreGrid"></div><div class="conn" id="conn2" style="margin-top:14px"><i></i><span>Connecting…</span></div></dialog>
 
 <style>
 #toasts{position:fixed;right:18px;bottom:18px;display:grid;gap:8px;z-index:50;max-width:min(420px,calc(100vw - 36px))}
@@ -470,6 +458,126 @@ dialog::backdrop{background:#0008}
 dialog table{width:100%;border-collapse:collapse;font-size:14px}
 dialog td{padding:8px 0;border-bottom:1px solid var(--line)}
 dialog td:first-child{white-space:nowrap;padding-right:16px}
+</style>
+<style>
+/* ---------- shared bits used by the phone layout ---------- */
+.boardwrap{position:relative}
+#ghost{position:absolute;left:8px;top:8px;width:2px;height:2px;opacity:0;border:0;padding:0;min-height:0;font-size:16px;pointer-events:none;caret-color:transparent;background:transparent}
+.lbl{display:none}
+.phone-edit,.phone-only,.tabbar{display:none}
+.tips summary{cursor:pointer;list-style:none}
+.tips summary::-webkit-details-marker{display:none}
+.tips summary::after{content:"+";float:right;font-weight:700;color:var(--mute)}
+.tips[open] summary::after{content:"–"}
+.tips[open] summary{margin-bottom:6px}
+.jump{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr));gap:10px}
+.jump button{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--panel);cursor:pointer;min-height:64px;box-shadow:var(--shadow)}
+.jump .ji{grid-row:1/3;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--panel2)}
+.jump .ji svg{width:22px;height:22px}
+.jump b{font-size:15px}
+.jump span:last-child{font-size:12.5px;color:var(--mute)}
+.jump button:nth-child(6n+1) .ji{color:#e4382c}.jump button:nth-child(6n+2) .ji{color:#f08a24}.jump button:nth-child(6n+3) .ji{color:#c99a14}.jump button:nth-child(6n+4) .ji{color:#2e9e5b}.jump button:nth-child(6n+5) .ji{color:#2f6fd6}.jump button:nth-child(6n+6) .ji{color:#7b4bc4}
+.sheet{padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-width:640px}
+.sheethead{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.sheet .jump{grid-template-columns:1fr 1fr}
+
+@media (max-width:880px){
+  body{font-size:15.5px;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  .phone-only{display:block}
+  /* bottom tab bar */
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 84%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);border-top:1px solid var(--line)}
+  .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;border:0;background:none;color:var(--mute);font-size:11px;font-weight:600;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .tabbar button svg{width:24px;height:24px}
+  .tabbar button[aria-current]{color:var(--ink)}
+  .tabbar button[aria-current] svg{color:var(--acc)}
+  #toasts{left:12px;right:12px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:none}
+  .sheet{margin:auto 0 0;width:100%;max-width:none;border-radius:22px 22px 0 0;border-bottom:0;max-height:88vh;overflow:auto}
+  .sheet[open]{animation:sheetin .25s ease}
+  @keyframes sheetin{from{transform:translateY(40px);opacity:.3}}
+
+  /* the board stays pinned on top, compact, everywhere except the Board tab */
+  .stage{position:sticky;top:0;z-index:30;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+  .board{padding:9px;gap:3px;border-radius:14px;box-shadow:0 18px 30px -22px #000c}
+  .tile{border-radius:3px;font-size:clamp(11px,3.4vw,22px)}
+  body:not([data-view=compose]) .toolbar,body:not([data-view=compose]) #qStat,body:not([data-view=compose]) .nowbox{display:none}
+  body:not([data-view=compose]) .phone-edit{display:inline-flex;flex:1 1 0;min-height:44px}
+  body:not([data-view=compose]) .statusbar{margin-top:10px;flex-wrap:nowrap}
+  body:not([data-view=compose]) .send{flex:2 1 0;min-height:44px}
+  body[data-view=compose] .stage{position:static;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border:0}
+  /* Board tab: full-width, thumb-sized tools */
+  .toolbar{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+  .toolbar .seg{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr)}
+  .toolbar .seg button{justify-content:center;min-height:42px;flex-direction:column;gap:2px;font-size:12px}
+  .toolbar .pal{grid-column:1/-1;display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+  .toolbar .sw{width:100%;height:40px;border-radius:10px}
+  .toolbar .spacer{display:none}
+  .toolbar .ib{width:100%;height:44px;display:flex;gap:6px;justify-content:center;align-items:center}
+  .lbl{display:inline;font-size:13.5px;font-weight:500}
+  .statusbar{gap:10px}
+  #qStat{flex:1 1 100%;font-size:13px}
+  .nowbox{flex:1 1 100%}
+  .nowbox .mini{width:120px}
+  .send{flex:1 1 100%;min-height:50px;font-size:16px}
+
+  /* sections: tighter, less text */
+  .view{padding:16px 14px 28px}
+  .vhead{margin:0 0 14px;padding-top:4px;border-top:0;gap:10px}
+  .vhead h1{font-size:28px}
+  .lede{display:none}
+  #v-home .vhead .lede{display:none}
+  h2{font-size:18px;margin:24px 0 10px}
+  .row{gap:8px}
+  .row>.f{flex:1 1 130px}
+  .btn{min-height:44px}
+  .btn.sm{min-height:40px;font-size:14px}
+  .chip{min-height:42px}
+  .card{border-radius:18px;padding:14px}
+  .quick{margin-top:6px}
+  .quick input{min-height:54px}
+  #statusChips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #statusChips .chip{justify-content:flex-start;min-height:48px;border-radius:14px}
+  #homeTry{display:none}
+  #homeTry,#homeTry+*{display:none}
+  .cards3>.card:last-child{display:none}
+  /* templates: two per row */
+  #tplGrid{grid-template-columns:1fr 1fr;gap:10px}
+  #tplGrid .card{padding:9px}
+  #tplGrid .card h3{font-size:13.5px;margin:7px 0}
+  #tplGrid .row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  #tplGrid .row .btn{min-height:38px;padding:0 6px}
+  #tplGrid .row .btn[data-act=del]{grid-column:1/-1}
+  #tplCats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
+  #tplCats .chip{flex:none}
+  #tplSearch{max-width:none!important}
+  #tplSave{width:100%}
+  #cdPresets{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:12px -14px 16px!important;padding:0 14px}
+  #cdPresets .chip,#fPresets .chip{flex:none}
+  #cdPresets .meta{display:none}
+  /* trackers */
+  .hrow .nm{flex:1 1 100%}
+  .hrow .day{flex:1 1 0;width:auto;min-width:0}
+  .hrow .num{min-width:0;flex:1 1 auto}
+  .hrow .prog{flex:1 1 100%;max-width:none;order:9}
+  /* stocks become cards */
+  .qt thead{display:none}
+  .qt tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .qt td{border:0;padding:0;text-align:left!important;white-space:normal}
+  .qt td[data-l]::before{content:attr(data-l);display:block;font-size:11.5px;color:var(--mute);margin-bottom:2px}
+  .qt .sym{font-size:20px}
+  .qt td:last-child{grid-column:2;grid-row:1;justify-self:end}
+  .qt input{width:100%}
+  .qt td[data-l="Day range"]{grid-column:1/-1}
+  /* focus + weather + fun */
+  .focuswrap{gap:10px}.focuswrap .ring{order:-1;width:min(240px,70vw)}
+  .wxhero{grid-template-columns:1fr}
+  .wxdays{grid-template-columns:1fr 1fr}
+  .sc{grid-template-columns:auto 1fr auto auto auto;gap:6px}
+  .sc select{max-width:88px}
+  .tm{grid-template-columns:auto 1fr auto}
+}
+@media (max-width:380px){.toolbar .seg button span{display:none}}
 </style>
 <div id="toasts" aria-live="polite"></div>
 <dialog id="kbd"><h2 style="margin:0 0 12px">Keyboard shortcuts</h2><table><tbody id="kbdBody"></tbody></table><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn pri" id="kbdClose">Got it</button></div></dialog>
@@ -561,7 +669,8 @@ function pushUndo(){undoS.push(clone(draft));if(undoS.length>120)undoS.shift();r
 function setDraft(g,anim=true){pushUndo();draft=clone(g);render(anim)}
 function undo(){if(!undoS.length)return;redoS.push(clone(draft));draft=undoS.pop();render();updUndo()}
 function redo(){if(!redoS.length)return;undoS.push(clone(draft));draft=redoS.pop();render();updUndo()}
-function showCursor(){const on=tool==='type'&&document.activeElement===boardEl;tiles.forEach((t,i)=>t.classList.toggle('cur',on&&i===cur))}
+const ghost=$('ghost');const boardActive=()=>document.activeElement===boardEl||document.activeElement===ghost;
+function showCursor(){const on=tool==='type'&&boardActive();tiles.forEach((t,i)=>t.classList.toggle('cur',on&&i===cur))}
 const TOOLS=[['type','Type'],['paint','Paint'],['fill','Fill'],['erase','Erase']];
 $('tools').innerHTML=TOOLS.map(([id,n])=>`<button type="button" data-tool="${id}" aria-pressed="${id===tool}" title="${n}">${ICONS[id]}<span>${n}</span></button>`).join('');
 function setTool(t){tool=t;[...$('tools').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));boardEl.dataset.tool=t;showCursor()}
@@ -572,7 +681,9 @@ $('pal').onclick=e=>{const b=e.target.closest('.sw');if(!b)return;brush=+b.datas
 function tileAt(e){const el=document.elementFromPoint(e.clientX,e.clientY);const t=el&&el.closest&&el.closest('.tile');return t&&boardEl.contains(t)?+t.dataset.i:-1}
 function dab(i){const y=Math.floor(i/C),x=i%C;const code=tool==='erase'?0:brush;if(draft[y][x]!==code){draft[y][x]=code;flipTo(tiles[i],code,true,0)}}
 function flood(i,code){const y0=Math.floor(i/C),x0=i%C,from=draft[y0][x0];if(from===code)return;const st=[[y0,x0]];while(st.length){const [y,x]=st.pop();if(y<0||y>=R||x<0||x>=C||draft[y][x]!==from)continue;draft[y][x]=code;st.push([y+1,x],[y-1,x],[y,x+1],[y,x-1])}}
-boardEl.addEventListener('pointerdown',e=>{const i=tileAt(e);if(i<0)return;e.preventDefault();boardEl.focus({preventScroll:true});
+let lastPT='mouse';
+boardEl.addEventListener('click',()=>{if(tool==='type'&&lastPT!=='mouse'&&document.activeElement!==ghost){ghost.value=' ';ghost.focus({preventScroll:true})}});
+boardEl.addEventListener('pointerdown',e=>{lastPT=e.pointerType;const i=tileAt(e);if(i<0)return;e.preventDefault();if(e.pointerType!=='mouse'&&tool==='type'){ghost.value=' ';ghost.focus({preventScroll:true})}else boardEl.focus({preventScroll:true});
   if(tool==='type'){cur=i;showCursor();return}
   pushUndo();if(tool==='fill'){flood(i,brush);render();return}
   painting=true;try{boardEl.setPointerCapture(e.pointerId)}catch(_){}dab(i)});
@@ -581,20 +692,29 @@ addEventListener('pointerup',()=>{painting=false});
 boardEl.addEventListener('focus',showCursor);boardEl.addEventListener('blur',showCursor);
 function typeUndo(){if(!typing){pushUndo();typing=true}clearTimeout(typT);typT=setTimeout(()=>typing=false,1200)}
 function putChar(c){const y=Math.floor(cur/C),x=cur%C;typeUndo();draft[y][x]=CH[c];flipTo(tiles[cur],CH[c],true,0);cur=Math.min(R*C-1,cur+1);showCursor()}
+function boardKey(k){
+  const y=Math.floor(cur/C),x=cur%C;
+  if(k==='Escape'){boardEl.blur();ghost.blur();return true}
+  if(k.length===1){const c=k.toUpperCase();if(c in CH){putChar(c);return true}return false}
+  const mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-C,ArrowDown:C}[k];
+  if(mv!=null){cur=Math.max(0,Math.min(R*C-1,cur+mv));showCursor();return true}
+  if(k==='Backspace'){typeUndo();if(!(draft[y][x]&&x===C-1))cur=Math.max(0,cur-1);draft[Math.floor(cur/C)][cur%C]=0;flipTo(tiles[cur],0,true,0);showCursor();return true}
+  if(k==='Delete'){typeUndo();draft[y][x]=0;flipTo(tiles[cur],0,true,0);return true}
+  if(k==='Enter'){cur=((y+1)%R)*C;showCursor();return true}
+  if(k==='Home'){cur=y*C;showCursor();return true}
+  if(k==='End'){cur=y*C+C-1;showCursor();return true}
+  return false}
 boardEl.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key;
-  if(k==='Escape'){boardEl.blur();return}
-  if(tool!=='type'){if(k.length===1&&k.toUpperCase() in CH)setTool('type');else return}
-  const y=Math.floor(cur/C),x=cur%C;
-  if(k.length===1){const c=k.toUpperCase();if(c in CH){e.preventDefault();putChar(c)}return}
-  const mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-C,ArrowDown:C}[k];
-  if(mv!=null){e.preventDefault();cur=Math.max(0,Math.min(R*C-1,cur+mv));showCursor();return}
-  if(k==='Backspace'){e.preventDefault();typeUndo();if(!(draft[y][x]&&x===C-1))cur=Math.max(0,cur-1);const yy=Math.floor(cur/C),xx=cur%C;draft[yy][xx]=0;flipTo(tiles[cur],0,true,0);showCursor();return}
-  if(k==='Delete'){e.preventDefault();typeUndo();draft[y][x]=0;flipTo(tiles[cur],0,true,0);return}
-  if(k==='Enter'){e.preventDefault();cur=((y+1)%R)*C;showCursor();return}
-  if(k==='Home'){e.preventDefault();cur=y*C;showCursor();return}
-  if(k==='End'){e.preventDefault();cur=y*C+C-1;showCursor()}
-});
+  if(tool!=='type'){if(k.length===1&&k.toUpperCase() in CH)setTool('type');else if(k!=='Escape')return}
+  if(boardKey(k))e.preventDefault()});
+// phones: a hidden input brings up the keyboard and feeds keys to the board
+ghost.addEventListener('beforeinput',e=>{if(!e.cancelable)return;e.preventDefault();const t=e.inputType;
+  if(t==='insertText'||t==='insertReplacementText'){for(const ch of (e.data||''))boardKey(ch)}
+  else if(t==='deleteContentBackward')boardKey('Backspace');else if(t==='insertLineBreak'||t==='insertParagraph')boardKey('Enter');ghost.value=' '});
+ghost.addEventListener('input',()=>{const v=ghost.value;if(v.length===0)boardKey('Backspace');else for(const ch of v.slice(1))boardKey(ch);ghost.value=' '});
+ghost.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Escape','Home','End','Delete','Enter'].includes(e.key)){e.preventDefault();boardKey(e.key)}});
+ghost.addEventListener('focus',showCursor);ghost.addEventListener('blur',showCursor);
 boardEl.addEventListener('paste',e=>{const t=(e.clipboardData||window.clipboardData).getData('text');if(!t)return;e.preventDefault();
   if(/^\s*\[\s*\[/.test(t)){try{const g=JSON.parse(t);if(Array.isArray(g)&&g.length===R&&g.every(r=>r.length===C)){setDraft(g);toast('Pasted a layout onto the board');return}}catch(_){}}
   setTool('type');for(const ch of t.toUpperCase()){if(ch==='\n'){cur=Math.min(R*C-1,(Math.floor(cur/C)+1)*C);continue}if(ch in CH)putChar(ch)}});
@@ -611,7 +731,7 @@ function why(e,what){const m=String(e&&e.message||e);
   if(e instanceof TypeError||/fetch|network|load failed/i.test(m))return `Couldn't ${what}: this window can't reach Vestaboard. Open the downloaded file in Chrome (not a preview) and check no ad blocker is blocking rw.vestaboard.com.`;
   if(/^40[13]/.test(m))return `Couldn't ${what}: Vestaboard rejected the API key. Paste your current key in Settings.`;
   return `Couldn't ${what}: ${m}`}
-function setConn(ok,msg){const c=$('conn');c.className='conn '+(ok?'ok':'bad');c.lastChild.textContent=ok?'Board connected':'Board unreachable';c.title=msg||''}
+function setConn(ok,msg){for(const c of [$('conn'),$('conn2')]){if(!c)continue;c.className='conn '+(ok?'ok':'bad');c.lastChild.textContent=ok?'Board connected':'Board unreachable';c.title=msg||''}}
 async function post(g){if(!key())throw new Error('401 no key');const r=await fetch(API,{method:'POST',headers:{'X-Vestaboard-Read-Write-Key':key(),'Content-Type':'application/json'},body:JSON.stringify(g)});const t=await r.text();if(!r.ok)throw new Error(r.status+' '+t.slice(0,140));return t}
 function send(g,label='Your board',opts={}){pending={g:clone(g),label,quiet:!!opts.quiet};schedule();updSendUI()}
 function schedule(){clearTimeout(qTimer);const wait=Math.max(0,lastSend+15500-Date.now());if(pending&&wait>0)$('qStat').textContent=`“${pending.label}” is queued. The board takes one message every 15 seconds.`;qTimer=setTimeout(flush,wait)}
@@ -644,12 +764,23 @@ $('histGrid').onclick=e=>{const b=e.target.closest('button');if(!b)return;const 
 $('histClear').onclick=()=>{hist=[];S.set('hist',hist);drawHist()};
 
 /* ================= navigation ================= */
-const VIEWS=[['home','Home'],['compose','Compose'],['templates','Templates'],['countdowns','Countdowns'],['trackers','Trackers'],['stocks','Stocks'],['weather','Weather'],['focus','Focus'],['fun','Fun & games'],['live','Live & schedule'],['history','History'],['settings','Settings']];
+const VIEWS=[['home','Home'],['compose','Board'],['templates','Templates'],['countdowns','Countdowns'],['trackers','Trackers'],['stocks','Stocks'],['weather','Weather'],['focus','Focus'],['fun','Fun & games'],['live','Live & schedule'],['history','History'],['settings','Settings']];
 let cv='home';
-const SHORT={'fun':'Fun','live':'Live','countdowns':'Countdown'};const narrow=matchMedia('(max-width:880px)').matches;
-$('nav').innerHTML=VIEWS.map(([id,n])=>`<button type="button" data-v="${id}">${ICONS[id]}<span>${esc(narrow&&SHORT[id]?SHORT[id]:n)}</span></button>`).join('');
+$('nav').innerHTML=VIEWS.map(([id,n])=>`<button type="button" data-v="${id}">${ICONS[id]}<span>${esc(n)}</span></button>`).join('');
 const onEnter={};
-function go(id,push=true){if(!VIEWS.some(v=>v[0]===id))id='home';cv=id;VIEWS.forEach(([v])=>{$('v-'+v).hidden=v!==id});[...$('nav').children].forEach(b=>b.toggleAttribute('aria-current',b.dataset.v===id)&&b.setAttribute('aria-current','page'));S.set('view',id);if(push&&location.hash.slice(1)!==id){try{history.replaceState(null,'','#'+id)}catch(_){}}if(onEnter[id])onEnter[id]()}
+const TAB_MAIN=['home','compose','templates','focus'];
+const TAB_LBL={home:'Home',compose:'Board',templates:'Templates',focus:'Focus'};
+const DESC={home:'Quick send and status',compose:'Write and paint',templates:'Signs and tile art',countdowns:'Days until, days since',trackers:'Habits and tallies',stocks:'Prices and alerts',weather:'Now and next 3 days',focus:'Pomodoro and timers',fun:'Dice, scoreboard, puzzles',live:'Rotate screens, daily posts',history:'Everything you sent',settings:'Key, theme, backup'};
+$('tabbar').innerHTML=TAB_MAIN.map(id=>`<button type="button" data-v="${id}">${ICONS[id]}<span>${TAB_LBL[id]}</span></button>`).join('')+`<button type="button" data-v="more">${ic('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')}<span>More</span></button>`;
+$('tabbar').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.v==='more')$('moreSheet').showModal();else go(b.dataset.v)};
+const jumpHTML=ids=>ids.map(id=>`<button type="button" data-go="${id}"><span class="ji">${ICONS[id]}</span><b>${esc((VIEWS.find(v=>v[0]===id)||[])[1]||id)}</b><span>${esc(DESC[id]||'')}</span></button>`).join('');
+$('moreGrid').innerHTML=jumpHTML(VIEWS.map(v=>v[0]).filter(id=>id!=='home'));
+$('homeJump').innerHTML=jumpHTML(['countdowns','trackers','weather','stocks','fun','live','history','settings']);
+document.addEventListener('click',e=>{const b=e.target.closest('.jump [data-go]');if(b)go(b.dataset.go)});
+$('moreClose').onclick=()=>$('moreSheet').close();
+$('moreSheet').addEventListener('click',e=>{if(e.target===$('moreSheet'))$('moreSheet').close()});
+$('editBtn').onclick=()=>go('compose');
+function go(id,push=true){if(!VIEWS.some(v=>v[0]===id))id='home';cv=id;document.body.dataset.view=id;[...$('tabbar').children].forEach(b=>b.toggleAttribute('aria-current',b.dataset.v===id||(b.dataset.v==='more'&&!TAB_MAIN.includes(id))));if($('moreSheet').open)$('moreSheet').close();if(push)scrollTo({top:0});VIEWS.forEach(([v])=>{$('v-'+v).hidden=v!==id});[...$('nav').children].forEach(b=>b.toggleAttribute('aria-current',b.dataset.v===id)&&b.setAttribute('aria-current','page'));S.set('view',id);if(push&&location.hash.slice(1)!==id){try{history.replaceState(null,'','#'+id)}catch(_){}}if(onEnter[id])onEnter[id]()}
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b){go(b.dataset.v);if(innerWidth<880)b.scrollIntoView({inline:'center',block:'nearest'})}};
 addEventListener('hashchange',()=>go(location.hash.slice(1),false));
 document.addEventListener('click',e=>{const b=e.target.closest('[data-showscreen]');if(!b)return;const s=screens().find(x=>x.id===b.dataset.showscreen);if(s)show(s.make(),s.name)});
@@ -811,7 +942,7 @@ async function refreshStocks(){if(!fhKey()){$('stkStat').textContent='';drawStoc
 function checkAlerts(s){const q=quotes[s.sym];if(!q)return;let hit=null;if(s.above&&q.c>=s.above){hit=`ABOVE $${fmtPrice(+s.above,7)}`;s.above=''}else if(s.below&&q.c<=s.below){hit=`BELOW $${fmtPrice(+s.below,7)}`;s.below=''}
   if(!hit)return;saveStk();beep(3,988);toast(`${s.sym} is ${hit.toLowerCase()}`);stopLive('Live mode paused for a price alert.');show([rainbow(0),textRow(`${s.sym.split(':').pop()} ${hit}`),rainbow(3)],`${s.sym} alert`)}
 function drawStocks(){$('stkNeedKey').hidden=!!fhKey();
-  $('stkBody').innerHTML=stocks.length?stocks.map((s,i)=>{const q=quotes[s.sym];const cls=q?(q.d>0?'up':q.d<0?'dn':''):'';return `<tr><td class="sym">${esc(s.sym)}</td><td>${q?'$'+q.c.toFixed(2):'—'}</td><td class="${cls}">${q?`${q.d>0?'+':''}${(q.d||0).toFixed(2)} (${q.d>0?'+':''}${(q.dp||0).toFixed(2)}%)`:'—'}</td><td>${q?`${q.l.toFixed(2)} – ${q.h.toFixed(2)}`:'—'}</td><td><input type="number" step="any" data-a="${i}" value="${esc(s.above||'')}" aria-label="Alert above for ${esc(s.sym)}"></td><td><input type="number" step="any" data-b="${i}" value="${esc(s.below||'')}" aria-label="Alert below for ${esc(s.sym)}"></td><td><button type="button" class="btn sm ghost" data-sdel="${i}">Remove</button></td></tr>`}).join(''):'<tr><td colspan="7" class="meta">No tickers yet.</td></tr>';
+  $('stkBody').innerHTML=stocks.length?stocks.map((s,i)=>{const q=quotes[s.sym];const cls=q?(q.d>0?'up':q.d<0?'dn':''):'';return `<tr><td class="sym">${esc(s.sym)}</td><td data-l="Price">${q?'$'+q.c.toFixed(2):'—'}</td><td data-l="Change" class="${cls}">${q?`${q.d>0?'+':''}${(q.d||0).toFixed(2)} (${q.d>0?'+':''}${(q.dp||0).toFixed(2)}%)`:'—'}</td><td data-l="Day range">${q?`${q.l.toFixed(2)} – ${q.h.toFixed(2)}`:'—'}</td><td data-l="Alert above"><input type="number" step="any" data-a="${i}" value="${esc(s.above||'')}" aria-label="Alert above for ${esc(s.sym)}"></td><td data-l="Alert below"><input type="number" step="any" data-b="${i}" value="${esc(s.below||'')}" aria-label="Alert below for ${esc(s.sym)}"></td><td><button type="button" class="btn sm ghost" data-sdel="${i}">Remove</button></td></tr>`}).join(''):'<tr><td colspan="7" class="meta">No tickers yet.</td></tr>';
   const cur=$('stkSpot').value;$('stkSpot').innerHTML=stocks.map(s=>`<option>${esc(s.sym)}</option>`).join('');if(stocks.some(s=>s.sym===cur))$('stkSpot').value=cur;
   mini($('stkPrevW'),watchGrid(stkPage));mini($('stkPrevS'),stocks.length?spotGrid($('stkSpot').value||stocks[0].sym):blank())}
 $('stkBody').onchange=e=>{const t=e.target;if(t.dataset.a!=null)stocks[+t.dataset.a].above=t.value?+t.value:'';if(t.dataset.b!=null)stocks[+t.dataset.b].below=t.value?+t.value:'';saveStk();toast('Alert saved')};
@@ -1004,9 +1135,10 @@ document.addEventListener('keydown',e=>{const tag=(e.target.tagName||'').toLower
 
 /* ================= start ================= */
 drawSetup();let framed=false;try{framed=window.top!==window||location.href==='about:srcdoc'}catch(_){framed=true}$('previewNote').hidden=!framed;
+$('tipsBox').open=!matchMedia('(max-width:880px)').matches;
 applyTheme();setTool('type');updUndo();render(false);
 go(VIEWS.some(v=>v[0]===location.hash.slice(1))?location.hash.slice(1):S.get('view','home'));
-readBoard({load:true,silent:true}).then(l=>{if(l){undoS=[];updUndo();$('qStat').textContent='Loaded what your board is showing. Click a tile to edit, or pick something below.'}});
+readBoard({load:true,silent:true}).then(l=>{if(l){undoS=[];updUndo();$('qStat').textContent='Loaded what your board is showing. Tap a tile to type on it, or pick something below.'}});
 setInterval(()=>readBoard({silent:true}),120000);
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 fetchWeather();setInterval(fetchWeather,15*60000);
