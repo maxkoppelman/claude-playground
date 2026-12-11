@@ -146,6 +146,7 @@ label.f>input,label.f>select,label.f>textarea{margin-top:5px;color:var(--ink)}
     <button class="ib" id="clearBtn" title="Clear the board" aria-label="Clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="lbl">Clear</span></button>
   </div>
   <div class="statusbar">
+    <span class="quietpill" id="quietPill" title="Quiet hours: automatic updates are paused"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Quiet</span></span>
     <span id="qStat">Tap a tile and type, or pick a colour and paint.</span>
     <div class="nowbox" id="nowBox" title="Load what's on the board into the editor"><div class="mini" id="nowMini"></div><div><div style="color:var(--ink);font-weight:600;font-size:13px">On the board now</div><div id="nowMeta">Checking…</div></div></div>
     <button class="btn phone-edit" id="editBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>Edit</button>
@@ -172,6 +173,39 @@ label.f>input,label.f>select,label.f>textarea{margin-top:5px;color:var(--ink)}
   <div class="vhead" style="border:0;padding:0"><div><h1 id="greet">Hello</h1><p class="lede">Type below to send something straight to your Note, or tap a status. Everything else lives in the sections menu.</p></div></div>
   <div class="card" id="setupCard" hidden style="margin-top:18px;border-color:var(--acc)"><h3 style="margin-top:0;font-size:18px">Connect your Note</h3><p class="meta" style="margin:0 0 12px">Paste your Vestaboard Read/Write API key. You'll find it in the API tab at web.vestaboard.com. It's saved only on this device.</p><form class="row" id="setupForm"><label class="f">API key<input id="setupKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key"></label><button class="btn pri">Connect</button></form></div>
   <form class="quick" id="quickForm"><input id="quickMsg" placeholder="Type a message, press Enter, and it's on the board" autocomplete="off" aria-label="Quick message"><button class="btn pri">Send</button></form>
+  <style>
+.quietcard{margin-top:16px;padding:0;overflow:hidden}
+.qtop{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:16px}
+.qicon{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:var(--panel2);color:var(--mute);transition:background .2s,color .2s}
+.qicon svg{width:22px;height:22px}
+.qtext b{display:block;font-size:16.5px}
+.qtext span{font-size:13.5px;color:var(--mute)}
+.quietcard.active .qicon{background:#2a2350;color:#c9b8ff}
+.quietcard.active .qtext span{color:#7b4bc4;font-weight:600}
+:root[data-theme=dark] .quietcard.active .qtext span{color:#b9a3ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .quietcard.active .qtext span{color:#b9a3ff}}
+.qbody{padding:0 16px 16px;display:grid;gap:12px}
+.qbody[hidden]{display:none}
+.qactions{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel2)}
+.switch{position:relative;width:54px;height:32px;flex:none;cursor:pointer}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.switch span{position:absolute;inset:0;border-radius:99px;background:var(--line);transition:background .2s}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .2s}
+.switch input:checked+span{background:#7b4bc4}
+.switch input:checked+span::after{transform:translateX(22px)}
+.switch input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.quietpill{display:none;align-items:center;gap:6px;padding:6px 11px;border-radius:99px;background:#2a2350;color:#d8ccff;font-size:12.5px;font-weight:600;white-space:nowrap;flex:none}
+.quietpill svg{width:14px;height:14px}
+body.isquiet .quietpill{display:inline-flex}
+</style>
+  <div class="card quietcard" id="quietCard">
+    <div class="qtop"><div class="qicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></div><div class="qtext"><b>Quiet hours</b><span id="quietSum">Off</span></div><label class="switch"><input type="checkbox" id="qOn" aria-label="Quiet hours on or off"><span></span></label></div>
+    <div class="qbody" id="qBody">
+      <div class="row"><label class="f">Quiet from<input type="time" id="qFrom" value="00:30"></label><label class="f">Until<input type="time" id="qTo" value="07:30"></label><label class="f" style="flex:2 1 200px">When it starts<select id="qAction"><option value="none">Leave the board as is</option><option value="night">Show “Good night”</option><option value="clear">Clear the board</option></select></label></div>
+      <p class="meta" style="margin:0">While it's quiet, live mode, auto sports scores, timed messages and price alerts stay off the board. Anything you send yourself still goes up.</p>
+    </div>
+    <div class="qactions"><button type="button" class="btn sm" id="qSnooze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg> Quiet for 1 hour</button><button type="button" class="btn sm" id="qWake" hidden>Wake the board now</button></div>
+  </div>
   <h2>One-tap status</h2>
   <div class="chips" id="statusChips"></div>
   <div class="phone-only"><h2>Everything</h2><div class="jump" id="homeJump"></div></div>
@@ -429,9 +463,7 @@ kbd{font:600 12px Inter,sans-serif;padding:2px 6px;border-radius:6px;border:1px 
     <div id="lvList"></div>
     <div class="row" style="margin-top:14px">
       <label class="f" style="max-width:200px">Switch screens every<select id="lvEvery"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="900">15 minutes</option><option value="1800">30 minutes</option></select></label>
-      <label class="chk" style="align-self:center"><input type="checkbox" id="qOn"> Quiet hours</label>
-      <label class="f" style="max-width:130px">From<input id="qFrom" type="time" value="00:30"></label>
-      <label class="f" style="max-width:130px">To<input id="qTo" type="time" value="07:30"></label>
+      <p class="meta" style="align-self:center;margin:0">Live mode pauses during quiet hours. <a href="#home">Set them on Home.</a></p>
       <div class="spacer"></div>
       <button class="btn pri" id="lvGo">Start live mode</button><button class="btn" id="lvStop" disabled>Stop</button>
     </div>
@@ -650,6 +682,7 @@ const dayKey=(d=new Date())=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(
 const daysAgo=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return d};
 const dtl=d=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 const uid=()=>Math.random().toString(36).slice(2,9);
+const fmt12=t=>{const [h,m]=String(t||'0:0').split(':').map(Number);return `${(h%12)||12}:${pad2(m)} ${h<12?'AM':'PM'}`};
 const fmtTime=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 const ago=t=>{const s=Math.round((Date.now()-t)/1000);if(s<45)return 'just now';const m=Math.round(s/60);if(m<60)return `${m} min ago`;const h=Math.round(m/60);if(h<24)return `${h} hr ago`;return new Date(t).toLocaleDateString([], {month:'short',day:'numeric'})};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -975,7 +1008,7 @@ async function refreshStocks(){if(!fhKey()){$('stkStat').textContent='';drawStoc
   if(err){const m=err.message;$('stkStat').textContent=m==='KEY'?'Finnhub rejected the key.':m==='LIMIT'?'Rate limit hit. Trying again next minute.':(err instanceof TypeError?"Can't reach Finnhub from this window. Check that no ad blocker is blocking finnhub.io.":'Finnhub error: '+m)}
   else $('stkStat').textContent=`Updated ${fmtTime(new Date())}${bad.length?` · no price for ${bad.join(', ')}`:''}`;drawStocks()}
 function checkAlerts(s){const q=quotes[s.sym];if(!q)return;let hit=null;if(s.above&&q.c>=s.above){hit=`ABOVE $${fmtPrice(+s.above,7)}`;s.above=''}else if(s.below&&q.c<=s.below){hit=`BELOW $${fmtPrice(+s.below,7)}`;s.below=''}
-  if(!hit)return;saveStk();beep(3,988);toast(`${s.sym} is ${hit.toLowerCase()}`);stopLive('Live mode paused for a price alert.');show([rainbow(0),textRow(`${s.sym.split(':').pop()} ${hit}`),rainbow(3)],`${s.sym} alert`)}
+  if(!hit)return;saveStk();if(inQuiet()){toast(`${s.sym} is ${hit.toLowerCase()} (kept off the board for quiet hours)`);return}beep(3,988);toast(`${s.sym} is ${hit.toLowerCase()}`);stopLive('Live mode paused for a price alert.');show([rainbow(0),textRow(`${s.sym.split(':').pop()} ${hit}`),rainbow(3)],`${s.sym} alert`)}
 function drawStocks(){$('stkNeedKey').hidden=!!fhKey();
   $('stkBody').innerHTML=stocks.length?stocks.map((s,i)=>{const q=quotes[s.sym];const cls=q?(q.d>0?'up':q.d<0?'dn':''):'';return `<tr><td class="sym">${esc(s.sym)}</td><td data-l="Price">${q?'$'+q.c.toFixed(2):'—'}</td><td data-l="Change" class="${cls}">${q?`${q.d>0?'+':''}${(q.d||0).toFixed(2)} (${q.d>0?'+':''}${(q.dp||0).toFixed(2)}%)`:'—'}</td><td data-l="Day range">${q?`${q.l.toFixed(2)} – ${q.h.toFixed(2)}`:'—'}</td><td data-l="Alert above"><input type="number" step="any" data-a="${i}" value="${esc(s.above||'')}" aria-label="Alert above for ${esc(s.sym)}"></td><td data-l="Alert below"><input type="number" step="any" data-b="${i}" value="${esc(s.below||'')}" aria-label="Alert below for ${esc(s.sym)}"></td><td><button type="button" class="btn sm ghost" data-sdel="${i}">Remove</button></td></tr>`}).join(''):'<tr><td colspan="7" class="meta">No tickers yet.</td></tr>';
   const cur=$('stkSpot').value;$('stkSpot').innerHTML=stocks.map(s=>`<option>${esc(s.sym)}</option>`).join('');if(stocks.some(s=>s.sym===cur))$('stkSpot').value=cur;
@@ -1028,7 +1061,7 @@ function tickerRow(g){const a=g.away.abbr.slice(0,4),h=g.home.abbr.slice(0,4);if
 function tickerGrid(page){const list=sortedGames();if(!list.length)return [textRow('SCORES'),textRow(spLoaded?'NO GAMES TODAY':'LOADING...'),empty()];const n=Math.ceil(list.length/3);const p=((page%n)+n)%n;const g=list.slice(p*3,p*3+3).map(tickerRow);while(g.length<3)g.push(empty());return g}
 function favGame(){const f=games.filter(isFav);return f.find(g=>g.state==='in')||f.filter(g=>g.state==='pre').sort((a,b)=>new Date(a.date)-new Date(b.date))[0]||f.filter(g=>g.state==='post').sort((a,b)=>new Date(b.date)-new Date(a.date))[0]}
 function favGrid(){const g=favGame();if(g)return gameGrid(g);return [textRow('MY TEAMS'),textRow(spTeams.length?'NO GAME TODAY':'FOLLOW A TEAM'),empty()]}
-function autoFollow(){if(!$('spAuto').checked)return;const f=games.filter(isFav);
+function autoFollow(){if(!$('spAuto').checked||inQuiet())return;const f=games.filter(isFav);
   let pickG=f.find(g=>g.state==='in')||f.find(g=>g.state==='post'&&spPrev[g.id]==='in');
   f.forEach(g=>spPrev[g.id]=g.state);if(!pickG)return;const grid=gameGrid(pickG);const sig=JSON.stringify(grid);if(sig===spLastAuto)return;spLastAuto=sig;
   const label=`${pickG.away.abbr} ${pickG.away.score}, ${pickG.home.abbr} ${pickG.home.score}`;show(grid,label,{quiet:pickG.state==='in'});if(pickG.state==='post')beep(2)}
@@ -1147,11 +1180,19 @@ function screens(){return [
   ...cds.map(c=>({grp:'Countdowns',id:'cd-'+c.id,name:(c.mode==='since'?'Days since ':'')+c.name,make:()=>cdGrid(cds.find(x=>x.id===c.id)||c)})),
   {grp:'Sports',id:'sp-ticker',name:'Scores ticker (3 games at a time)',make:()=>tickerGrid(spPage++)},{grp:'Sports',id:'sp-fav',name:'My team\'s game',make:favGrid},
   {grp:'Stocks',id:'stk-watch',name:'Watchlist (3 at a time)',make:()=>watchGrid(stkPage++)},...stocks.map(s=>({grp:'Stocks',id:'stk-'+s.sym,name:s.sym+' spotlight',make:()=>spotGrid(s.sym)}))]}
-let lvSel=S.get('lvSel',['clock','progress']),LV=null,quiet=S.get('quiet',{on:false,from:'00:30',to:'07:30'});
+let lvSel=S.get('lvSel',['clock','progress']),LV=null,quiet=Object.assign({on:false,from:'00:30',to:'07:30',action:'none'},S.get('quiet',{})),quietUntil=S.get('quietUntil',0),quietSkip=S.get('quietSkip',0),wasQuiet=null;
 $('lvEvery').value=String(S.get('lvEvery',60));$('lvEvery').onchange=()=>S.set('lvEvery',+$('lvEvery').value);
-$('qOn').checked=quiet.on;$('qFrom').value=quiet.from;$('qTo').value=quiet.to;
-['qOn','qFrom','qTo'].forEach(id=>$(id).onchange=()=>{quiet={on:$('qOn').checked,from:$('qFrom').value,to:$('qTo').value};S.set('quiet',quiet)});
-function inQuiet(){if(!quiet.on)return false;const n=new Date(),m=n.getHours()*60+n.getMinutes();const [a,b]=[quiet.from,quiet.to].map(t=>{const [h,mm]=t.split(':').map(Number);return h*60+mm});return a<=b?(m>=a&&m<b):(m>=a||m<b)}
+$('qOn').checked=quiet.on;$('qFrom').value=quiet.from;$('qTo').value=quiet.to;$('qAction').value=quiet.action;
+['qOn','qFrom','qTo','qAction'].forEach(id=>$(id).onchange=()=>{quiet={on:$('qOn').checked,from:$('qFrom').value||'00:30',to:$('qTo').value||'07:30',action:$('qAction').value};S.set('quiet',quiet);wasQuiet=inWindow();drawQuiet();if(id==='qOn')toast(quiet.on?`Quiet hours on: ${fmt12(quiet.from)} to ${fmt12(quiet.to)}`:'Quiet hours off')});
+$('qSnooze').onclick=()=>{quietUntil=Date.now()+36e5;S.set('quietUntil',quietUntil);drawQuiet();toast(`Quiet until ${fmtTime(new Date(quietUntil))}`)};
+$('qWake').onclick=()=>{quietUntil=0;S.set('quietUntil',0);if(inWindow()){const [h,m]=quiet.to.split(':').map(Number);const e=new Date();e.setHours(h,m,0,0);if(e<=new Date())e.setDate(e.getDate()+1);quietSkip=e.getTime();S.set('quietSkip',quietSkip)}wasQuiet=inWindow();drawQuiet();toast('The board is awake. Quiet hours start again tomorrow night.')};
+function inWindow(){if(!quiet.on||Date.now()<quietSkip)return false;const n=new Date(),m=n.getHours()*60+n.getMinutes();const [a,b]=[quiet.from,quiet.to].map(t=>{const [h,mm]=t.split(':').map(Number);return h*60+mm});return a<=b?(m>=a&&m<b):(m>=a||m<b)}
+function inQuiet(){return Date.now()<quietUntil||inWindow()}
+function drawQuiet(){const snoozed=Date.now()<quietUntil,act=inQuiet();$('qBody').hidden=!quiet.on;$('quietCard').classList.toggle('active',act);document.body.classList.toggle('isquiet',act);
+  $('quietSum').textContent=snoozed?`Quiet now, until ${fmtTime(new Date(quietUntil))}`:act?`Quiet now, until ${fmt12(quiet.to)}`:quiet.on?`Every night, ${fmt12(quiet.from)} to ${fmt12(quiet.to)}`:'Off. The board updates any time.';
+  $('qWake').hidden=!act;$('qSnooze').hidden=act}
+function quietTick(){const w=inWindow();if(wasQuiet===false&&w){if(quiet.action==='night'){const t=TPLS.find(x=>x[1]==='Good night');show(t[2],'Quiet hours: good night')}else if(quiet.action==='clear')show(blank(),'Quiet hours: cleared')}wasQuiet=w;drawQuiet()}
+wasQuiet=inWindow();setInterval(quietTick,20000);
 function drawLive(){const sc=screens();const groups=[...new Set(sc.map(s=>s.grp))];
   $('lvList').innerHTML=groups.map(g=>`<div class="lvgroup"><h3>${esc(g)}</h3><div class="checks">${sc.filter(s=>s.grp===g).map(s=>`<label class="chk"><input type="checkbox" data-s="${esc(s.id)}" ${lvSel.includes(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}</div></div>`).join('')}
 $('lvList').onchange=()=>{lvSel=[...$('lvList').querySelectorAll('input:checked')].map(i=>i.dataset.s);S.set('lvSel',lvSel)};
@@ -1160,20 +1201,20 @@ function stopLive(msg){if(LV){clearInterval(LV.iv);LV=null}$('lvGo').disabled=fa
 $('lvGo').onclick=()=>{const list=screens().filter(s=>lvSel.includes(s.id));if(!list.length){toast('Tick at least one screen first.','err');return}
   stopAnim();if(F)fStop(false);if(LV)clearInterval(LV.iv);const every=Math.max(16,+$('lvEvery').value)*1000;LV={i:0,last:''};
   const tick=()=>{const cur=screens().filter(s=>lvSel.includes(s.id));if(!cur.length){stopLive('Nothing left to show.');return}
-    if(inQuiet()){lvStatus(`Quiet hours until ${quiet.to}. Live mode is waiting.`,true);return}
+    if(inQuiet()){lvStatus(`Quiet hours. Live mode picks up again at ${Date.now()<quietUntil?fmtTime(new Date(quietUntil)):fmt12(quiet.to)}.`,true);return}
     const s=cur[LV.i%cur.length];LV.i++;const g=s.make();const sig=JSON.stringify(g);if(sig!==LV.last){LV.last=sig;show(g,s.name,{quiet:true})}
     const nx=cur[LV.i%cur.length];lvStatus(cur.length>1?`Showing ${s.name}. Next: ${nx.name} in ${Math.round(every/1000)}s.`:`Showing ${s.name}, refreshing every ${Math.round(every/1000)}s.`,true)};
   tick();LV.iv=setInterval(tick,every);$('lvGo').disabled=true;$('lvStop').disabled=false;toast('Live mode is on')};
 $('lvStop').onclick=()=>stopLive('Live mode stopped.');
 let timed=S.get('timed',[]);const saveTm=()=>S.set('timed',timed);
-const fmt12=t=>{const [h,m]=t.split(':').map(Number);return `${(h%12)||12}:${pad2(m)}${h<12?'a':'p'}`};
+
 function drawTimed(){if(!timed.length){$('tmList').innerHTML='<div class="empty">No timed messages yet.</div>';return}timed.sort((a,b)=>a.time.localeCompare(b.time));
   $('tmList').innerHTML=timed.map(t=>`<div class="tm" data-id="${t.id}"><span class="t">${esc(fmt12(t.time))}</span><div class="mini"></div><span>${esc(t.label)}</span><label class="chk"><input type="checkbox" data-on="${t.id}" ${t.on?'checked':''}> On</label><button type="button" class="btn sm ghost" data-tdel="${t.id}">Remove</button></div>`).join('');
   [...$('tmList').children].forEach(el=>{const t=timed.find(x=>x.id===el.dataset.id);mini(el.querySelector('.mini'),t.g)})}
 $('tmForm').onsubmit=e=>{e.preventDefault();const time=$('tmTime').value;if(!time)return;const label=$('tmLabel').value.trim()||'Timed message';timed.push({id:uid(),time,label,g:clone(draft),on:true,last:''});saveTm();$('tmLabel').value='';drawTimed();toast(`Saved for ${fmt12(time)} every day`)};
 $('tmList').onclick=e=>{const b=e.target.closest('button[data-tdel]');if(b){timed=timed.filter(t=>t.id!==b.dataset.tdel);saveTm();drawTimed()}};
 $('tmList').onchange=e=>{const t=timed.find(x=>x.id===e.target.dataset.on);if(t){t.on=e.target.checked;saveTm()}};
-setInterval(()=>{const n=new Date(),hm=`${pad2(n.getHours())}:${pad2(n.getMinutes())}`,k=dayKey();timed.forEach(t=>{if(t.on&&t.time===hm&&t.last!==k){t.last=k;saveTm();show(t.g,t.label)}})},15000);
+setInterval(()=>{const n=new Date(),hm=`${pad2(n.getHours())}:${pad2(n.getMinutes())}`,k=dayKey();timed.forEach(t=>{if(t.on&&t.time===hm&&t.last!==k){t.last=k;saveTm();if(!inQuiet())show(t.g,t.label)}})},15000);
 onEnter.live=()=>{drawLive();drawTimed()};
 onEnter.history=drawHist;
 
@@ -1232,6 +1273,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
 fetchWeather();setInterval(fetchWeather,15*60000);
 refreshStocks();setInterval(refreshStocks,60000);
 refreshSports();
+drawQuiet();
 setInterval(()=>{if(cv==='home')drawHome();if(cv==='countdowns')drawCd();if(cv==='trackers')drawTime();if(onBoard)$('nowMeta').textContent=`Updated ${ago(onBoardAt)}`},30000);
 }
 </script>
