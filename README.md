@@ -92,9 +92,10 @@ js/import.js      Importers
 js/export.js      Exporters
 js/forms.js       PDF forms: viewer, filling and downloads (window.GalleyForms)
 js/app.js         The user interface
+tools/stamp.py    Updates the cache stamps in index.html
 ```
 
-Scripts load in the order listed in `index.html`. Each file sets a global on `window`; there are no modules.
+Scripts load in the order listed in `index.html`. After you change a file in `css/` or `js/`, run `python3 tools/stamp.py`: it updates the `?v=` stamps in `index.html` so browsers load the new file instead of a cached copy. Each file sets a global on `window`; there are no modules.
 
 ## Third-party software
 
