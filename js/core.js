@@ -371,6 +371,8 @@ function parseDoc(src) {
     doc.fmEnd = j; i = j + 1;
   }
   doc.blocks = parseBlocks(lines.slice(i), i, doc);
+  if (typeof doc.meta.subtitle === 'string' && doc.meta.subtitle.trim() && !(typeof doc.meta.title === 'string' && doc.meta.title.trim()))
+    doc.issues.push({ line: doc.metaLine.subtitle ?? 0, msg: 'The subtitle isn’t shown because the document has no title. Add a title: line to the settings at the top (or \\title{…}); a # heading is a section, not the title' });
   return doc;
 }
 
@@ -665,6 +667,21 @@ function latexTable(spec, src) {
 }
 
 let nest = 0;
+/** Reads a run of \title{…} \subtitle{…} \author{…} \date{…} commands (braces may nest, arguments may span
+    lines, which are joined with spaces). Returns [[name, argument], …], or null if anything else is in the text. */
+function titleCmds(text) {
+  const s = text.replace(/(^|[^\\])%.*$/gm, '$1'); const out = []; let k = 0;
+  while (k < s.length) {
+    while (k < s.length && /\s/.test(s[k])) k++;
+    if (k >= s.length) break;
+    const m = s.slice(k).match(/^\\(title|subtitle|author|date)\s*\{/); if (!m) return null;
+    let j = k + m[0].length, d = 1; const a = j;
+    for (; j < s.length && d; j++) { if (s[j] === '\\') { j++; continue; } if (s[j] === '{') d++; else if (s[j] === '}') d--; }
+    if (d) return null;
+    out.push([m[1], s.slice(a, j - 1).replace(/\s*\n\s*/g, ' ').trim()]); k = j;
+  }
+  return out.length ? out : null;
+}
 function parseBlocks(L, base, doc) {
   // very deep nesting (>>>>>…, ::: inside :::) is read as text rather than overflowing the stack
   if (nest > 40) return L.some(x => x.trim()) ? [{ t:'p', text: L.filter(x => x.trim()).join('\n'), line:base, end: base + L.length - 1 }] : [];
@@ -701,7 +718,14 @@ function parseBlocksIn(L, base, doc) {
       } else issue(ln, `\\label{${m[1]}} has nothing to label; put it right after a heading, equation, figure, table or theorem`);
       i++; continue;
     }
-    if ((m = t.match(/^\\(title|subtitle|author|date)\{(.*)\}$/))) { if (!own(doc.meta, m[1])) { doc.meta[m[1]] = m[2]; doc.metaLine[m[1]] = ln; } i++; continue; }
+    // \title{…}, \subtitle{…}, \author{…}, \date{…}: one or several on a line, an argument may run over lines
+    if (/^\\(title|subtitle|author|date)\s*\{/.test(t)) {
+      const r = readGroup(L, i); const cmds = titleCmds(r.text);
+      if (cmds) {
+        cmds.forEach(([k, v]) => { if (!own(doc.meta, k)) { doc.meta[k] = v; doc.metaLine[k] = ln; } });
+        i = r.end + 1; continue;
+      }
+    }
     if (/^\\(maketitle|documentclass\b.*|usepackage\b.*|begin\{document\}|end\{document\}|centering|raggedright|raggedleft|onehalfspacing|doublespacing|singlespacing|(this)?pagestyle\{.*\}|setlength\b.*|addtolength\b.*|setcounter\b.*|bibliographystyle\{.*\}|theoremstyle\{.*\}|newtheorem\b.*|numberwithin\b.*|linespread\{.*\}|graphicspath\b.*|hypersetup\b.*|geometry\{.*\}|frontmatter|mainmatter|backmatter|sloppy|raggedbottom|flushbottom|printbibliography\b.*|nocite\{.*\})$/.test(t)) {
       if ((m = t.match(/^\\nocite\{(.*)\}$/))) doc.nocite.push(...m[1].split(',').map(x => x.trim()));
       i++; continue;
@@ -1227,7 +1251,7 @@ function inl(s, cx, Tin) {
   s = s.replace(/~/g, '&nbsp;');
   // anything still looking like a command is printed as typed: say so
   const unk = s.match(/\\[a-zA-Z]+/g);
-  if (unk) [...new Set(unk)].forEach(c => { const sg = closest(c.slice(1), TEXTNAMES()); cx.issue(`Unknown command ${c} is printed as typed` + (sg ? `. Did you mean \\${sg}?` : '. For a literal backslash write \\textbackslash or use `code`')); });
+  if (unk) [...new Set(unk)].forEach(c => { if (/^\\(title|subtitle|author|date)$/.test(c)) { cx.issue(`${c}{…} works only on a line of its own, with its {…} closed, so here it is printed as typed`); return; } const sg = closest(c.slice(1), TEXTNAMES()); cx.issue(`Unknown command ${c} is printed as typed` + (sg ? `. Did you mean \\${sg}?` : '. For a literal backslash write \\textbackslash or use `code`')); });
   if (s.includes('\u0004')) { const k = s.indexOf('\u0004'); s = s.slice(0, k) + '<span class="hfr">' + s.slice(k + 1).replace(/\u0004/g, ' ') + '</span>'; }
   return Tin ? s : restoreT(s, T);
 }
@@ -1450,7 +1474,7 @@ let looseImage = () => null;
       author: A. Author^1,*; B. Coauthor^1,2      affiliation: 1=Dept., MIT; 2=ETH Zürich      email: a@x.org; b@y.org
     and the simple forms (one affiliation shared by everyone, or one per author in order). */
 function authorBlock(meta) {
-  const names = String(meta.author || '').split(/\s*;\s*|\s+and\s+/).map(x => x.trim()).filter(Boolean).map(x => {
+  const names = String(meta.author || '').split(/\s*;\s*|\s*\\and\b\s*|\s+and\s+/).map(x => x.trim()).filter(Boolean).map(x => {
     const m = x.match(/^(.*?)\s*\^\{?([\w*†‡§,\s]+)\}?$/);
     return m ? { n: m[1].trim(), marks: m[2].split(',').map(y => y.trim()).filter(Boolean) } : { n: x, marks: [] };
   });
@@ -2093,6 +2117,7 @@ const G = 'alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iot
 const SYM = 'infty partial nabla cdot times pm mp div leq geq neq approx equiv sim simeq cong propto to mapsto Rightarrow Leftrightarrow iff implies in notin subset subseteq supset cup cap setminus emptyset forall exists neg land lor ell hbar Re Im aleph circ oplus otimes perp parallel angle ldots cdots vdots ddots langle rangle lfloor rfloor lceil rceil sin cos tan log ln exp sinh cosh tanh max min sup inf lim det arg deg dim ker gcd Pr int iint oint sum prod coprod bigcup bigcap prime star dagger ll gg mid nmid'.split(' ');
 /* CMDS rows: [name, snippet, preview (math rows: KaTeX source shown as the glyph), 't' for text-mode]. */
 const CMDS = [
+  ['title', '\\title{‸‸}', 'Document title', 't'], ['subtitle', '\\subtitle{‸‸}', 'Subtitle, under the title', 't'], ['author', '\\author{‸‸}', 'Authors (separate with \\and)', 't'], ['date', '\\date{‸\\today‸}', 'Date under the title', 't'],
   ['section', '\\section{‸‸}', 'Section', 't'], ['subsection', '\\subsection{‸‸}', 'Subsection', 't'], ['subsubsection', '\\subsubsection{‸‸}', 'Subsubsection', 't'],
   ['paragraph', '\\paragraph{‸‸}', 'Run-in heading', 't'], ['appendix', '\\appendix', 'Start the appendices (A, B, …)', 't'],
   ['textbf', '\\textbf{‸‸}', 'Bold', 't'], ['emph', '\\emph{‸‸}', 'Emphasis', 't'], ['textit', '\\textit{‸‸}', 'Italic', 't'], ['texttt', '\\texttt{‸‸}', 'Typewriter', 't'],
