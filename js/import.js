@@ -34,6 +34,8 @@ function fromTex(text) {
   const meta = [];
   const title = cmdArg(pre + body, 'title'), author = cmdArg(pre + body, 'author'), date = cmdArg(pre + body, 'date');
   if (title) meta.push('title: ' + oneLine(title));
+  const subtitle = cmdArg(pre + body, 'subtitle');
+  if (title && subtitle) meta.push('subtitle: ' + oneLine(subtitle));
   if (author) {
     const parts = oneLine(author).split(/\\and/).map(a => a.split(/\\\\/).map(x => x.replace(/\\(small|footnotesize|normalsize|textit|it)\b/g, '').replace(/[{}]/g, '').trim()));
     meta.push('author: ' + parts.map(p => p[0]).filter(Boolean).join('; '));

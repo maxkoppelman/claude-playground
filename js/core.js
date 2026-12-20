@@ -701,7 +701,7 @@ function parseBlocksIn(L, base, doc) {
       } else issue(ln, `\\label{${m[1]}} has nothing to label; put it right after a heading, equation, figure, table or theorem`);
       i++; continue;
     }
-    if ((m = t.match(/^\\(title|author|date)\{(.*)\}$/))) { if (!own(doc.meta, m[1])) { doc.meta[m[1]] = m[2]; doc.metaLine[m[1]] = ln; } i++; continue; }
+    if ((m = t.match(/^\\(title|subtitle|author|date)\{(.*)\}$/))) { if (!own(doc.meta, m[1])) { doc.meta[m[1]] = m[2]; doc.metaLine[m[1]] = ln; } i++; continue; }
     if (/^\\(maketitle|documentclass\b.*|usepackage\b.*|begin\{document\}|end\{document\}|centering|raggedright|raggedleft|onehalfspacing|doublespacing|singlespacing|(this)?pagestyle\{.*\}|setlength\b.*|addtolength\b.*|setcounter\b.*|bibliographystyle\{.*\}|theoremstyle\{.*\}|newtheorem\b.*|numberwithin\b.*|linespread\{.*\}|graphicspath\b.*|hypersetup\b.*|geometry\{.*\}|frontmatter|mainmatter|backmatter|sloppy|raggedbottom|flushbottom|printbibliography\b.*|nocite\{.*\})$/.test(t)) {
       if ((m = t.match(/^\\nocite\{(.*)\}$/))) doc.nocite.push(...m[1].split(',').map(x => x.trim()));
       i++; continue;
@@ -1475,9 +1475,10 @@ function titleHTML(doc, cx) {
   const affs = A.mode === 'marks' || A.mode === 'shared' ? `<div class="affils">${A.affs.map(a => `<div class="affil">${a.key ? `<sup>${esc(a.key)}</sup>` : ''}${inl(a.text, cx)}</div>`).join('')}</div>` : '';
   const em = A.emails.length ? `<div class="affils"><div class="email">${A.emails.map(e => inl('<' + e + '>', cx)).join(', ')}</div></div>` : '';
   // front matter spans lines 0…fmEnd; a title given as \title{…} \author{…} in the body spans those lines
-  const ls = ['title', 'author', 'date'].filter(k => own(doc.metaLine, k)).map(k => doc.metaLine[k]);
+  const subtitle = typeof m.subtitle === 'string' ? m.subtitle.trim() : '';
+  const ls = ['title', 'subtitle', 'author', 'date'].filter(k => own(doc.metaLine, k)).map(k => doc.metaLine[k]);
   const l0 = doc.fmEnd >= 0 ? 0 : Math.min(...ls), l1 = doc.fmEnd >= 0 ? doc.fmEnd : Math.max(...ls);
-  return `<header class="titleblock" data-line="${l0}" data-end="${l1}"><h1>${inl(m.title, cx)}</h1>${au ? `<div class="authors">${au}</div>` : ''}${affs}${em}${date ? `<div class="date">${date}</div>` : ''}</header>`;
+  return `<header class="titleblock" data-line="${l0}" data-end="${l1}"><h1${subtitle ? ' class="has-sub"' : ''}>${inl(m.title, cx)}</h1>${subtitle ? `<div class="subtitle">${inl(subtitle, cx)}</div>` : ''}${au ? `<div class="authors">${au}</div>` : ''}${affs}${em}${date ? `<div class="date">${date}</div>` : ''}</header>`;
 }
 
 function render(src) {
@@ -1910,7 +1911,8 @@ function toLatex(src, opts) {
   const bibl = keys.length ? `\n\\begin{thebibliography}{${'9'.repeat(String(keys.length).length)}}\n` + keys.map(k => `\\bibitem{${k}} ${T(doc.bib[k].text)}`).join('\n') + `\n\\end{thebibliography}\n` : '';
   // theorem declarations: one plain family sharing the theorem counter, one definition family sharing its own,
   // exactly as the proof numbers them (Theorem 1, Lemma 2; Definition 1, Example 2)
-  const front = (m.title ? `\\title{${T(m.title)}}\n` : '') + authorTex + (m.title ? `\\date{${date}}\n` : '');
+  const sub = typeof m.subtitle === 'string' ? m.subtitle.trim() : '';
+  const front = (m.title ? `\\title{${T(m.title)}${sub ? `\\\\[0.5ex]\\large ${T(sub)}` : ''}}\n` : '') + authorTex + (m.title ? `\\date{${date}}\n` : '');
   const thm = [];
   const fam = (f, base, style) => {
     const ks = [...ctx.thmUsed].filter(e => THM[e.replace('*', '')] === f);
@@ -2166,7 +2168,7 @@ const GUIDE = [
   ['Macro', '', '\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\lVert #1 \\rVert}'],
   ['Comment', '% not printed', '% not printed'],
   ['Authors and affiliations', 'author: A. Author^1; B. Coauthor^1,2\naffiliation: 1=Dept. of Mathematics, MIT; 2=ETH Zürich\nemail: a@mit.edu; b@ethz.ch\nkeywords: catenary, variational calculus', ''],
-  ['Document settings', '---\ntitle: …\nauthor: A; B\nfont: classic | garamond | serif\npaper: letter | a4\ncolumns: 1 | 2\nfontsize: 10pt | 11pt | 12pt\nmargins: narrow | normal | wide\nspacing: single | 1.5 | double\npagenumbers: bottom | none\ntocdepth: 1 | 2 | 3\nnocite: *\n---', '\\documentclass[11pt,twocolumn]{article}'],
+  ['Document settings', '---\ntitle: …\nsubtitle: …\nauthor: A; B\nfont: classic | garamond | serif\npaper: letter | a4\ncolumns: 1 | 2\nfontsize: 10pt | 11pt | 12pt\nmargins: narrow | normal | wide\nspacing: single | 1.5 | double\npagenumbers: bottom | none\ntocdepth: 1 | 2 | 3\nnocite: *\n---', '\\documentclass[11pt,twocolumn]{article}'],
 ];
 
 window.Galley = { BLANK, SAMPLE, $, esc, cap, todayStr, debounce, store, FONTS, PAPER, SIZES, MARGINS, pageMargins, tex, kcache, RX, MATHENV, THM, THMSTYLE, PROOFLIKE, CALLOUT, attrs, splitCells, parseDoc, parseBlocks, number, inl, normExpr, compile, parsePlot, plotSVG, makeCx, blockHTML, blocksHTML, authorsOf, authorBlock, render, settings, texEsc, tinl, toLatex, highlight, inlHL, SNIPS, ICONS, CMDS, GUIDE, G, SYM, parseBib, accentsToUnicode, normSrc, dict, own,

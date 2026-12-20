@@ -91,6 +91,8 @@
 /* ── \maketitle ── */
 .page .titleblock{text-align:center;margin:calc(var(--fs) * 2) 0 calc(var(--fs) * 1.5);column-span:all;hyphens:manual;-webkit-hyphens:manual}
 .page .titleblock h1{font-size:calc(var(--LARGE) * 1em);font-weight:400;line-height:1.25;margin:0 0 calc(var(--fs) * 1.5)}
+.page .titleblock h1.has-sub{margin-bottom:calc(var(--fs) * .5)}
+.page .subtitle{font-size:calc(var(--Large) * 1em);line-height:1.25;margin:0 0 calc(var(--fs) * 1.5)}
 .page .authors{display:flex;justify-content:center;flex-wrap:wrap;gap:calc(var(--fs) * .5) 2.1em;font-size:calc(var(--large) * 1em);line-height:1.25}
 .page .affil{font-size:1em}
 .page .date{font-size:calc(var(--large) * 1em);line-height:1.25;margin-top:var(--fs)}

@@ -348,6 +348,7 @@ function toMarkdown(src, R) {
   const authors = g.authorsOf(meta);
   if (meta.title) {
     fm.push('title: ' + yq(plainVia(cx, meta.title)));
+    if (typeof meta.subtitle === 'string' && meta.subtitle.trim()) fm.push('subtitle: ' + yq(plainVia(cx, meta.subtitle.trim())));
     const names = authors.map(a => { const n = plainVia(cx, a.n); if (a.a) plainVia(cx, a.a); return n; });
     const date = !meta.date ? '' : /^(today|\\today)$/i.test(meta.date.trim()) ? g.todayStr() : plainVia(cx, meta.date);
     if (names.length === 1) fm.push('author: ' + yq(names[0]));
@@ -603,7 +604,7 @@ const FALLBACK_CSS = `.page{--fs:14.667px;width:var(--pw);height:var(--ph);paddi
 .page.tall{height:auto;min-height:var(--ph)}.pbody{flex:1 1 auto;position:relative}.pbody.two{column-count:2;column-gap:.28in;column-fill:auto}
 .pnotes{font-size:.82em;line-height:1.3}.pfoot{height:var(--mb);display:flex;align-items:center;justify-content:center}
 .page p{margin:0;text-align:justify;text-indent:1.5em}.page .hd{font-weight:700;margin:1.3em 0 .6em}.page .hd .num{margin-right:.9em}
-.page .titleblock{text-align:center;margin:.4in 0 .35in}.page .titleblock h1{font-size:1.75em;font-weight:400}.page .abstract{margin:0 .55in 1.6em;font-size:.92em}
+.page .titleblock{text-align:center;margin:.4in 0 .35in}.page .titleblock h1{font-size:1.75em;font-weight:400}.page .titleblock h1.has-sub{margin-bottom:.3em}.page .subtitle{font-size:1.3em;margin-bottom:1em}.page .abstract{margin:0 .55in 1.6em;font-size:.92em}
 .page .eq{display:grid;grid-template-columns:1fr minmax(0,max-content) 1fr;align-items:center;margin:.75em 0}.page .eq .katex-display{grid-column:2;margin:0}.page .eq .eqn{grid-column:3;justify-self:end}
 .page figure{margin:1em 0;text-align:center}.page figure img,.page figure svg{max-width:100%;height:auto}.page table{border-collapse:collapse;margin:0 auto}
 .page table thead tr{border-top:1.2px solid #111;border-bottom:.6px solid #111}.page table tbody tr:last-child{border-bottom:1.2px solid #111}.page th,.page td{padding:.25em .8em;font-weight:400}
@@ -1375,7 +1376,9 @@ async function toDocx(src, R, opts = {}) {
     const titleRs = runs(inl(meta.title));
     const au = g.authorsOf(meta).map(a => ({ n: runs(inl(a.n)), a: a.a ? runs(inl(a.a)) : null }));
     const date = !meta.date ? null : /^(today|\\today)$/i.test(meta.date.trim()) ? [{ text: g.todayStr() }] : runs(inl(meta.date));
-    front.push(() => new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { before: 240, after: 240, line: 240 }, children: mk(titleRs, { size: sz(1.75), mathScale: 1.6 }) }));
+    const subRs = typeof meta.subtitle === 'string' && meta.subtitle.trim() ? runs(inl(meta.subtitle.trim())) : null;
+    front.push(() => new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { before: 240, after: subRs ? 80 : 240, line: 240 }, children: mk(titleRs, { size: sz(1.75), mathScale: 1.6 }) }));
+    if (subRs) front.push(() => new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { after: 240, line: 240 }, children: mk(subRs, { size: sz(1.3), mathScale: 1.2 }) }));
     const affs = au.map(a => a.a ? runsText(a.a) : '').filter(Boolean);
     const shared = affs.length <= 1 || affs.every(x => x === affs[0]);
     if (au.length && shared) {

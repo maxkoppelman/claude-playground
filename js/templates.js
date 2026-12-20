@@ -222,6 +222,7 @@ That is the whole tour. When you are ready, start a new document from the librar
 /* 3. Paper ─────────────────────────────────────────────────────────── */
 const paper = String.raw`---
 title: A Placeholder Title for Your Paper
+subtitle: An optional subtitle that says a little more
 author: First Author; Second Author
 affiliation: Department, Institution; Department, Institution
 date: today
@@ -616,6 +617,7 @@ Alex Rivera
 /* 8. Essay ─────────────────────────────────────────────────────────── */
 const essay = String.raw`---
 title: Notes on a Notebook
+subtitle: On keeping a record of one’s days
 author: Your Name
 date: today
 font: garamond
