@@ -1,0 +1,114 @@
+/* Galley forms: the PDF form viewer (js/forms.js). Uses the tokens defined in index.html.
+   The page itself is always white paper, in both themes, so colours on it are fixed:
+   --gf-ink and --gf-focus are the light-theme --ink and --focus. */
+.gf{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--desk);color:var(--ink);font-family:var(--ui)}
+
+/* toolbar */
+.gf-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:6px max(12px,env(safe-area-inset-right,0px)) 6px max(12px,env(safe-area-inset-left,0px));min-height:50px;background:var(--pane);border-bottom:1px solid var(--rule);flex:none}
+.gf-note{flex:1 1 220px;font-size:13.5px;color:var(--mute);margin:0;line-height:1.35}
+.gf-stat{flex:1 1 220px;font-size:13.5px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gf-tools,.gf-confirm{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
+.gf-confirm .gf-q{font-size:13.5px;font-weight:500;white-space:nowrap}
+.gf-sp{flex:0 0 4px}
+.gf-btn{border:1px solid var(--line);background:var(--pane);color:var(--ink);border-radius:9px;padding:0 12px;min-height:var(--tap,36px);font:500 13.5px var(--ui);white-space:nowrap;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:background-color .12s,border-color .12s}
+.gf-btn:hover{background:var(--soft)}
+.gf-btn:disabled,.gf-btn:disabled:hover{opacity:.45;cursor:not-allowed;background:var(--pane)}
+.gf-btn kbd{font:500 11.5px var(--mono);color:var(--mute);padding:1px 5px;border:1px solid var(--rule);border-radius:5px;background:var(--soft)}
+.gf-btn.gf-danger{background:var(--err);border-color:var(--err);color:var(--on-err)}
+.gf-btn.gf-danger:hover{background:color-mix(in srgb,var(--err) 88%,var(--ink))}
+.gf-sm{display:none}
+.gf-zoom{display:inline-flex;align-items:center;border:1px solid var(--rule);border-radius:9px;padding:2px;gap:2px;background:var(--soft)}
+.gf-zb{border:0;background:none;color:var(--ink);min-width:32px;min-height:calc(var(--tap,36px) - 6px);border-radius:7px;font:500 13.5px var(--ui);cursor:pointer;padding:0 8px}
+.gf-zb:hover{background:var(--pane)}
+.gf-zb[aria-pressed=true]{background:var(--seg-on,var(--pane));box-shadow:0 1px 2px rgba(15,30,45,.14),0 0 0 1px color-mix(in srgb,var(--rule) 70%,transparent)}
+.gf-zb:disabled{opacity:.4;cursor:not-allowed}
+.gf-pct{min-width:44px;text-align:center;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.gf :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.gf-desk:focus-visible{outline:2px solid var(--desk-focus);outline-offset:-4px}
+
+/* desk and pages */
+.gf-desk{flex:1;min-height:0;overflow:auto;touch-action:pan-x pan-y;position:relative;background:var(--desk);overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-color:rgba(255,255,255,.28) transparent;-webkit-overflow-scrolling:touch}
+.gf-pages{--gf-s:1.3333;display:flex;flex-direction:column;align-items:center;gap:22px;padding:24px 24px 64px;width:max-content;min-width:100%}
+.gf-page{--gf-ink:#152331;--gf-focus:#1C6FAE;position:relative;flex:none;width:calc(var(--pw) * var(--gf-s) * 1px);height:calc(var(--ph) * var(--gf-s) * 1px);background:var(--paper,#fff);box-shadow:var(--shadow);color-scheme:light;color:#000}
+.gf-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gf-layer{position:absolute;inset:0}
+.gf-msg{color:var(--desk-ink);text-align:center;padding:60px 20px;font-size:15px;line-height:1.5;max-width:520px;margin:0 auto}
+.gf-msg.gf-err{background:var(--pane);color:var(--ink);text-align:left;border-radius:12px;border-left:4px solid var(--err);padding:18px 22px;margin-top:40px;box-shadow:var(--shadow)}
+.gf-msg.gf-err strong{display:block;font-size:16px;margin-bottom:4px}
+.gf-msg.gf-err p{margin:0;color:var(--mute)}
+.gf-err .gf-acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+
+/* fields: a pencil-blue tint shows what can be filled. Read-only fields and push buttons are drawn by
+   pdf.js on the canvas; their controls here are transparent, for screen readers only. */
+.gf-w{position:absolute;display:block;margin:0}
+.gf-f{display:block;position:relative;width:100%;height:100%;margin:0;border:0;border-radius:1px;padding:0 calc(var(--gf-s) * 2px);background:color-mix(in srgb,var(--pencil) 15%,transparent);color:inherit;font:var(--fw,400) calc(var(--gf-s) * var(--fs,11) * 1px)/1.11 var(--ff,Helvetica,Arial,"Liberation Sans",sans-serif);letter-spacing:0;outline:none;box-shadow:none;-webkit-appearance:none;appearance:none;transition:background-color .12s}
+.gf-f:hover{background:color-mix(in srgb,var(--pencil) 24%,transparent)}
+.gf-f:focus{background:color-mix(in srgb,var(--pencil) 9%,#fff);outline:2px solid var(--gf-focus);outline-offset:0}
+textarea.gf-f{line-height:var(--lh,1.11);resize:none;padding:calc(var(--gf-s) * 2px);overflow:auto;white-space:pre-wrap;scrollbar-width:thin}
+select.gf-f{cursor:pointer;padding-right:calc(var(--gf-s) * 12px);background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - var(--gf-s) * 7px) 50%,calc(100% - var(--gf-s) * 4px) 50%;background-size:calc(var(--gf-s) * 3px) calc(var(--gf-s) * 3px);background-repeat:no-repeat}
+select.gf-f[size],select.gf-f[multiple]{background-image:none;padding:0;overflow-y:auto}
+select.gf-f option{font:inherit;padding:0 calc(var(--gf-s) * 2px);color:#000;background:transparent}
+select.gf-f:not([size]) option{background:#fff}
+select.gf-f[size] option:checked{background:#CBE6F7 linear-gradient(#CBE6F7,#CBE6F7);color:#000}
+.gf-comb{letter-spacing:calc(var(--gf-s) * var(--ls,0) * 1px);padding:0 0 0 calc(var(--gf-s) * var(--pl,0) * 1px);background-image:linear-gradient(to right,transparent calc(100% - 1px),rgba(29,53,71,.22) calc(100% - 1px));background-size:calc(100% / var(--cells,1)) 100%}
+.gf-ro .gf-f,.gf-ro .gf-f:hover{background:transparent;cursor:default;color:transparent;caret-color:transparent}
+.gf-ro .gf-f:focus{outline:none}
+.gf-ro .gf-mark{visibility:hidden}
+/* the form's own border and background (/MK /BC, /BG), under the control */
+.gf-bd{position:absolute;inset:0;pointer-events:none;border:calc(var(--gf-s) * var(--bw,0) * 1px) solid var(--bc,transparent)}
+.gf-bd.gf-dash{border-style:dashed}
+.gf-bd.gf-under{border-width:0 0 calc(var(--gf-s) * var(--bw,0) * 1px)}
+.gf-bd.gf-round{border-radius:50%}
+.gf-hasbd .gf-f:not(:hover):not(:focus),.gf-hasbd .gf-mark{background-color:color-mix(in srgb,var(--pencil) 10%,transparent)}
+/* text that runs sideways or upside down: the control is laid out unturned, then turned (--rot) */
+.gf-rot>.gf-f{position:absolute;left:50%;top:50%;width:calc(var(--uw) * var(--gf-s) * 1px);height:calc(var(--uh) * var(--gf-s) * 1px);transform:translate(-50%,-50%) rotate(var(--rot))}
+/* an edge on empty fields and on marks that reaches 3:1 against the white page (the tint alone doesn't) */
+.gf-w:not(.gf-ro):not(.gf-check):not(.gf-radio) .gf-f:not(:focus){box-shadow:inset 0 calc(var(--gf-s) * -1px) 0 color-mix(in srgb,var(--gf-focus) 70%,#fff)}
+.gf-w:not(.gf-ro) .gf-mark{box-shadow:inset 0 0 0 max(1px,calc(var(--gf-s) * .75px)) color-mix(in srgb,var(--gf-focus) 70%,#fff)}
+
+/* required: a small mark at the corner, and an edge while still empty */
+.gf-req::after{content:"*";position:absolute;top:calc(var(--gf-s) * -3px);right:calc(var(--gf-s) * -6px);font:700 calc(var(--gf-s) * 9px)/1 var(--ui);color:#C4352B;pointer-events:none}
+.gf-req.gf-empty:not(.gf-check):not(.gf-radio) .gf-f:not(:focus){box-shadow:inset calc(var(--gf-s) * 1.5px) 0 0 #C4352B,inset 0 calc(var(--gf-s) * -1px) 0 color-mix(in srgb,var(--gf-focus) 70%,#fff)}
+.gf-req.gf-empty .gf-mark{box-shadow:inset calc(var(--gf-s) * 1.5px) 0 0 #C4352B,inset 0 0 0 max(1px,calc(var(--gf-s) * .75px)) color-mix(in srgb,var(--gf-focus) 70%,#fff)}
+
+/* checkboxes and radio buttons: a real input over a drawn mark */
+.gf-check,.gf-radio{cursor:pointer}
+.gf-check .gf-f,.gf-radio .gf-f{position:absolute;inset:0;opacity:0;cursor:pointer;z-index:1}
+.gf-mark{position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--pencil) 15%,transparent);border-radius:1px;pointer-events:none;transition:background-color .12s}
+.gf-radio .gf-mark{border-radius:50%}
+.gf-check:hover .gf-mark,.gf-radio:hover .gf-mark{background:color-mix(in srgb,var(--pencil) 26%,transparent)}
+.gf-f:checked+.gf-mark::after{content:"";display:block}
+.gf-check .gf-f:checked+.gf-mark::after{width:32%;height:62%;border:solid currentColor;border-width:0 max(1.5px,calc(var(--gf-s) * var(--fs,10) * .16px)) max(1.5px,calc(var(--gf-s) * var(--fs,10) * .16px)) 0;transform:translateY(-12%) rotate(45deg)}
+.gf-radio .gf-f:checked+.gf-mark::after{width:46%;height:46%;border-radius:50%;background:currentColor}
+/* other marks the form asks for (/MK /CA) */
+.gf-f:checked+.gf-mark:is(.gf-ca-cross,.gf-ca-circle,.gf-ca-star,.gf-ca-diamond,.gf-ca-square,.gf-ca-check)::after{width:auto;height:auto;border:0;border-radius:0;background:none;transform:none;font:calc(var(--gf-s) * var(--fs,10) * 1px)/1 "Segoe UI Symbol","Apple Symbols",system-ui,sans-serif}
+.gf-f:checked+.gf-ca-cross::after{content:"\2715"}
+.gf-f:checked+.gf-ca-circle::after{content:"\25CF"}
+.gf-f:checked+.gf-ca-star::after{content:"\2605"}
+.gf-f:checked+.gf-ca-diamond::after{content:"\25C6"}
+.gf-f:checked+.gf-ca-square::after{content:"\25A0"}
+.gf-f:checked+.gf-ca-check::after{content:"\2714"}
+.gf-f:focus-visible+.gf-mark,.gf-f:focus+.gf-mark{outline:2px solid var(--gf-focus);outline-offset:1px}
+
+@media (pointer:coarse){
+  /* larger targets for checkboxes and radios, centred on the box: 44px at 200% and up, shrinking with the
+     zoom so neighbouring rows' targets don't overlap (rows a few points apart stay apart at any zoom) */
+  .gf-check::before,.gf-radio::before{content:"";position:absolute;left:50%;top:50%;width:max(100%,min(44px,calc(var(--gf-s) * 16.5px)));height:max(100%,min(44px,calc(var(--gf-s) * 16.5px)));transform:translate(-50%,-50%)}
+  /* at least 16px while typing, so phones don't zoom the page */
+  .gf-text:focus-within,.gf-combo:focus-within{z-index:3;min-height:32px;min-width:min(160px,100%)}
+  .gf-w .gf-f:focus{font-size:max(16px,calc(var(--gf-s) * var(--fs,11) * 1px));background:#fff;box-shadow:0 2px 10px rgba(10,25,40,.25)}
+  .gf-w .gf-comb:focus{letter-spacing:normal;padding:0 4px}
+  .gf-zb{min-width:44px;min-height:40px}
+}
+@media (max-width:640px){
+  .gf-lg,.gf-btn kbd{display:none}
+  .gf-sm{display:inline}
+  .gf-stat{flex-basis:100%}
+  .gf-tools{flex:1 1 100%}
+  .gf-sp{flex:1}
+  .gf-pages{padding:12px 10px 48px;gap:14px}
+  .gf-pct{min-width:38px}
+}
+@media (max-width:400px){.gf-pct{display:none}.gf-tools{gap:6px}.gf-btn{padding:0 10px}}
+@media (prefers-reduced-motion:reduce){.gf *,.gf *::before,.gf *::after{transition:none!important;scroll-behavior:auto!important}}
+@media (forced-colors:active){.gf-f,.gf-mark{border:1px solid CanvasText}.gf-bd{border-color:CanvasText}.gf-f:checked+.gf-mark::after{background:CanvasText;border-color:CanvasText}}

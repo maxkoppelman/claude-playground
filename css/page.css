@@ -1,0 +1,280 @@
+/* Galley: the typeset page. Everything here styles .page and what is inside it, modelled on
+   LaTeX's article class (with amsthm, booktabs and the standard list/caption/footnote layout).
+
+   paginate.js sets these on every .page (and on #pages), all in CSS px or plain ratios:
+     --pw --ph        paper size            --mx --mt        side and top margin
+     --tw --th        text block            --mb             space below the text block
+     --fsk            footskip (text block to folio baseline)
+     --fs             \normalsize           --lh             leading (\baselineskip / size, x spacing)
+     --fnfs --fnlh    \footnotesize ratio and its leading
+     --small --large --Large --LARGE        size ratios to \normalsize for this class option
+     --colsep         \columnsep            --footins        \skip\footins
+     --mathscale      maths size / text size for the chosen face
+     --codescale      typewriter size / text size
+     --doc --code     font stacks
+   Classes paginate adds: .spl on the first part of a block cut at a page end, .cont on its
+   continuation, .jl on the first part of cut running text (justify its last line), .wide/.wider on section.refs with more than 9/99 entries.
+   The paper is always white with black ink: in dark mode, in exports and in print. */
+
+/* Latin Modern Roman (the OpenType Computer Modern), from the latex.css package.
+   Use as: font-family:"Galley LM",KaTeX_Main,... (KaTeX_Main is CM too, without ligatures). */
+@font-face{font-family:"Galley LM";font-style:normal;font-weight:400;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/latex.css@1.14.0/fonts/LM-regular.woff2) format("woff2")}
+@font-face{font-family:"Galley LM";font-style:italic;font-weight:400;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/latex.css@1.14.0/fonts/LM-italic.woff2) format("woff2")}
+@font-face{font-family:"Galley LM";font-style:normal;font-weight:700;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/latex.css@1.14.0/fonts/LM-bold.woff2) format("woff2")}
+@font-face{font-family:"Galley LM";font-style:italic;font-weight:700;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/latex.css@1.14.0/fonts/LM-bold-italic.woff2) format("woff2")}
+
+/* itemize and enumerate labels, \labelsep (.5em) included as an en space */
+@counter-style g-item1{system:cyclic;symbols:"\2022";suffix:"\2002"}
+@counter-style g-item2{system:cyclic;symbols:"\2013";suffix:"\2002"}
+@counter-style g-item3{system:cyclic;symbols:"\2217";suffix:"\2002"}
+@counter-style g-item4{system:cyclic;symbols:"\00B7";suffix:"\2002"}
+@counter-style g-enum1{system:extends decimal;suffix:".\2002"}
+@counter-style g-enum2{system:extends lower-alpha;prefix:"(";suffix:")\2002"}
+@counter-style g-enum3{system:extends lower-roman;suffix:".\2002"}
+@counter-style g-enum4{system:extends upper-alpha;suffix:".\2002"}
+
+/* ── the sheet ── */
+.page{--fs:14.667px;--lh:1.242;--fnfs:.822;--fnlh:1.222;--small:.913;--large:1.096;--Large:1.315;--LARGE:1.578;--mathscale:1;--codescale:1;--colsep:13.33px;--footins:13.33px;--fsk:40px;--mx:168px;--mt:172px;--th:722px;
+  box-sizing:border-box;width:var(--pw,816px);height:var(--ph,1056px);padding:var(--mt) var(--mx) calc(var(--ph,1056px) - var(--mt) - var(--th));
+  display:flex;flex-direction:column;position:relative;margin:0 auto 30px;contain:layout style;
+  background:#fff;color:#000;color-scheme:light;forced-color-adjust:none;-webkit-print-color-adjust:exact;print-color-adjust:exact;
+  box-shadow:0 1px 0 rgba(0,0,0,.25),0 14px 40px rgba(0,0,0,.35);
+  font-family:var(--doc,"Galley LM",KaTeX_Main,Georgia,serif);font-size:var(--fs);line-height:var(--lh);font-weight:400;font-style:normal;
+  letter-spacing:normal;word-spacing:normal;text-transform:none;text-align:left;
+  font-kerning:normal;font-variant-ligatures:common-ligatures;font-feature-settings:"kern","liga";font-synthesis:weight style small-caps;
+  text-rendering:optimizeLegibility;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word;orphans:2;widows:2}
+.page *,.page *::before,.page *::after{box-sizing:border-box}
+.page ::selection{background:#b9d7f0;color:#000}
+.pbody{flex:1 1 auto;min-height:0;position:relative;display:flow-root}
+.pbody.two{column-count:2;column-gap:var(--colsep);column-fill:auto}
+/* glue at the top of a page is discarded, as in TeX (the title's \vskip 2em is not glue) */
+.page .pbody>:first-child:not(.titleblock){margin-top:0}
+
+/* footnotes: \footnotesize, 0.4\columnwidth rule, mark right-aligned in a 1.8em box */
+.pnotes{flex:none;font-size:calc(var(--fnfs) * 1em);line-height:var(--fnlh);text-align:justify}
+.pnotes:not(:empty){margin-top:calc(var(--footins) - 3pt);padding-top:2.6pt;position:relative}
+.pnotes:not(:empty)::before{content:"";position:absolute;top:0;left:0;width:40%;border-top:.4pt solid #000}
+.page .pnotes p{margin:0;text-indent:0;text-align:justify}
+.page .pnotes p+p{margin-top:calc(var(--fs) * .2)}
+.page .pnotes .fnm{display:inline-block;width:1.8em;text-align:right}
+.page .pnotes .fnm sup{font-size:.7em;line-height:0;vertical-align:.5em}
+/* the folio sits \footskip below the text block */
+.pfoot{position:absolute;left:var(--mx);right:var(--mx);top:calc(var(--mt) + var(--th) + var(--fsk) - .8em);height:1em;line-height:1em;text-align:center;font-size:var(--fs)}
+.pfoot:empty{display:none}
+
+/* ── paragraphs: \parindent, no \parskip, justified ── */
+.page p{margin:0;text-align:justify;text-indent:1.5em}
+.page .hd+p,.page p.ni,.page p.cont,.page .env>p:first-child,.page li p,.page dd p,.page blockquote p,.page .pnotes p{text-indent:0}
+/* first part of a paragraph cut at the foot of a page: its last line is a full, justified line */
+.page .jl{text-align-last:justify}
+/* a continuation starts where the cut was: no space above it, whatever kind of block it is */
+.page .pbody .cont{margin-top:0}
+
+/* ── sectioning: \section \Large, \subsection \large, \subsubsection normal, \paragraph run-in ── */
+.page .hd{font-weight:700;line-height:1.25;text-align:left;hyphens:manual;-webkit-hyphens:manual;text-indent:0;break-after:avoid}
+.page h2.hd{font-size:calc(var(--Large) * 1em);margin:calc(var(--fs) * 1.505) 0 calc(var(--fs) * .989)}
+.page h3.hd{font-size:calc(var(--large) * 1em);margin:calc(var(--fs) * 1.398) 0 calc(var(--fs) * .645)}
+.page h4.hd{font-size:1em;margin:calc(var(--fs) * 1.398) 0 calc(var(--fs) * .645)}
+/* \paragraph: bold title run into its paragraph. paginate moves an h5.hd that is followed by a
+   <p> into the start of that <p> (which gets class "rh"); a lone h5 stays a block. */
+.page h5.hd{font-size:1em;line-height:inherit;margin:calc(var(--fs) * 1.398) 0 calc(var(--fs) * .4)}
+.page p.rh{margin-top:calc(var(--fs) * 1.398);text-indent:0}
+.page p>h5.hd{display:inline;margin:0 1em 0 0;font-size:1em;line-height:inherit}
+/* a level-5 heading that is not followed by a paragraph stays a block, styled like \paragraph */
+.page h6.hd{font-size:1em;line-height:inherit;margin:calc(var(--fs) * 1.398) 0 calc(var(--fs) * .4)}
+/* core's run-in form: <p class="ri"><span class="runin">Heading</span> text…</p> */
+.page p.ri{margin-top:calc(var(--fs) * 1.398);text-indent:0}
+.page .runin{font-weight:700;margin-right:1em;text-indent:0}
+.page .hd .num{margin-right:1em}
+.page h5.hd .num{margin-right:.5em}
+
+/* ── \maketitle ── */
+.page .titleblock{text-align:center;margin:calc(var(--fs) * 2) 0 calc(var(--fs) * 1.5);column-span:all;hyphens:manual;-webkit-hyphens:manual}
+.page .titleblock h1{font-size:calc(var(--LARGE) * 1em);font-weight:400;line-height:1.25;margin:0 0 calc(var(--fs) * 1.5)}
+.page .authors{display:flex;justify-content:center;flex-wrap:wrap;gap:calc(var(--fs) * .5) 2.1em;font-size:calc(var(--large) * 1em);line-height:1.25}
+.page .affil{font-size:1em}
+.page .date{font-size:calc(var(--large) * 1em);line-height:1.25;margin-top:var(--fs)}
+.page .affils{margin-top:calc(var(--fs) * .5);line-height:1.25}
+.page .email{font-family:var(--code);font-size:calc(var(--codescale) * var(--small) * 1em)}
+.page .email code,.page .email a{font-size:1em}
+/* keywords line under the abstract */
+.page p.kw,.page .abstract p.kw{text-indent:0;margin-top:calc(var(--fs) * .5)}
+.page .kwl{font-weight:700}
+
+/* ── abstract: \small quotation under a bold centred title ── */
+.page .abstract{font-size:calc(var(--small) * 1em);margin:0 calc(var(--fs) * 2.5) calc(var(--fs) * 1.2);column-span:all}
+.page .abstract h6{font-size:1em;font-weight:700;text-align:center;margin:0 0 calc(var(--fs) * .4)}
+.page .abstract p,.page .abstract p.ni{text-indent:calc(var(--fs) * 1.5)}
+.page .abstract p.cont{text-indent:0}
+
+/* ── display maths: centred, number flush right, never scrolls (paginate scales very wide ones) ── */
+.page .eq{display:grid;grid-template-columns:1fr minmax(0,max-content) 1fr;column-gap:1em;align-items:center;margin:calc(var(--fs) * .85) 0;break-inside:avoid;text-indent:0}
+.page .eq .katex-display{grid-column:2;margin:0;overflow:visible;text-align:center}
+.page .eq .eqn{grid-column:3;justify-self:end;white-space:nowrap}
+.page .katex{font-size:calc(var(--mathscale) * 1em);text-indent:0}
+.page .ff .katex{font-size:1em}
+
+/* ── verbatim and code ── */
+.page code{font-family:var(--code);font-size:calc(var(--codescale) * 1em)}
+.page pre.code{font-family:var(--code);font-size:calc(var(--codescale) * 1em);line-height:inherit;margin:calc(var(--fs) * .8) 0;padding:0;background:none;border:0;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;text-indent:0;hyphens:none;-webkit-hyphens:none;tab-size:8}
+.page pre.code code{font-size:1em}
+
+/* ── lists: \leftmargini 2.5em, \leftmarginii 2.2em, \topsep, \itemsep ── */
+.page ul,.page ol{margin:calc(var(--fs) * .8) 0;padding-left:calc(var(--fs) * 2.5)}
+.page li{margin:calc(var(--fs) * .4) 0 0;text-align:justify}
+.page li:first-child{margin-top:0}
+.page li ul,.page li ol{margin:calc(var(--fs) * .3) 0 0;padding-left:calc(var(--fs) * 2.2)}
+.page li li{margin-top:calc(var(--fs) * .2)}
+.page li li ul,.page li li ol{padding-left:calc(var(--fs) * 1.87)}
+.page ul{list-style-type:g-item1}
+.page ul ul{list-style-type:g-item2}
+.page ul ul ul{list-style-type:g-item3}
+.page ul ul ul ul{list-style-type:g-item4}
+.page ol{list-style-type:g-enum1}
+.page ol ol{list-style-type:g-enum2}
+.page ol ol ol{list-style-type:g-enum3}
+.page ol ol ol ol{list-style-type:g-enum4}
+.page li::marker{font-variant-numeric:lining-nums}
+/* the continued half of an item cut at a page end carries no label */
+.page li.cont{display:block}
+.page ul.cont,.page ol.cont{margin-top:0}
+.page li.task{list-style:none}
+/* \item[label]: the label sits right-aligned in the indent, as list labels do, and pushes the
+   text along if it is wider */
+.page ul,.page ol{--ind:calc(var(--fs) * 2.5)}
+.page li ul,.page li ol{--ind:calc(var(--fs) * 2.2)}
+.page li li ul,.page li li ol{--ind:calc(var(--fs) * 1.87)}
+.page li.lab{list-style:none}
+.page li.lab>.ilab{display:inline-block;min-width:calc(var(--ind) - .5em);margin:0 .5em 0 calc(-1 * var(--ind));text-align:right;text-indent:0}
+.page li.task .bx{display:inline-block;width:.8em;height:.8em;border:.4pt solid #000;margin:0 .5em 0 -1.3em;vertical-align:-.05em;position:relative}
+.page li.task .bx.x::after{content:"";position:absolute;left:.24em;top:.03em;width:.25em;height:.5em;border:solid #000;border-width:0 .09em .09em 0;transform:rotate(45deg)}
+/* description: bold label at the margin, text runs on and wraps at 2.5em */
+.page dl{margin:calc(var(--fs) * .8) 0;padding-left:calc(var(--fs) * 2.5)}
+.page dt{float:left;clear:left;font-weight:700;margin:calc(var(--fs) * .4) .5em 0 calc(var(--fs) * -2.5)}
+.page dd{margin:calc(var(--fs) * .4) 0 0;text-align:justify}
+.page dl>dt:first-child,.page dl>dt:first-child+dd{margin-top:0}
+.page dd.cont{margin-top:0}
+
+/* ── quote: 2.5em both sides, normal size, paragraphs not indented ── */
+.page blockquote{margin:calc(var(--fs) * .8) calc(var(--fs) * 2.5);font-size:1em}
+.page blockquote p+p{margin-top:calc(var(--fs) * .36)}
+.page blockquote.cont{margin-top:0}
+
+/* center / flushleft / flushright: core puts text-align on the div; paragraphs follow it */
+.page .center p{text-align:inherit;text-indent:0}
+/* \hfill: the rest of the line goes to the right margin */
+.page .hfr{float:right;margin-left:1em;text-indent:0}
+/* LaTeX the proof can't draw (shown as source; typeset in the .tex export) */
+.page .rawtex{margin:calc(var(--fs) * .8) 0}
+.page .rawtex .rl{font-family:var(--code);font-size:.8em;color:#666;margin-bottom:.3em}
+.page .rawtex pre.code{margin:0;padding-left:1em;border-left:.4pt solid #999}
+.page img{max-width:100%;height:auto}
+.page img.inlimg{vertical-align:middle}
+.page hr{border:0;border-top:.4pt solid #000;margin:calc(var(--fs) * 1.2) 25%;height:0}
+
+/* ── links and marks: ink on paper, colour only while pointing in the app ── */
+.page a{color:inherit;text-decoration:none}
+.page a.xref,.page .cite a{color:inherit}
+@media (hover:hover){#pages .page a[data-to]:hover,#pages .page a.xref:hover,#pages .page .cite a:hover{color:#14518a;text-decoration:underline;text-decoration-thickness:.06em;text-underline-offset:.15em}}
+.page .unres{color:#c4352b;font-weight:700}
+.page .texerr{color:#c4352b;font-family:var(--code);font-size:.85em;background:#fdeceb;padding:0 .2em}
+.page .fnref{font-size:.7em;line-height:0;vertical-align:.5em;margin-left:.05em;text-indent:0}
+.page .sc{font-variant:small-caps}
+.page .latex sup{font-size:.78em;vertical-align:.2em;margin-left:-.36em;margin-right:-.15em}
+.page .latex sub{font-size:1em;vertical-align:-.22em;margin-left:-.1667em;margin-right:-.125em}
+.page mark{background:#fff1a8;color:inherit}
+
+/* ── theorem-like environments (amsthm): plain = bold head, italic body; definition = bold head,
+      upright body; remark = italic head, upright body; proof = italic head, open box ── */
+.page .env{margin:calc(var(--fs) * .8) 0}
+.page .env p{text-indent:0}
+.page .env p+p{text-indent:1.5em}
+.page .env.cont{margin-top:0}
+.page .eh{font-weight:700;font-style:normal}
+.page .eh i{font-weight:400;font-style:normal}
+.page .thm p{font-style:italic}
+.page .thm .eh{font-style:normal;font-weight:700}
+.page .rem .eh{font-weight:400;font-style:italic}
+.page .prf{margin:calc(var(--fs) * .55) 0}
+.page .prf .eh{font-weight:400;font-style:italic}
+/* \qedsymbol = \openbox, pushed to the right end of the last line (or onto its own line) */
+.page .qed{float:right;margin-left:1em;font-size:0;line-height:0;text-indent:0}
+.page .qed::before{content:"";display:inline-block;width:calc(var(--fs) * .6);height:calc(var(--fs) * .675);border:.4pt solid currentColor;vertical-align:baseline}
+.page .qed::after{content:"\200B";font-size:var(--fs);line-height:var(--lh)}
+/* boxed note and callouts: framed like mdframed/tcolorbox, ink only so they print cleanly.
+   Core marks callouts "env callout <kind>" with an optional <div class="ct"> title, and the plain
+   framed box "env callout box note"; the "callout-<kind>" spelling is accepted too. */
+.page .env.box,.page .env.note:not(.callout){border:.4pt solid #000;padding:calc(var(--fs) * .6) calc(var(--fs) * .8)}
+.page .env.box.spl,.page .env.note:not(.callout).spl{border-bottom:0;padding-bottom:0}
+.page .env.box.cont,.page .env.note:not(.callout).cont{border-top:0;padding-top:0}
+.page .env.callout:not(.box),.page .env[class*="callout-"]{border-left:2pt solid #4a4a4a;padding:calc(var(--fs) * .15) 0 calc(var(--fs) * .15) calc(var(--fs) * .9)}
+.page .env.callout:not(.box).spl,.page .env[class*="callout-"].spl{padding-bottom:0}
+.page .env.callout .ct,.page .env[class*="callout-"] .eh{font-weight:700;text-indent:0}
+.page .env.callout p:first-child,.page .env.callout .ct+p{text-indent:0}
+.page .callout.note,.page .callout.info,.page .callout-note,.page .callout-info{border-left-color:#2f5d86}
+.page .callout.tip,.page .callout.hint,.page .callout-tip{border-left-color:#2f6b45}
+.page .callout.important,.page .callout-important{border-left-color:#5a3f86}
+.page .callout.warning,.page .callout-warning{border-left-color:#8a6418}
+.page .callout.caution,.page .callout.danger,.page .callout-caution,.page .callout-danger{border-left-color:#962e26}
+
+/* ── floats and captions: \intextsep, \abovecaptionskip 10pt; a one-line caption is centred,
+      a longer one is a justified paragraph across the measure ── */
+.page figure{margin:calc(var(--fs) * 1.1) 0;text-align:center;break-inside:avoid;text-indent:0}
+.page figure img,.page figure svg{max-width:100%;height:auto;display:block;margin:0 auto}
+.page figcaption{display:table;margin:calc(var(--fs) * .9) auto 0;padding:0;font-size:1em;text-align:justify;text-align-last:auto;hyphens:auto}
+.page figcaption .fl{margin:0}
+.page .tbl figcaption{margin:0 auto calc(var(--fs) * .55)}
+.page figure.cont{margin-top:0}
+
+/* ── booktabs: \toprule .08em, \midrule .05em, \bottomrule .08em, \aboverulesep .4ex,
+      \belowrulesep .65ex, \tabcolsep 6pt, rows at plain \baselineskip ── */
+.page table{border-collapse:separate;border-spacing:0;margin:0 auto;font-size:1em;font-variant-numeric:lining-nums tabular-nums;text-indent:0;hyphens:manual;-webkit-hyphens:manual}
+.page th,.page td{padding:0 calc(var(--fs) * .548);font-weight:400;vertical-align:baseline}
+.page thead th{border-top:.08em solid #000;border-bottom:.05em solid #000;padding-top:.65ex;padding-bottom:.4ex}
+.page tbody tr:first-child td{padding-top:.65ex}
+.page tbody tr:last-child td{border-bottom:.08em solid #000;padding-bottom:.4ex}
+.page table:not(:has(thead)) tbody tr:first-child td{border-top:.08em solid #000}
+.page .tbl{break-inside:avoid}
+.page .ph{border:.6px dashed #999;padding:2em 1em;color:#666;font-size:.9em}
+
+/* ── \tableofcontents: sections bold without leaders, subsections dotted, numbers in fixed boxes ── */
+.page .toc{margin:0 0 calc(var(--fs) * 1.2)}
+.page .toc a{display:flex;align-items:baseline;align-items:last baseline;text-align:left;hyphens:manual;-webkit-hyphens:manual}
+.page .toc a>span:nth-child(2){flex:0 1 auto;text-align:left}
+.page .toc a.t1{font-weight:700;margin-top:var(--fs)}
+.page .toc .hd+a.t1{margin-top:0}
+.page .toc .tn{flex:none;min-width:1.5em}
+.page .toc a.t2{padding-left:1.5em}.page .toc a.t2 .tn{min-width:2.3em}
+.page .toc a.t3{padding-left:3.8em}.page .toc a.t3 .tn{min-width:3.2em}
+.page .toc .dots{flex:1 1 0;min-width:1em;overflow:hidden;white-space:nowrap;direction:rtl;font-weight:400;margin-left:.3em}
+/* period leaders: a dot every 9mu + '.', right-aligned so they line up down the page */
+.page .toc .dots::before{content:"................................................................................................................................................................";letter-spacing:.5em}
+.page .toc a.t1 .dots::before{content:none}
+.page .toc .pg{flex:none;min-width:1.55em;text-align:right}
+
+/* ── thebibliography: labels right-aligned in a box as wide as the widest, then \labelsep ── */
+.page .refs ol{list-style:none;counter-reset:r;padding-left:1.56em;margin:0}
+.page .refs.wide ol{padding-left:2.06em}
+.page .refs.wider ol{padding-left:2.56em}
+.page .refs li{counter-increment:r;position:relative;text-align:justify;font-size:1em;margin:calc(var(--fs) * .4) 0 0}
+.page .refs li:first-child{margin-top:0}
+.page .refs li::before{content:"[" counter(r) "]";position:absolute;right:calc(100% + .5em);text-align:right;white-space:nowrap}
+.page .refs li.cont{counter-increment:none}
+.page .refs li.cont::before{content:none}
+
+.page svg text{font-family:var(--doc)}
+
+/* ── app-only: the block under the caret and jump flashes ── */
+.page [data-line]{position:relative}
+.page .on::before{content:"";position:absolute;left:calc(-.5 * var(--mx));top:.1em;bottom:.1em;width:3px;border-radius:2px;background:var(--pencil,#4FA8E0)}
+.pbody.two .on::before{left:calc(-.5 * var(--colsep))}
+.page .flash{animation:galleyFlash 1.2s ease-out}
+@keyframes galleyFlash{from{background:color-mix(in srgb,var(--pencil,#4FA8E0) 30%,transparent)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){.page .flash{animation:none}}
+
+@media print{
+  @page{margin:0}
+  .page{background:#fff!important;color:#000!important;box-shadow:none!important;margin:0!important}
+  .page .on::before{display:none}
+  .page .flash{animation:none}
+}
