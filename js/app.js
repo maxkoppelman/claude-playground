@@ -17,6 +17,9 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ta = $('ta'), hl = $('hl'), mirror = $('mirror'), pop = $('pop'), slip = $('slip'), proof = $('proofp'), work = $('work'), edw = $('edw');
 const state = { id: null, form: null, zoom: null, pages: 0, filter: 'all', tag: '', sort: 'recent', lineStarts: [0] };
 let R = null;
+/* Feature modules (js/x/*.js) plug in through window.GalleyApp: events, palette commands and export formats. */
+const EXT = { on: {}, commands: [], formats: [] };
+function emit(ev, ...a) { for (const f of EXT.on[ev] || []) { try { f(...a); } catch (e) { console.error(e); } } }
 
 /* ───────────── small UI helpers ───────────── */
 function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms); }
@@ -99,6 +102,7 @@ function showLibrary() {
   state.id = null; document.body.dataset.mode = 'lib'; closePop(); hideFind();
   document.title = 'Galley';
   drawLibrary(); $('libQ').value && $('libQ').focus();
+  emit('library');
   // back from a form: keyboard focus lands on its card
   if (leftForm && !$('libQ').value) { const c = document.querySelector(`[data-open="${CSS.escape(leftForm)}"]`); if (c) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'nearest' }); } }
 }
@@ -111,7 +115,7 @@ function miniLook(look) {
   return { cls: 'st-' + S.style + (S.font === 'sans' ? ' f-sans' : S.style === 'report' && S.font === 'serif' ? ' h-sans' : ''), css: S.style === 'article' ? '' : `--acc:${S.accent}` };
 }
 function miniSheet(title, preview, cls = '', css = '') {
-  return `<span class="mini ${cls}"${css ? ` style="${css}"` : ''}><span class="mt">${esc(title)}</span>${preview != null ? `<span class="pv">${esc(preview)}</span>` : '<span class="ln"></span><span class="ln"></span><span class="ln s"></span><span class="ln h"></span><span class="ln"></span><span class="ln"></span><span class="ln s"></span>'}</span>`;
+  return `<span class="mini ${cls}"${css ? ` style="${css}"` : ''}><span class="mt" dir="auto">${esc(title)}</span>${preview != null ? `<span class="pv" dir="auto">${esc(preview)}</span>` : '<span class="ln"></span><span class="ln"></span><span class="ln s"></span><span class="ln h"></span><span class="ln"></span><span class="ln"></span><span class="ln s"></span>'}</span>`;
 }
 const PDF_CARD = Forms ? `<button class="tcard" data-act="pdf" title="Add a PDF that already has fields to fill in, like a tax or application form."><span class="mini newpdf" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg><b>PDF</b></span><span class="lb">Fill a PDF form</span></button>` : '';
 function drawTemplates() {
@@ -121,6 +125,12 @@ function drawTemplates() {
     return `<button class="tcard" data-t="${k}" title="${esc(t.blurb || '')}">${blank ? '<span class="mini blank" aria-hidden="true">+</span>' : miniSheet(m.title, null, L.cls, L.css)}<span class="lb">${esc(t.name)}</span></button>` + (blank ? PDF_CARD : '');
   }).join('');
   if (PDF_CARD && !TEMPLATES.some(t => t.id === 'blank')) $('tplRow').insertAdjacentHTML('afterbegin', PDF_CARD);
+  // the viewer's own templates (Save as a template), after the built-in ones, each with a ⋯ menu
+  $('tplRow').insertAdjacentHTML('beforeend', (Lib.templates ? Lib.templates() : []).map(e => {
+    const L = miniLook(e.look), nm = e.tname || e.title;
+    return `<div class="tcard ucard" data-id="${esc(e.id)}"><button class="open" data-ut="${esc(e.id)}" aria-label="New document from your template ${esc(nm)}">${miniSheet(e.title, null, L.cls, L.css).replace(/<\/span>$/, '<span class="utm" aria-hidden="true">Yours</span></span>')}<span class="lb">${esc(nm)}</span></button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for template ${esc(nm)}">⋯</button></div>`;
+  }).join(''));
+  emit('templates');
 }
 const isForm = id => !!(Forms && typeof id === 'string' && Forms.entry(id));
 const filledText = e => e.fields ? `${(e.filled || 0).toLocaleString()} of ${plural(e.fields, 'field', 'fields')} filled` : 'No fillable fields';
@@ -156,7 +166,9 @@ function drawLibrary() {
   if (Forms && state.filter !== 'tag' && !/(^|\s)#\S/.test(q)) list = list.concat(Forms.list({ trashed: trash, q }));
   list.sort((a, b) => (!!b.pinned - !!a.pinned) || ((b.updated || 0) - (a.updated || 0)));
   if (state.filter === 'pinned') list = list.filter(e => e.pinned);
-  if (state.sort === 'title') list = list.slice().sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+  // a template in the trash shows (and sorts by) its template name
+  const nameOf = e => e.template ? e.tname || e.title : e.title;
+  if (state.sort === 'title') list = list.slice().sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { sensitivity: 'base' }));
   $('docsH').textContent = trash ? 'In the trash' : q.trim() ? `Matching “${q.trim()}”` : state.filter === 'pinned' ? 'Pinned' : formsOnly ? 'PDF forms' : state.filter === 'tag' ? '#' + state.tag : 'Everything';
   document.querySelector('.lside .lnk.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   const grid = $('docGrid');
@@ -170,8 +182,8 @@ function drawLibrary() {
   }
   grid.innerHTML = (trash ? `<div style="grid-column:1/-1"><button class="tb" data-act="empty">Empty trash</button></div>` : '') + list.map(e => e.kind === 'form'
     ? `<div class="dcard" data-id="${esc(e.id)}" data-kind="form">${e.pinned && !trash ? '<span class="pin">Pinned</span>' : ''}<button class="open" data-open="${esc(e.id)}" aria-label="Open ${esc(e.title)}, PDF form, ${esc(filledText(e))}">${formMini(e)}<span class="nm">${esc(e.title)}</span><span class="meta">${trash ? 'Deleted ' + ago(e.updated) : `Edited ${ago(e.updated)}, ${e.fields ? `${(e.filled || 0).toLocaleString()} of ${e.fields.toLocaleString()} filled` : 'no fields'}`}</span></button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(e.title)}">⋯</button></div>`
-    : `<div class="dcard" data-id="${esc(e.id)}">${e.pinned && !trash ? '<span class="pin">Pinned</span>' : ''}<button class="open" data-open="${esc(e.id)}" aria-label="Open ${esc(e.title)}">${(L => miniSheet(e.title, e.preview || '', L.cls, L.css))(miniLook(e.look))}<span class="nm">${esc(e.title)}</span><span class="meta">${trash ? 'Deleted ' + ago(e.updated) : 'Edited ' + ago(e.updated)}${e.words ? `, ${e.words.toLocaleString()} words` : ''}</span></button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(e.title)}">⋯</button></div>`).join('');
-  watchThumbs();
+    : `<div class="dcard" data-id="${esc(e.id)}"${e.template ? ' data-kind="template"' : ''}>${e.pinned && !trash ? '<span class="pin">Pinned</span>' : ''}<button class="open" data-open="${esc(e.id)}" aria-label="Open ${e.template ? 'template ' : ''}${esc(nameOf(e))}">${(L => miniSheet(e.title, e.preview || '', L.cls, L.css))(miniLook(e.look))}<span class="nm">${esc(nameOf(e))}</span><span class="meta">${e.template ? 'Template, deleted ' + ago(e.updated) : trash ? 'Deleted ' + ago(e.updated) : 'Edited ' + ago(e.updated)}${e.words ? `, ${plural(e.words, 'word', 'words')}` : ''}</span></button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${e.template ? 'template ' : ''}${esc(nameOf(e))}">⋯</button></div>`).join('');
+  watchThumbs(); emit('librarydrawn');
 }
 
 /* form thumbnails: page 1, drawn by pdf.js when a card comes into view, one at a time, then kept */
@@ -219,6 +231,7 @@ function syncNote() {
 }
 $('lib').addEventListener('click', async e => {
   const t = e.target.closest('[data-t]'); if (t) return newFromTemplate(+t.dataset.t);
+  const u = e.target.closest('[data-ut]'); if (u) return newFromTemplate(u.dataset.ut);
   const o = e.target.closest('[data-open]'); if (o) { if (state.filter === 'trash') return cardMenu(o.dataset.open, o); return isForm(o.dataset.open) ? openForm(o.dataset.open) : openDoc(o.dataset.open); }
   const m = e.target.closest('[data-menu]'); if (m) return cardMenu(m.dataset.menu, m);
   const f = e.target.closest('.lnk[data-f]'); if (f) { state.filter = f.dataset.f; state.tag = f.dataset.tag || ''; drawLibrary(); return; }
@@ -243,9 +256,10 @@ $('newBtn').onclick = () => { if (state.filter === 'forms' && Forms) return $('p
 $('homeBtn').onclick = showLibrary; $('backBtn').onclick = showLibrary;
 
 const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+/** k: a built-in template's index, or the id of one of the viewer's own templates (an independent copy, images too). */
 function newFromTemplate(k) {
-  const t = TEMPLATES[k] || TEMPLATES[0];
-  let id; try { id = Lib.create(String(t.src || G.BLANK)); } catch (err) { toast(err.message, 6000); return; }
+  const t = typeof k === 'string' ? null : TEMPLATES[k] || TEMPLATES[0];
+  let id; try { id = t ? Lib.create(String(t.src || G.BLANK)) : Lib.fromTemplate(k); } catch (err) { toast(err.message, 6000); return; }
   openDoc(id, { fresh: true });
 }
 
@@ -260,8 +274,9 @@ function cardMenu(id, anchor) {
   closeMenu(); const form = isForm(id); const e = form ? Forms.entry(id) : Lib.entry(id); if (!e) return; menuFor = id;
   const items = e.trashed
     ? [['restore', 'Restore'], ['-'], ['purge', 'Delete for good', 'danger']]
+    : e.template ? [['tnew', 'New document from it'], ['trename', 'Rename'], ['tedit', 'Edit template'], ['-'], ['tdel', 'Delete template', 'danger']]
     : form ? [['open', 'Open'], ['rename', 'Rename'], ['dup', 'Duplicate'], ['pin', e.pinned ? 'Unpin' : 'Pin to top'], ['dlfilled', 'Download filled PDF'], ['dlorig', 'Download original PDF'], ['-'], ['trash', 'Move to trash', 'danger']]
-    : [['open', 'Open'], ['rename', 'Rename'], ['dup', 'Duplicate'], ['pin', e.pinned ? 'Unpin' : 'Pin to top'], ['dlsrc', 'Download source (.md)'], ['-'], ['trash', 'Move to trash', 'danger']];
+    : [['open', 'Open'], ['rename', 'Rename'], ['dup', 'Duplicate'], ['tpl', 'Save as a template'], ['pin', e.pinned ? 'Unpin' : 'Pin to top'], ['dlsrc', 'Download source (.md)'], ['-'], ['trash', 'Move to trash', 'danger']];
   menu.innerHTML = items.map(([k, l, c]) => k === '-' ? '<hr>' : `<button role="menuitem" data-mk="${k}"${c ? ` class="${c}"` : ''}>${l}</button>`).join('');
   menu.hidden = false; anchor.setAttribute('aria-expanded', 'true');
   const r = anchor.getBoundingClientRect(); const w = menu.offsetWidth, h = menu.offsetHeight;
@@ -282,6 +297,15 @@ menu.addEventListener('click', async e => {
   if (isForm(id)) return formMenu(id, b.dataset.mk);
   const d = Lib.get(id); if (!d) return;
   const k = b.dataset.mk;
+  // the viewer's own templates
+  if (k === 'tpl') { await saveAsTemplate(id); return refocusCard(id); }
+  if (k === 'tnew') return newFromTemplate(id);
+  if (k === 'tedit') return openDoc(id);
+  if (k === 'trename') { const t = await askText('Rename template', d.tname || d.title); if (t != null && t.trim() && t.trim() !== d.tname) { Lib.renameTemplate(id, t.trim()); toast('Renamed.'); } return refocusCard(id); }
+  if (k === 'tdel') {
+    if (await ask({ title: `Delete the template “${d.tname || d.title}”?`, body: 'Documents you made from it stay as they are. The template can’t be brought back.', yes: 'Delete template', danger: true })) { Lib.purge(id); toast('Template deleted.'); }
+    return requestAnimationFrame(() => (document.querySelector(`[data-menu="${CSS.escape(id)}"]`) || document.querySelector('#tplRow .tcard'))?.focus());
+  }
   if (k === 'open') openDoc(id);
   if (k === 'rename') { const raw = (d.src.match(/^---\s*\n[\s\S]*?^title:\s*(.+)$/m) || [])[1]; const t = await askText('Rename document', raw ? raw.trim().replace(/^(["'])(.*)\1$/, '$2') : d.title); if (t != null && t.trim()) { Lib.save(id, setMetaIn(d.src, 'title', t.trim())); toast('Renamed.'); } }
   if (k === 'dup') { try { Lib.duplicate(id); toast('Duplicated.'); } catch (err) { toast(err.message, 5000); } }
@@ -290,8 +314,21 @@ menu.addEventListener('click', async e => {
   if (k === 'dlsrc') { try { await saveFile((Exp ? Exp.slug(d.title) : 'document') + '.md', d.src); toast('Downloaded.'); } catch (err) { toast(err.message, 4000); } }
   if (k === 'trash') { Lib.trash(id); toast('Moved to the trash. You can restore it from there.', 3500); refocusCard(''); }
   if (k === 'restore') { Lib.restore(id); toast('Restored.'); }
-  if (k === 'purge') { if (await ask({ title: `Delete “${d.title}” for good?`, body: 'It will be removed with its images and history. This can’t be undone.', yes: 'Delete for good', danger: true })) Lib.purge(id); }
+  if (k === 'purge') { if (await ask({ title: `Delete “${d.template ? d.tname || d.title : d.title}” for good?`, body: 'It will be removed with its images and history. This can’t be undone.', yes: 'Delete for good', danger: true })) Lib.purge(id); }
 });
+/** Keep a document as one of the viewer's own templates, under a name they choose. Resolves the template's id, or null. */
+async function saveAsTemplate(id) {
+  if (id === state.id) flushSave();
+  const d = Lib.get(id); if (!d || !Lib.saveAsTemplate) return null;
+  const name = await askText('Name the template', d.title); if (name == null || !name.trim()) return null;
+  try {
+    const nm = name.trim().slice(0, 120), tid = Lib.saveAsTemplate(id, nm); toast(`Saved “${nm}” as a template. It’s under Start a new document.`, 3500);
+    // it's drawn last in the row of templates, usually out of sight: scroll the row (only the row) to show it
+    requestAnimationFrame(() => { const row = $('tplRow'), c = row.querySelector(`.ucard[data-id="${CSS.escape(tid)}"]`); if (!c) return; const dx = c.getBoundingClientRect().right - row.getBoundingClientRect().right; if (dx > 0) row.scrollLeft += dx + 8; });
+    return tid;
+  }
+  catch (err) { toast(err.message, 6000); return null; }
+}
 async function formMenu(id, k) {
   const f = Forms.entry(id); if (!f) return;
   if (k === 'open') return openForm(id);
@@ -329,9 +366,10 @@ $('pdfIn').addEventListener('change', async e => { const files = [...e.target.fi
 const isPdfFile = f => !!f && (/\.pdf$/i.test(f.name || '') || f.type === 'application/pdf');
 /** Documents, backups and PDF forms, from the file picker or a drop. One new item opens straight away. */
 async function importFiles(files) {
-  let made = 0, madeForms = 0, lastId = null, lastForm = null, restored = false;
+  let made = 0, madeForms = 0, lastId = null, lastForm = null, restored = false; const notes = [];
   for (const f of files) {
     try {
+      if (/\.(docx|odt|rtf|ipynb|zip)$/i.test(f.name || '')) toast(`Reading ${f.name}…`, 8000);
       if (isPdfFile(f)) {
         if (!Forms) throw new Error('The PDF form tools didn’t load. Reload Galley and try again.');
         toast(`Adding ${f.name || 'the PDF'}…`, 8000);
@@ -353,13 +391,31 @@ async function importFiles(files) {
           if (fc.fresh) { if (fc.fresh > 1) toast('Restoring PDF forms…', 8000); madeForms += await Forms.restoreItems(r.data.forms); }
           restored = true;   // a restore never opens one of its items
         }
-      } else { lastId = Lib.create(r.src); made++; }
+      } else if (r.kind === 'docs') {   // a zip of documents
+        if (r.cancelled) { clearTimeout(toast.t); $('toast').classList.remove('show'); }
+        for (const d of r.docs) { lastId = await makeImported(d); made++; }
+        if (r.note) notes.push(r.note);
+      } else { lastId = await makeImported(r); made++; if (r.note) notes.push(r.note); }
     } catch (err) { toast(err.message, 6000); }
   }
+  const note = notes.length ? ' ' + notes.join(' ') : '';
   if (!restored && made + madeForms === 1) {
     if (lastForm) { openForm(lastForm, { fresh: true }); toast(`Added “${Forms.entry(lastForm)?.title || 'the form'}” to your library.`, 3500); }
-    else if (lastId) openDoc(lastId);
-  } else if (made + madeForms) { toast(`${itemsText(made, madeForms)} added.`); drawLibrary(); }
+    else if (lastId) { openDoc(lastId); if (note) toast(note.trim(), 8000); else if ($('toast').textContent.startsWith('Reading ')) { clearTimeout(toast.t); $('toast').classList.remove('show'); } }
+  } else if (made + madeForms) { toast(`${itemsText(made, madeForms)} added.${note}`, note ? 8000 : 2600); drawLibrary(); }
+}
+/** Make a document from an import result, with the images that came with it. Resolves its id. */
+async function makeImported(r) {
+  const id = Lib.create(r.src);
+  if (r.images && r.images.length) {
+    let src = r.src;
+    for (const im of r.images) {
+      try { const n = await Lib.putImage(id, im.name, im.blob, im.data); if (n !== im.name) src = src.split(`img:${im.name})`).join(`img:${n})`).split(`{${im.name}}`).join(`{${n}}`); }
+      catch (err) { toast(err.message, 6000); break; }
+    }
+    if (src !== r.src) Lib.save(id, src);
+  }
+  return id;
 }
 /** A .galley.md file (as kept in a folder copy) is Galley source: open it exactly as it is. */
 async function readGalleySource(f) {
@@ -443,7 +499,7 @@ function openDoc(id, { fresh = false } = {}) {
     const p = ta.value.search(/\n\n(?![-%\\])[^\n]/); const at = p >= 0 ? p + 2 : 0;
     ta.focus({ preventScroll: true }); ta.setSelectionRange(at, at);
   } else if (innerWidth > 760) ta.focus({ preventScroll: true });
-  hot();
+  hot(); emit('open', id);
 }
 addEventListener('pagehide', rememberPos);
 proof.addEventListener('scroll', debounce(rememberPos, 400));
@@ -587,6 +643,7 @@ function rerender() {
   }
   proof.scrollTop = keep;
   applyZoom(); updateChrome(); markActive(true); updateSlip();
+  emit('render', R);
 }
 let rTimer = 0;
 function rerenderSoon() { clearTimeout(rTimer); const n = ta.value.length; rTimer = setTimeout(rerender, n < 20000 ? 140 : n < 80000 ? 350 : 700); }
@@ -605,6 +662,7 @@ function updateChrome() {
   R.iss = iss;
   const b = $('stIssues'); b.textContent = iss.length ? `${iss.length} ${iss.length === 1 ? 'issue' : 'issues'}` : 'No issues'; b.classList.toggle('bad', !!iss.length);
   $('issues').innerHTML = iss.length ? iss.map(x => `<button class="row" data-line="${x.line}"><span class="n">${x.line + 1}</span><span>${esc(x.msg)}</span></button>`).join('') : '<div class="empty">Every label, citation and formula resolves.</div>';
+  queueMicrotask(() => emit('chrome', R));
   $('outline').innerHTML = R.num.heads.length ? R.num.heads.map(h => `<button class="row l${h.level}" data-line="${h.line}"><span class="n">${h.num || '·'}</span><span>${esc(plainTitle(h.text))}</span></button>`).join('') : '<div class="empty">Headings you write appear here.</div>';
 }
 
@@ -808,6 +866,11 @@ function drawTools() {
   };
 }
 $('tools').addEventListener('mousedown', e => { if (e.target.closest('button[data-tool]')) e.preventDefault(); });
+// a mouse wheel scrolls the toolbar sideways when it is wider than its strip (the rest of its buttons are off to the right)
+$('tools').addEventListener('wheel', e => {
+  const t = e.currentTarget; if (e.ctrlKey || t.scrollWidth <= t.clientWidth + 1 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  e.preventDefault(); t.scrollLeft += e.deltaY;
+}, { passive: false });
 $('tools').addEventListener('click', e => { const b = e.target.closest('button[data-tool]'); if (b) { ta.focus({ preventScroll: true }); TOOLS[+b.dataset.tool][4](); } });
 function syncToolState() {
   const v = ta.value, p = ta.selectionStart; const ls = v.lastIndexOf('\n', p - 1) + 1; const m = v.slice(ls, ls + 8).match(/^(#{1,3})\s/);
@@ -840,6 +903,8 @@ function inDisplayText(L) {
   return open;
 }
 function checkTrigger() {
+  // Preferences can turn the suggestion lists off
+  if (store.get('galley.pref.suggest') === '0') return closePop();
   const pos = ta.selectionStart; if (pos !== ta.selectionEnd) return closePop();
   const ls = posOfLine(lineOf(pos)); const line = ta.value.slice(ls, pos); let m;
   if ((m = line.match(/^\s*\/([\w -]{0,24})$/))) {
@@ -859,7 +924,12 @@ function checkTrigger() {
   }
   if ((m = line.match(/\\([a-zA-Z]{1,24})$/))) {
     const q = m[1].toLowerCase(); const inMath = inMathAt(pos);
-    const score = c => (c.k.toLowerCase().startsWith(q) ? 0 : c.k.toLowerCase().includes(q) ? 4 : 9) + (c.t === inMath ? 2 : 0) + (c.k.toLowerCase() === q ? -1 : 0);
+    // rows for the other mode rank lower; in math, text-only rows (\begin{itemize}) show only when their name starts with what was typed
+    const score = c => {
+      const k = c.k.toLowerCase(), other = !!c.t === !!inMath;
+      if (other && inMath && !k.startsWith(q)) return 9;
+      return (k.startsWith(q) ? 0 : k.includes(q) ? 4 : 9) + (other ? 2 : 0) + (k === q ? -1 : 0);
+    };
     const list = CMDS.filter(c => score(c) < 9).sort((x, y) => score(x) - score(y) || x.k.length - y.k.length);
     return openPop('cmd', pos - q.length - 1, list.slice(0, 60).map(c => ({ label: '\\' + c.k, hint: c.t ? c.p : '', glyph: c.t ? '' : c.p, snip: { s: c.s } })));
   }
@@ -933,6 +1003,7 @@ function onInput() {
   inputSeq++; dirty = true; computeLines(); paintHL(); rerenderSoon(); setSaveState('saving'); saveSoon();
   if (!composing) { checkTrigger(); updateSlip(); }
   if (findOpen()) countMatches();
+  emit('input');
 }
 ta.addEventListener('input', onInput);
 ta.addEventListener('scroll', () => { hl.scrollTop = ta.scrollTop; if (P.open) { const c = caretXY(ta.selectionStart); if (c.y < 0 || c.y > ta.clientHeight) closePop(); else positionPop(c); } if (slip.classList.contains('show')) updateSlip(); });
@@ -1141,7 +1212,25 @@ function showFind(replace) {
   if (sel && !sel.includes('\n')) $('fIn').value = sel;
   (replace ? $('rIn') : $('fIn')).focus(); $('fIn').select(); countMatches(true);
 }
-function hideFind() { $('findBar').hidden = true; }
+function hideFind() { $('findBar').hidden = true; clearFindMark(); }
+/* The textarea doesn't draw its selection while focus is in the find field, so the current match is
+   marked in the highlight layer underneath (its text is the source, character for character). */
+function clearFindMark() { hl.querySelectorAll('mark.fm').forEach(m => m.replaceWith(...m.childNodes)); hl.normalize(); }
+function markFind(a, b) {
+  clearFindMark();
+  const w = document.createTreeWalker(hl, NodeFilter.SHOW_TEXT); let pos = 0, n; const parts = [];
+  while ((n = w.nextNode()) && pos < b) {
+    const len = n.data.length, s0 = Math.max(a, pos) - pos, e0 = Math.min(b, pos + len) - pos;
+    if (e0 > s0) parts.push([n, s0, e0]);
+    pos += len;
+  }
+  parts.forEach(([t, s0, e0]) => {
+    if (e0 < t.data.length) t.splitText(e0);
+    const mid = s0 ? t.splitText(s0) : t, m = document.createElement('mark');
+    m.className = 'fm'; mid.replaceWith(m); m.appendChild(mid);
+  });
+}
+ta.addEventListener('focus', clearFindMark);
 function findRe() {
   const q = $('fIn').value; if (!q) return null;
   // m: ^ and $ match at line starts and ends, as in other editors
@@ -1157,7 +1246,7 @@ function countMatches(jump) {
   $('fCount').textContent = F.list.length ? `${F.i + 1} of ${F.list.length}` : 'No matches';
   if (jump && F.list.length) selectMatch();
 }
-function selectMatch() { const [a, b] = F.list[F.i]; ta.setSelectionRange(a, b); revealPos(a); $('fCount').textContent = `${F.i + 1} of ${F.list.length}`; markActive(); }
+function selectMatch() { const [a, b] = F.list[F.i]; ta.setSelectionRange(a, b); revealPos(a); if (document.activeElement !== ta) markFind(a, b); $('fCount').textContent = `${F.i + 1} of ${F.list.length}`; markActive(); }
 function step(d) { if (!F.list.length) countMatches(); if (!F.list.length) return; F.i = (F.i + d + F.list.length) % F.list.length; selectMatch(); }
 $('fIn').addEventListener('input', () => countMatches(true));
 $('fCase').onchange = $('fRe').onchange = () => countMatches(true);
@@ -1246,6 +1335,14 @@ const SETUP = [
   ['Margins', 'margins', () => [['tight', 'Tight'], ['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']], S => S.margins || 'normal'],
   ['Line spacing', 'spacing', () => [['single', 'Single'], ['1.5', '1.5'], ['double', 'Double']], S => S.spacing || 'single'],
   ['Page numbers', 'pagenumbers', () => [['bottom', 'Bottom'], ['none', 'None']], S => S.pagenumbers || 'bottom'],
+  // lang: a few common languages, the document's own if it is another, and More… (js/x/lang.js opens a picker for it)
+  ['Language', 'lang', S => {
+    const L = G.LANGS || {}, nm = k => L[k] ? `<span lang="${k}">${esc(L[k].name)}</span>` : esc(k);
+    const lg = S.lang && G.langOf ? G.langOf({ lang: S.lang }) : null, own = lg && lg.key && L[lg.key] ? lg.key : S.lang;
+    const rows = ['en', 'fr', 'de', 'es'].map(k => [k, nm(k)]);
+    if (S.lang && !['en', 'fr', 'de', 'es'].includes(S.lang)) rows.push([S.lang, own !== S.lang ? `${nm(own)} (${esc(S.lang)})` : nm(own)]);
+    return rows.concat([['more', 'More…']]);
+  }, S => S.lang || 'en'],
 ];
 function drawSetup() {
   const S = R ? settings(R.doc.meta) : settings({});
@@ -1287,7 +1384,8 @@ function drawExport() {
     ? FORM_FORMATS.map(([k, n, x, d]) => k === 'flat' && secured
       ? `<button class="fmt" data-fx="${k}" aria-disabled="true"><span class="fn">${n}<span class="fx">${x}</span></span><span class="fd">${esc(FLAT_LOCKED)}</span></button>`
       : `<button class="fmt" data-fx="${k}"><span class="fn">${n}<span class="fx">${x}</span></span><span class="fd">${d}</span></button>`).join('')
-    : FORMATS.map(([k, n, x, d]) => `<button class="fmt" data-ex="${k}"><span class="fn">${n}<span class="fx">${x}</span></span><span class="fd">${d}</span></button>`).join('');
+    // Galley source stays last, after the formats feature modules add
+    : FORMATS.filter(f => f[0] !== 'src').concat(EXT.formats.map(f => [f.key, f.name, f.ext, f.desc]), FORMATS.filter(f => f[0] === 'src')).map(([k, n, x, d]) => `<button class="fmt" data-ex="${k}"><span class="fn">${n}<span class="fx">${x}</span></span><span class="fd">${d}</span></button>`).join('');
   $('eT').textContent = form ? 'Download this form' : 'Export';
   $('copyBox').hidden = form;
   // a flattened PDF can't be fixed later: say when required fields are still empty (downloads stay open)
@@ -1331,7 +1429,7 @@ $('fmtGrid').addEventListener('click', async e => {
     finally { fb.removeAttribute('aria-busy'); }
     return;
   }
-  const b = e.target.closest('[data-ex]'); if (!b || !R) return;
+  const b = e.target.closest('[data-ex]'); if (!b || !R || b.getAttribute('aria-busy') === 'true') return;   // one export of a format at a time
   const k = b.dataset.ex; const st = $('expState'); st.classList.remove('bad');
   const name = stem(); const S = settings(R.doc.meta);
   const imageBlob = n => Lib.imageBlob(state.id, n);
@@ -1342,10 +1440,11 @@ $('fmtGrid').addEventListener('click', async e => {
     if (k === 'src') { file = name + '.md'; data = ta.value; }
     else if (k === 'md') { st.textContent = 'Preparing Markdown…'; const r = await Exp.toMarkdownBundle(ta.value, R, { imageBlob }); file = name + (r.name === 'zip' ? '-Markdown.zip' : '.md'); data = r.data; }
     else if (k === 'txt') { file = name + '.txt'; data = Exp.toText(R, $('pages')); }
-    else if (k === 'html') { file = name + '.html'; data = Exp.toHTMLFile($('pages'), { title: Lib.entry(state.id)?.title || 'Document', paper: S.paper }); }
+    else if (k === 'html') { file = name + '.html'; data = Exp.toHTMLFile($('pages'), { title: Lib.entry(state.id)?.title || 'Document', paper: S.paper, lang: R.doc.meta.lang, dir: R.doc.meta.dir }); }
     else if (k === 'tex') { st.textContent = 'Packing main.tex and images…'; data = Exp ? await Exp.toTexBundle(ta.value, { imageBlob }) : toLatex(ta.value); file = name + (Exp ? '-LaTeX.zip' : '.txt'); }
     else if (k === 'pdf') { st.textContent = 'Drawing pages…'; data = await Exp.toPDF($('pages'), { paper: S.paper, title: Lib.entry(state.id)?.title, onProgress: (i, n) => { st.textContent = `Drawing page ${i} of ${n}…`; } }); file = name + '.pdf'; }
     else if (k === 'docx') { st.textContent = 'Building the Word document…'; data = await Exp.toDocx(ta.value, R, { imageBlob, onProgress: (i, n) => { st.textContent = `Setting formulas ${i} of ${n}…`; } }); file = name + '.docx'; }
+    else { const f = EXT.formats.find(x => x.key === k); if (!f) throw new Error('That format isn’t available.'); ({ file, data } = await f.run({ name, S, R, src: ta.value, pages: $('pages'), imageBlob, say: m => { st.textContent = m; }, title: Lib.entry(state.id)?.title || 'Document' })); }
     st.textContent = `Saving ${file}…`;
     await saveFile(file, data);
     st.textContent = `Saved ${file}.`;
@@ -1369,6 +1468,7 @@ async function openHistory() {
   const local = Lib.versions(state.id); drawHist(local);
   const remote = await Lib.remoteVersions(state.id);
   if (remote.length) { const seen = new Set(local.map(v => v.at)); drawHist(local.concat(remote.filter(v => !seen.has(v.at))).sort((a, b) => b.at - a.at)); }
+  emit('history');
 }
 function drawHist(list) {
   histList = list;
@@ -1380,6 +1480,7 @@ $('hList').addEventListener('click', e => {
   $('hList').querySelectorAll('[data-h]').forEach(x => x.setAttribute('aria-selected', String(+x.dataset.h === histSel)));
   $('hPrev').textContent = v.src; $('hRestore').disabled = v.src === ta.value;
   $('hNote').textContent = v.src === ta.value ? 'This is the same as what you have now.' : '';
+  emit('histselect', v);
 });
 $('hRestore').onclick = () => {
   const v = histList[histSel]; if (!v) return;
@@ -1438,11 +1539,13 @@ function actions() {
     ['Two columns', 'Layout', () => { setMeta('columns', 2); rerender(); }], ['One column', 'Layout', () => { setMeta('columns', 1); rerender(); }],
     ...Object.entries(FONTS).map(([k, f]) => [`Typeface: ${f.label}`, 'Layout', () => { setMeta('font', k); rerender(); }]),
     ['Insert an image', 'Insert', () => $('imgIn').click()],
-    ...SNIPS.filter(s => s.s).map(s => [`Insert ${s.k.toLowerCase()}`, 'Insert', () => insertBlock(s.s)]),
+    // a feature module can list snippets it offers its own palette row for (GalleyApp.ownSnips: js/x/insert.js has Table and Matrix)
+    ...SNIPS.filter(s => s.s && !(window.GalleyApp.ownSnips || []).includes(s.k)).map(s => [`Insert ${s.k.toLowerCase()}`, 'Insert', () => insertBlock(s.s)]),
     ...(R ? R.num.heads.map(h => [`Go to ${h.num ? h.num + ' ' : ''}${plainTitle(h.text)}`, 'Heading', () => jumpToLine(h.line, false)]) : []),
   );
   A.unshift(...D);
   A.push(['Appearance: match the system', 'View', () => setTheme('')], ['Appearance: light', 'View', () => setTheme('light')], ['Appearance: dark', 'View', () => setTheme('dark')]);
+  for (const f of EXT.commands) { try { A.push(...(f({ inDoc, inForm, inLib: document.body.dataset.mode === 'lib' }) || [])); } catch (e) { console.error(e); } }
   return A;
 }
 function tokenMatch(list, q, key) {
@@ -1525,7 +1628,32 @@ ep.addEventListener('drop', e => {
   ep.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (!f) return; e.preventDefault();
   if (isPdfFile(f)) return importFiles([f]);   // a PDF becomes a form in the library, and opens
   if (/^image\//.test(f.type)) return addImage(f);
-  Imp.importFile(f).then(r => { if (r.kind === 'backup') { toast('Restore backups from your documents screen.', 4000); return; } if (r.kind === 'doc') { insertBlock(r.src.replace(/^---[\s\S]*?\n---\s*\n/, '')); toast(`Inserted ${f.name}.`); } }).catch(err => toast(err.message, 4000));
+  if (/\.zip$/i.test(f.name || '')) return toast('To import a zip of documents, drop it on your documents screen.', 5000);
+  if (/\.(docx|odt|rtf|ipynb)$/i.test(f.name || '')) toast(`Reading ${f.name}…`, 8000);
+  const id = state.id;
+  Imp.importFile(f).then(async r => {
+    if (state.id !== id) return;
+    if (r.kind === 'backup') { toast('Restore backups from your documents screen.', 4000); return; }
+    // BibTeX joins the document's references, skipping keys it already has
+    if (r.kind === 'bib' && Imp.mergeBib) {
+      const m = Imp.mergeBib(ta.value, r.bib);
+      if (!m.added) { toast(`Every reference in ${f.name} is already in this document.`, 4000); return; }
+      replaceRange(m.at, m.at, m.text);
+      toast(`Added ${plural(m.added, 'reference', 'references')}${m.skipped ? ` (${m.skipped.toLocaleString()} already here)` : ''}. Cite ${m.added === 1 ? 'it' : 'them'} with [@key].${r.note ? ' ' + r.note : ''}`, r.note ? 8000 : 5000); return;
+    }
+    if (r.kind !== 'doc' && r.kind !== 'bib') return;
+    let src = r.src.replace(/^---[\s\S]*?\n---\s*\n/, '').replace(/‸/g, '');
+    // a label this document already has (the same CSV dropped twice) gets a number, so both can be referred to
+    const hasLabel = (k, l) => new RegExp(`#${k}:${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w:.-])`).test(ta.value);
+    src = src.replace(/\{#(tbl|fig|eq|sec|lst):([\w:.-]+)/g, (m, k, l) => { let n = l, i = 2; while (hasLabel(k, n)) n = `${l}-${i++}`; return `{#${k}:${n}`; });
+    for (const im of r.images || []) {   // its images join this document's, renamed if a name is taken
+      const n = await Lib.putImage(id, im.name, im.blob, im.data);
+      if (n !== im.name) src = src.split(`img:${im.name})`).join(`img:${n})`);
+    }
+    if (state.id !== id) return;
+    insertBlock(src.trim());
+    toast(`Inserted ${f.name}.${r.note ? ' ' + r.note : ''}`, r.note ? 8000 : 2600);
+  }).catch(err => toast(err.message, 5000));
 });
 
 // a PDF dropped on an open form is added to the library and opened too
@@ -1549,6 +1677,30 @@ if (Forms) Forms.onChange(what => {
   if (what && what.warn) toast(what.warn, 6000);
   if (what && what.remoteForm && document.body.dataset.mode === 'lib') drawLibrary();
 });
+
+
+/* ───────────── feature module API ───────────── */
+window.GalleyApp = {
+  G, Lib, Imp, Exp, Forms, TEMPLATES, FORMATS, MOD, IS_MAC, ON_CLAUDE, modKey, reduced,
+  ta, hl, proof, work, state, get R() { return R; }, get formCtl() { return formCtl; },
+  get mode() { return document.body.dataset.mode; },
+  /** on('render'|'input'|'open'|'library'|'librarydrawn'|'templates'|'chrome'|'history'|'histselect'|'start', fn) */
+  on(ev, fn) { (EXT.on[ev] = EXT.on[ev] || []).push(fn); if (ev === 'start' && EXT.started) setTimeout(() => { try { fn(); } catch (e) { console.error(e); } }, 0); },
+  /** fn({inDoc, inForm, inLib}) returns palette rows: [label, group, run, shortcut?, keywords?] */
+  commands(fn) { EXT.commands.push(fn); },
+  /** {key, name, ext, desc, run({name, S, R, src, pages, imageBlob, say, title}) -> {file, data}} */
+  addFormat(f) { EXT.formats.push(f); },
+  /** rows [[keys, what it does]] added to the keyboard shortcuts list in Syntax help */
+  addKeys(rows) { KEYS.push(...rows); $('keyList').innerHTML = KEYS.map(([k, t]) => `<div><kbd>${esc(k)}</kbd>${esc(t)}</div>`).join(''); },
+  toast, ask, askText, openSheet, closeSheets, saveFile, browserSave,
+  replaceRange, replaceAllText, insertSnippet, insertBlock, wrapSel, mapLines, setMeta, editQuietly,
+  rerender, rerenderSoon, onInput, computeLines, paintHL, lineOf, posOfLine, jumpToLine, revealPos, caretXY, markActive, lineAround,
+  openDoc, showLibrary, drawLibrary, drawTemplates, newFromTemplate, saveAsTemplate, importFiles, openExport, openHistory, openSetup, openPal,
+  save, flushSave, saveVersion, setView, setRail, applyZoom, setTheme, plainTitle, titleShown, closePop,
+  get histList() { return histList; }, get histSel() { return histSel; },
+  /** forget the cached caret position (call after the editor's font, size, spacing or padding change) */ resetCaret() { cxyKey = ''; cxyVal = null; },
+  inMathAt, mathAt, checkTrigger, TOOLS, drawTools, toggleList, setHeading, showFind, hideFind, updateChrome,
+};
 
 /* ───────────── boot ───────────── */
 function start(data) {
@@ -1575,6 +1727,9 @@ function start(data) {
   if (!window.katex) $('pages').innerHTML = '<div class="loading">The math typesetter didn’t load. Check the connection and reload.</div>';
   if (document.fonts) { document.fonts.ready.then(() => state.id && rerender()); let ft; document.fonts.addEventListener?.('loadingdone', () => { clearTimeout(ft); ft = setTimeout(() => state.id && rerender(), 250); }); }
   hot();
+  // feature modules load after this file: tell them the app has started once every script has run
+  const go = () => { if (EXT.started) return; EXT.started = true; emit('start'); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true }); else setTimeout(go, 0);
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }

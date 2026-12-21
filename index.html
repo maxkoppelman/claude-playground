@@ -4,11 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Galley</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1720" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="claude:search" content="Galley is a typesetting editor and document library that also fills in PDF forms: write in plain markup that mixes Markdown and LaTeX on the left and see paginated, LaTeX-quality pages on the right, with numbered sections, equations, theorems, plots, tables, footnotes and citations. Keep many documents with templates, search, pins, trash and version history, and export to PDF, Word, LaTeX, Markdown, HTML or plain text. Add a PDF that has form fields and fill it in on the page, then download it filled in or flattened. It resembles Overleaf or a Markdown editor with typeset pages on a dark blue desk.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
-<link rel="stylesheet" href="css/page.css?v=f78d6262">
+<link rel="stylesheet" href="css/page.css?v=1b187634">
 <link rel="stylesheet" href="css/forms.css?v=3455b643">
 <style>
 :root{color-scheme:light dark;
@@ -125,6 +131,7 @@ main.rail #rail{display:block}
 #hl .cd{background:var(--soft);border-radius:3px}
 #hl .env{color:var(--h-cmd);font-weight:700}
 #hl .fk{color:var(--mute)}
+#hl mark.fm{background:color-mix(in srgb,var(--focus) 30%,transparent);color:inherit;border-radius:2px;box-shadow:0 0 0 1px color-mix(in srgb,var(--focus) 55%,transparent)}
 #hl .fv{color:var(--ink)}
 
 /* completion & math slip */
@@ -282,8 +289,8 @@ button.mark:hover{background:var(--soft)}
 .dcard .mini .pv{display:block;font-size:7.6px;line-height:1.45;color:#333;text-align:justify;hyphens:auto;max-height:78%;overflow:hidden}
 /* thumbnails in the document styles (app.js miniLook): a left-aligned title over an accent rule (report, résumé),
    the sender's name in the accent (letter), accent heading bars; Source Sans documents in a sans face */
-.mini:is(.st-report,.st-resume,.st-letter) .mt{text-align:left;font-weight:700}
-.mini:is(.st-report,.st-resume,.st-letter) .pv{text-align:left}
+.mini:is(.st-report,.st-resume,.st-letter) .mt{text-align:start;font-weight:700}
+.mini:is(.st-report,.st-resume,.st-letter) .pv{text-align:start}
 .mini:is(.h-sans,.f-sans) .mt,.mini.f-sans .pv{font-family:"Source Sans 3",var(--ui)}
 .mini:is(.st-report,.st-resume) .mt::after{content:"";display:block;height:1.5px;background:var(--acc);margin-top:5px}
 .mini.st-resume .mt{font-size:11.5px;letter-spacing:.01em}
@@ -298,6 +305,9 @@ button.mark:hover{background:var(--soft)}
 .dcard .more:hover{background:#fff}
 .dcard:hover .more,.dcard .more:focus-visible,.dcard .more[aria-expanded=true]{opacity:1}
 @media (hover:none){.dcard .more{opacity:1}}
+/* the thumbnail's title starts below the badges and buttons laid over its top edge */
+.dcard:has(>.pin) .mini:not(.pdfm){padding-top:32px}
+@media (hover:none){.dcard .mini:not(.pdfm),.dcard:has(>.pin) .mini:not(.pdfm){padding-top:calc(var(--tap) + 10px)}}
 .lempty{border:1.5px dashed rgba(255,255,255,.28);border-radius:12px;padding:36px 24px;text-align:center;color:#C9D7E2;max-width:620px}
 .lempty p{margin:6px auto 18px;font-size:15px;line-height:1.5;max-width:46ch}
 .lempty p:last-child{margin-bottom:6px}
@@ -336,7 +346,7 @@ button.mark:hover{background:var(--soft)}
 #editp{display:flex;flex-direction:column}
 .edw{position:relative;flex:1 1 auto;min-height:0}
 .tools{display:flex;align-items:center;gap:2px;padding:5px 10px;border-bottom:1px solid var(--rule);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:none;overscroll-behavior-x:contain;
- background:linear-gradient(to right,var(--pane) 40%,transparent) left/28px 100% no-repeat local,linear-gradient(to left,var(--pane) 40%,transparent) right/28px 100% no-repeat local,linear-gradient(to right,color-mix(in srgb,var(--ink) 16%,transparent),transparent) left/14px 100% no-repeat scroll,linear-gradient(to left,color-mix(in srgb,var(--ink) 16%,transparent),transparent) right/14px 100% no-repeat scroll,var(--pane)}
+ background:linear-gradient(to right,var(--pane) 40%,transparent) left/28px 100% no-repeat local,linear-gradient(to left,var(--pane) 40%,transparent) right/28px 100% no-repeat local,linear-gradient(to right,color-mix(in srgb,var(--ink) 24%,transparent),transparent) left/18px 100% no-repeat scroll,linear-gradient(to left,color-mix(in srgb,var(--ink) 24%,transparent),transparent) right/18px 100% no-repeat scroll,var(--pane)}
 .tools::-webkit-scrollbar{display:none}
 .tools button,.tools select{border:0;background:none;min-width:var(--tap);height:var(--tap);padding:0 8px;border-radius:7px;font-size:14px;color:var(--ink);flex:none;white-space:nowrap}
 .tools button:hover,.tools select:hover{background:var(--soft)}
@@ -654,18 +664,27 @@ button.mark:hover{background:var(--soft)}
 <div class="menu" id="cardMenu" role="menu" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="imgIn" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" hidden>
-<input type="file" id="fileIn" accept=".md,.markdown,.txt,.tex,.ltx,.html,.htm,.json,.galley,.pdf,text/markdown,text/plain,application/json,text/html,application/pdf" multiple hidden>
+<input type="file" id="fileIn" accept=".md,.markdown,.txt,.tex,.ltx,.html,.htm,.json,.galley,.pdf,.docx,.odt,.rtf,.ipynb,.csv,.tsv,.bib,.zip,text/markdown,text/plain,application/json,text/html,application/pdf" multiple hidden>
 <input type="file" id="pdfIn" accept=".pdf,application/pdf" multiple hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" onerror="document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js&quot;><\/script>')"></script>
 <script src="js/plot.js?v=703cf94d"></script>
-<script src="js/core.js?v=61748efe"></script>
-<script src="js/paginate.js?v=69a6cc81"></script>
-<script src="js/templates.js?v=6e3e2146"></script>
-<script src="js/library.js?v=775a3123"></script>
+<script src="js/core.js?v=454ef7b2"></script>
+<script src="js/paginate.js?v=42830bc0"></script>
+<script src="js/templates.js?v=cff1a55d"></script>
+<script src="js/library.js?v=140dda94"></script>
 <script src="js/forms.js?v=77514aaf"></script>
-<script src="js/import.js?v=8ca92d81"></script>
-<script src="js/export.js?v=b907fcdc"></script>
-<script src="js/app.js?v=de2c0bd0"></script>
+<script src="js/import.js?v=663e50fa"></script>
+<script src="js/export.js?v=a147ad57"></script>
+<script src="js/app.js?v=c62b65b1"></script>
+<script src="js/x/prefs.js?v=89c856c7"></script>
+<script src="js/x/stats.js?v=51f8b073"></script>
+<script src="js/x/insert.js?v=2fe9b60b"></script>
+<script src="js/x/editing.js?v=f59b44be"></script>
+<script src="js/x/lang.js?v=18750480"></script>
+<script src="js/x/exporters.js?v=9713023a"></script>
+<script src="js/x/importers.js?v=e2a5b321"></script>
+<script src="js/x/mytemplates.js?v=57d74952"></script>
+<script src="js/x/pwa.js?v=ecfad794"></script>
 </body>
 </html>

@@ -17,6 +17,7 @@
    - Footnote n is placed on the page where its <sup data-fn="n"> lands; a note too long
      for the room left is cut between lines and continues in the next page's notes.
    - Display maths, tables and inline maths wider than the measure are scaled to fit.
+   - A document with lang: or dir: gives every .page lang and dir attributes (core's R.cx.lang).
    - Every .page gets class st-<style> (article, report, resume, letter), plus f-sans in a styled
      document set in Source Sans, and the CSS vars
      --accent and --head; a report's folio is a running footer:
@@ -111,6 +112,11 @@ function requestRelayout(host) {
 
 const rng = document.createRange();
 const SLOP = 0.5;   // px of rounding tolerance in every fit test
+/* Horizontal tests run in reading order: a right-to-left page's lines (and its second column) run leftwards, so
+   there "past the end" is past the left edge. endX/startX give a rect's far and near edge as a number that grows
+   along the line (mirrored when RTLX); every "too wide" and "next column" test below uses them. */
+let RTLX = false;
+const endX = r => RTLX ? -r.left : r.right, startX = r => RTLX ? -r.right : r.left;
 // never cut inside these
 const NOSPLIT = 'h1,h2,h3,h4,h5,h6,.eq,figure:not(.tbl),header,hr,tr,thead,img,svg,.katex-display,figcaption,[data-brk]';
 // blocks of running text that may be cut between lines
@@ -146,7 +152,8 @@ function rectOf(u) {
 }
 
 /** Line boxes of a block of inline content, in order:
- *  [{cy, top, bottom, left, right, first:{node, idx}}]; first is the piece that opens the line
+ *  [{cy, top, bottom, left, right, first:{node, idx}}] (left and right as startX and endX: in reading order);
+ *  first is the piece that opens the line
  *  (a text node and the index of its client rect, or an atom with idx 0). */
 function lineBoxes(el, lh, fs) {
   const lines = []; let cur = null;
@@ -155,13 +162,13 @@ function lineBoxes(el, lh, fs) {
     if (r.width < 0.5 || r.height < 0.5) return;          // collapsed spaces at line ends
     const cy = (r.top + r.bottom) / 2;
     // a new line starts when the piece sits a half line lower/higher, or jumps a long way
-    // right (the next column in two-column mode)
-    if (!cur || Math.abs(cy - cur.cy) > lh / 2 || r.left > cur.right + 3 * fs) {
-      cur = { cy, top: r.top, bottom: r.bottom, left: r.left, right: r.right, first: { node, idx } };
+    // along the line (the next column in two-column mode)
+    if (!cur || Math.abs(cy - cur.cy) > lh / 2 || startX(r) > cur.right + 3 * fs) {
+      cur = { cy, top: r.top, bottom: r.bottom, left: startX(r), right: endX(r), first: { node, idx } };
       lines.push(cur);
     } else {
       cur.top = Math.min(cur.top, r.top); cur.bottom = Math.max(cur.bottom, r.bottom);
-      cur.left = Math.min(cur.left, r.left); cur.right = Math.max(cur.right, r.right);
+      cur.left = Math.min(cur.left, startX(r)); cur.right = Math.max(cur.right, endX(r));
     }
   };
   const walk = parent => {
@@ -184,7 +191,7 @@ function firstAfter(node, L, lh, yOnly) {
     const hi = t.charCodeAt(j); const len = hi >= 0xD800 && hi < 0xDC00 ? 2 : 1;
     rng.setStart(node, j); rng.setEnd(node, Math.min(t.length, j + len));
     const r = rng.getBoundingClientRect();
-    return (r.top + r.bottom) / 2 > L.cy + lh / 2 || (!yOnly && r.left > L.right + 1);
+    return (r.top + r.bottom) / 2 > L.cy + lh / 2 || (!yOnly && startX(r) > L.right + 1);
   };
   let lo = 0, hi = t.length;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (after(mid)) hi = mid; else lo = mid + 1; }
@@ -282,7 +289,7 @@ function splitBox(el, B, R, us) {
   const over = u => {
     const r = rectOf(u);
     const mb = pad > 0 && u.el ? parseFloat(getComputedStyle(u.el).marginBottom) || 0 : 0;
-    return r.bottom + mb > B2 + SLOP || r.right > R + SLOP;
+    return r.bottom + mb > B2 + SLOP || endX(r) > R + SLOP;
   };
   let i = us.findIndex(over);
   if (i < 0) i = us.length - 1;   // only the box's own padding/border overflows: carry its last child
@@ -365,6 +372,8 @@ function paginate(R, host) {
     '--accent': S.accent || '#000000', '--head': S.style === 'report' && S.font === 'serif' ? (window.Galley.HEADSANS || F.doc) : F.doc
   };
   const style = S.style || 'article';
+  const LG = (R.cx && R.cx.lang) || null;
+  RTLX = !!(LG && LG.dir === 'rtl');
   // on #pages for anyone who reads them there, and on every page so a page is self-contained (export)
   const varCss = Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';');
   for (const k in vars) host.style.setProperty(k, vars[k]);
@@ -431,6 +440,8 @@ function paginate(R, host) {
       // f-sans: a report set in Source Sans is ragged right (page.css)
       el.className = 'page st-' + style + (style !== 'article' && S.font === 'sans' ? ' f-sans' : '') + (S.cols === 2 ? ' twocol' : '');
       el.style.cssText = varCss;
+      // lang: and dir: (core's langOf): hyphenation, quotes and screen readers follow the language; rtl mirrors the page
+      if (LG) { if (LG.tag) el.lang = LG.tag; el.dir = LG.dir; }
       el.innerHTML = `<div class="pbody${S.cols === 2 ? ' two' : ''}"></div><div class="pnotes"></div><div class="pfoot">${S.pagenumbers === 'none' ? '' : foot(pages.length + 1)}</div>`;
       // finished pages leave the stage so each measurement only lays out the current page
       if (pg) { finishNotes(pg); pg.el.remove(); }
@@ -457,7 +468,7 @@ function paginate(R, host) {
     const fits = p => {
       const last = p.body.lastElementChild; if (!last) return true;
       const b = p.body.getBoundingClientRect(), r = last.getBoundingClientRect();
-      return r.bottom <= b.bottom + SLOP && r.right <= b.right + SLOP;
+      return r.bottom <= b.bottom + SLOP && endX(r) <= endX(b) + SLOP;
     };
     const put = u => { pg.body.appendChild(u); addNotes(u, pg); fitWide(u); };
     const take = u => { u.remove(); syncNotes(pg); };
@@ -480,7 +491,7 @@ function paginate(R, host) {
         // the middle of a reference mark lies inside its own line, whatever the mark's raise
         if (mode === 'ref') nums.forEach(n => u.querySelectorAll(`[data-fn="${n}"]`).forEach(r => { const q = r.getBoundingClientRect(); B = Math.min(B, (q.top + q.bottom) / 2); }));
         const snap = u.cloneNode(true);
-        const rest = splitEl(u, B, b.right);
+        const rest = splitEl(u, B, endX(b));
         hidden.forEach(d => { d.style.display = ''; });
         if (!rest) return null;
         syncNotes(pg);
@@ -502,13 +513,13 @@ function paginate(R, host) {
     /** Last resort for a block that can't be cut and is taller (or wider) than the space. */
     const shrinkToFit = u => {
       const b = pg.body.getBoundingClientRect(); let r = u.getBoundingClientRect();
-      if (r.bottom <= b.bottom + SLOP && r.right <= b.right + SLOP) return;
+      if (r.bottom <= b.bottom + SLOP && endX(r) <= endX(b) + SLOP) return;
       const img = u.matches('figure') && u.querySelector('img');
       if (img && r.bottom > b.bottom) {
         const ih = img.getBoundingClientRect().height, target = ih - (r.bottom - b.bottom) - 1;
         if (target > 24) { img.style.maxHeight = Math.floor(target) + 'px'; img.style.width = 'auto'; r = u.getBoundingClientRect(); if (r.bottom <= b.bottom + SLOP) return; }
       }
-      const s = Math.min((b.bottom - r.top) / Math.max(1, outerH(u)), (b.right - r.left) / Math.max(1, r.width), 1);
+      const s = Math.min((b.bottom - r.top) / Math.max(1, outerH(u)), (endX(b) - startX(r)) / Math.max(1, r.width), 1);
       if (s > 0.05 && s < 1) u.style.zoom = String(Math.floor(s * 990) / 1000);
     };
     const takeHeadings = () => {

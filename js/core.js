@@ -103,7 +103,8 @@ let imageURL = () => null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const todayStr = () => new Date().toLocaleDateString('en-US', {year:'numeric', month:'long', day:'numeric'});
+/** Today as a long date: in English (December 21, 2026), or in the document's language when given a tag (21 décembre 2026). */
+const todayStr = tag => { const o = {year:'numeric', month:'long', day:'numeric'}; if (tag) { try { return new Date().toLocaleDateString(tag, o); } catch (e) { /* not a locale the browser knows */ } } return new Date().toLocaleDateString('en-US', o); };
 const debounce = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); return true; } catch(e){ return false; } } };
 /* Lookup tables keyed by user text (labels, citation keys, macro names, front-matter keys) must not
@@ -255,6 +256,119 @@ const THMSTYLE = dict(); Object.keys(THM).forEach(k => { if (THM[k] === 'thm') T
 const PROOFLIKE = dict(); Object.assign(PROOFLIKE, { proof:'Proof', solution:'Solution', answer:'Answer' });
 /* Callouts: a ruled box with a small label (box has no label unless given a title). */
 const CALLOUT = dict(); Object.assign(CALLOUT, { note:'Note', tip:'Tip', info:'Info', hint:'Hint', warning:'Warning', important:'Important', caution:'Caution', danger:'Danger', box:'' });
+/* ───────────── document language ───────────── */
+/* lang: (BCP-47) and dir: (rtl | ltr) in the front matter. Each language below gives the fixed words Galley
+   prints, in the order of LWORDS, separated by |; the last two are the joins in "Figures 1 and 2" and
+   "Equations (1) to (3)", spaces included. Words are the ones babel (or ctex, kotex, jsarticle) prints, and
+   amsthm's usual theorem names. A document with no lang: and no dir: prints exactly what it always did. */
+const LWORDS = ['Contents', 'List of Figures', 'List of Tables', 'References', 'Abstract', 'Summary', 'Keywords', 'Figure', 'Figures', 'Table', 'Tables',
+  'Equation', 'Equations', 'Section', 'Sections', 'Appendix', 'Theorem', 'Lemma', 'Corollary', 'Proposition', 'Conjecture', 'Claim', 'Fact', 'Observation',
+  'Hypothesis', 'Definition', 'Example', 'Remark', 'Exercise', 'Problem', 'Question', 'Notation', 'Assumption', 'Proof', 'Solution', 'Answer',
+  'Note', 'Tip', 'Info', 'Hint', 'Warning', 'Important', 'Caution', 'Danger', 'Listing', ' and ', ' to '];
+/* name: the language's own name; en: its English name; q: double quotes [open, close] when they differ from “ ”;
+   lc: cross-references are written in lower case ("la figure 2"); colon: before a caption or after Keywords;
+   pair: straight quotes open and close in turn (Chinese, Japanese and Korean put no space before an opening quote);
+   babel: the pdflatex option (Spanish: es-tabla prints Tabla as Galley does, not Cuadro);
+   poly: what a XeLaTeX or LuaLaTeX user loads instead (polyglossia, or the CJK packages). */
+const LANGS = dict(); Object.assign(LANGS, {
+  en: { name:'English', en:'English' },
+  fr: { name:'Français', en:'French', babel:'french', lc:1, q:['«\u202F', '\u202F»'], colon:'\u202F:',
+    w:'Table des matières|Table des figures|Liste des tableaux|Références|Résumé|Résumé|Mots-clés|Figure|Figures|Tableau|Tableaux|Équation|Équations|Section|Sections|Annexe|Théorème|Lemme|Corollaire|Proposition|Conjecture|Assertion|Fait|Observation|Hypothèse|Définition|Exemple|Remarque|Exercice|Problème|Question|Notation|Hypothèse|Démonstration|Solution|Réponse|Note|Conseil|Information|Indication|Avertissement|Important|Attention|Danger|Code| et | à ' },
+  de: { name:'Deutsch', en:'German', babel:'ngerman', q:['„', '“'],
+    w:'Inhaltsverzeichnis|Abbildungsverzeichnis|Tabellenverzeichnis|Literatur|Zusammenfassung|Zusammenfassung|Schlüsselwörter|Abbildung|Abbildungen|Tabelle|Tabellen|Gleichung|Gleichungen|Abschnitt|Abschnitte|Anhang|Satz|Lemma|Korollar|Proposition|Vermutung|Behauptung|Fakt|Beobachtung|Hypothese|Definition|Beispiel|Bemerkung|Übung|Aufgabe|Frage|Notation|Annahme|Beweis|Lösung|Antwort|Anmerkung|Tipp|Info|Hinweis|Warnung|Wichtig|Vorsicht|Gefahr|Listing| und | bis ' },
+  es: { name:'Español', en:'Spanish', babel:'spanish,es-tabla', lc:1, q:['«', '»'],
+    w:'Índice|Índice de figuras|Índice de tablas|Referencias|Resumen|Resumen|Palabras clave|Figura|Figuras|Tabla|Tablas|Ecuación|Ecuaciones|Sección|Secciones|Apéndice|Teorema|Lema|Corolario|Proposición|Conjetura|Afirmación|Hecho|Observación|Hipótesis|Definición|Ejemplo|Observación|Ejercicio|Problema|Pregunta|Notación|Supuesto|Demostración|Solución|Respuesta|Nota|Consejo|Información|Sugerencia|Advertencia|Importante|Precaución|Peligro|Listado| y | a ' },
+  it: { name:'Italiano', en:'Italian', babel:'italian', lc:1, q:['«', '»'],
+    w:'Indice|Elenco delle figure|Elenco delle tabelle|Riferimenti bibliografici|Sommario|Sommario|Parole chiave|Figura|Figure|Tabella|Tabelle|Equazione|Equazioni|Sezione|Sezioni|Appendice|Teorema|Lemma|Corollario|Proposizione|Congettura|Affermazione|Fatto|Osservazione|Ipotesi|Definizione|Esempio|Osservazione|Esercizio|Problema|Domanda|Notazione|Ipotesi|Dimostrazione|Soluzione|Risposta|Nota|Consiglio|Informazione|Suggerimento|Avvertenza|Importante|Attenzione|Pericolo|Listato| e | a ' },
+  pt: { name:'Português', en:'Portuguese', babel:'portuguese', lc:1, q:['«', '»'],
+    w:'Índice|Lista de Figuras|Lista de Tabelas|Referências|Resumo|Resumo|Palavras-chave|Figura|Figuras|Tabela|Tabelas|Equação|Equações|Secção|Secções|Apêndice|Teorema|Lema|Corolário|Proposição|Conjetura|Afirmação|Facto|Observação|Hipótese|Definição|Exemplo|Observação|Exercício|Problema|Questão|Notação|Suposição|Demonstração|Solução|Resposta|Nota|Sugestão|Informação|Dica|Aviso|Importante|Cuidado|Perigo|Listagem| e | a ' },
+  'pt-BR': { name:'Português (Brasil)', en:'Portuguese (Brazil)', babel:'brazil', lc:1, base:'pt', q:null,
+    o:{ Contents:'Sumário', Section:'Seção', Sections:'Seções', Fact:'Fato', Conjecture:'Conjectura', Tip:'Dica' } },
+  nl: { name:'Nederlands', en:'Dutch', babel:'dutch', lc:1,
+    w:'Inhoudsopgave|Lijst van figuren|Lijst van tabellen|Referenties|Samenvatting|Samenvatting|Trefwoorden|Figuur|Figuren|Tabel|Tabellen|Vergelijking|Vergelijkingen|Sectie|Secties|Bijlage|Stelling|Lemma|Gevolg|Propositie|Vermoeden|Bewering|Feit|Observatie|Hypothese|Definitie|Voorbeeld|Opmerking|Oefening|Probleem|Vraag|Notatie|Aanname|Bewijs|Oplossing|Antwoord|Noot|Tip|Informatie|Hint|Waarschuwing|Belangrijk|Let op|Gevaar|Listing| en | tot ' },
+  sv: { name:'Svenska', en:'Swedish', babel:'swedish', lc:1, q:['”', '”'],
+    w:'Innehåll|Figurer|Tabeller|Referenser|Sammanfattning|Sammanfattning|Nyckelord|Figur|Figurer|Tabell|Tabeller|Ekvation|Ekvationer|Avsnitt|Avsnitt|Bilaga|Sats|Lemma|Följdsats|Proposition|Förmodan|Påstående|Faktum|Observation|Hypotes|Definition|Exempel|Anmärkning|Övning|Problem|Fråga|Notation|Antagande|Bevis|Lösning|Svar|Obs|Tips|Information|Ledtråd|Varning|Viktigt|Försiktighet|Fara|Kodlistning| och | till ' },
+  da: { name:'Dansk', en:'Danish', babel:'danish', lc:1, q:['»', '«'],
+    w:'Indhold|Figurer|Tabeller|Litteratur|Resumé|Resumé|Nøgleord|Figur|Figurer|Tabel|Tabeller|Ligning|Ligninger|Afsnit|Afsnit|Bilag|Sætning|Lemma|Korollar|Proposition|Formodning|Påstand|Faktum|Observation|Hypotese|Definition|Eksempel|Bemærkning|Øvelse|Opgave|Spørgsmål|Notation|Antagelse|Bevis|Løsning|Svar|Note|Tip|Information|Vink|Advarsel|Vigtigt|Forsigtig|Fare|Kodeliste| og | til ' },
+  nb: { name:'Norsk bokmål', en:'Norwegian', babel:'norsk', lc:1, q:['«', '»'],
+    w:'Innhold|Figurer|Tabeller|Referanser|Sammendrag|Sammendrag|Nøkkelord|Figur|Figurer|Tabell|Tabeller|Likning|Likninger|Avsnitt|Avsnitt|Tillegg|Teorem|Lemma|Korollar|Proposisjon|Formodning|Påstand|Faktum|Observasjon|Hypotese|Definisjon|Eksempel|Merknad|Øving|Oppgave|Spørsmål|Notasjon|Antakelse|Bevis|Løsning|Svar|Merk|Tips|Informasjon|Hint|Advarsel|Viktig|Forsiktig|Fare|Kodeliste| og | til ' },
+  fi: { name:'Suomi', en:'Finnish', babel:'finnish', lc:1, q:['”', '”'],
+    w:'Sisältö|Kuvat|Taulukot|Viitteet|Tiivistelmä|Tiivistelmä|Avainsanat|Kuva|Kuvat|Taulukko|Taulukot|Yhtälö|Yhtälöt|Osio|Osiot|Liite|Lause|Lemma|Seurauslause|Propositio|Konjektuuri|Väite|Fakta|Havainto|Hypoteesi|Määritelmä|Esimerkki|Huomautus|Harjoitus|Tehtävä|Kysymys|Merkintä|Oletus|Todistus|Ratkaisu|Vastaus|Huomio|Vinkki|Tieto|Vihje|Varoitus|Tärkeää|Varo|Vaara|Listaus| ja |–' },
+  pl: { name:'Polski', en:'Polish', babel:'polish', lc:1, q:['„', '”'],
+    w:'Spis treści|Spis rysunków|Spis tabel|Literatura|Streszczenie|Streszczenie|Słowa kluczowe|Rysunek|Rysunki|Tabela|Tabele|Równanie|Równania|Sekcja|Sekcje|Dodatek|Twierdzenie|Lemat|Wniosek|Stwierdzenie|Hipoteza|Teza|Fakt|Obserwacja|Hipoteza|Definicja|Przykład|Uwaga|Ćwiczenie|Zadanie|Pytanie|Oznaczenie|Założenie|Dowód|Rozwiązanie|Odpowiedź|Notatka|Wskazówka|Informacja|Podpowiedź|Ostrzeżenie|Ważne|Ostrożnie|Niebezpieczeństwo|Listing| i |–' },
+  cs: { name:'Čeština', en:'Czech', babel:'czech', lc:1, q:['„', '“'],
+    w:'Obsah|Seznam obrázků|Seznam tabulek|Reference|Abstrakt|Shrnutí|Klíčová slova|Obrázek|Obrázky|Tabulka|Tabulky|Rovnice|Rovnice|Oddíl|Oddíly|Příloha|Věta|Lemma|Důsledek|Tvrzení|Domněnka|Tvrzení|Fakt|Pozorování|Hypotéza|Definice|Příklad|Poznámka|Cvičení|Úloha|Otázka|Značení|Předpoklad|Důkaz|Řešení|Odpověď|Poznámka|Tip|Informace|Nápověda|Varování|Důležité|Pozor|Nebezpečí|Výpis| a |–' },
+  tr: { name:'Türkçe', en:'Turkish', babel:'turkish',
+    w:'İçindekiler|Şekil Listesi|Tablo Listesi|Kaynaklar|Özet|Özet|Anahtar Kelimeler|Şekil|Şekiller|Tablo|Tablolar|Denklem|Denklemler|Bölüm|Bölümler|Ek|Teorem|Lemma|Sonuç|Önerme|San|İddia|Olgu|Gözlem|Hipotez|Tanım|Örnek|Not|Alıştırma|Problem|Soru|Gösterim|Varsayım|İspat|Çözüm|Cevap|Not|Öneri|Bilgi|İpucu|Uyarı|Önemli|Dikkat|Tehlike|Kod| ve |–' },
+  ru: { name:'Русский', en:'Russian', poly:'russian', font:'CMU Serif', lc:1, q:['«', '»'],
+    w:'Содержание|Список иллюстраций|Список таблиц|Список литературы|Аннотация|Резюме|Ключевые слова|Рисунок|Рисунки|Таблица|Таблицы|Уравнение|Уравнения|Раздел|Разделы|Приложение|Теорема|Лемма|Следствие|Предложение|Гипотеза|Утверждение|Факт|Наблюдение|Гипотеза|Определение|Пример|Замечание|Упражнение|Задача|Вопрос|Обозначение|Предположение|Доказательство|Решение|Ответ|Примечание|Совет|Информация|Подсказка|Предупреждение|Важно|Осторожно|Опасность|Листинг| и |–' },
+  uk: { name:'Українська', en:'Ukrainian', poly:'ukrainian', font:'CMU Serif', lc:1, q:['«', '»'],
+    w:'Зміст|Список ілюстрацій|Список таблиць|Література|Анотація|Резюме|Ключові слова|Рисунок|Рисунки|Таблиця|Таблиці|Рівняння|Рівняння|Розділ|Розділи|Додаток|Теорема|Лема|Наслідок|Твердження|Гіпотеза|Твердження|Факт|Спостереження|Гіпотеза|Означення|Приклад|Зауваження|Вправа|Задача|Питання|Позначення|Припущення|Доведення|Розв’язання|Відповідь|Примітка|Порада|Інформація|Підказка|Попередження|Важливо|Обережно|Небезпека|Лістинг| і |–' },
+  el: { name:'Ελληνικά', en:'Greek', poly:'greek', font:'GFS Didot', lc:1, q:['«', '»'],
+    w:'Περιεχόμενα|Κατάλογος σχημάτων|Κατάλογος πινάκων|Αναφορές|Περίληψη|Περίληψη|Λέξεις-κλειδιά|Σχήμα|Σχήματα|Πίνακας|Πίνακες|Εξίσωση|Εξισώσεις|Ενότητα|Ενότητες|Παράρτημα|Θεώρημα|Λήμμα|Πόρισμα|Πρόταση|Εικασία|Ισχυρισμός|Γεγονός|Παρατήρηση|Υπόθεση|Ορισμός|Παράδειγμα|Παρατήρηση|Άσκηση|Πρόβλημα|Ερώτηση|Συμβολισμός|Παραδοχή|Απόδειξη|Λύση|Απάντηση|Σημείωση|Συμβουλή|Πληροφορία|Υπόδειξη|Προειδοποίηση|Σημαντικό|Προσοχή|Κίνδυνος|Κώδικας| και |–' },
+  ja: { name:'日本語', en:'Japanese', pair:1, colon:'：', cjk:'\\usepackage{luatexja} % compile with LuaLaTeX', q:['「', '」'],
+    w:'目次|図目次|表目次|参考文献|概要|概要|キーワード|図|図|表|表|式|式|節|節|付録|定理|補題|系|命題|予想|主張|事実|観察|仮説|定義|例|注意|演習|問題|問|記法|仮定|証明|解|答|注|ヒント|情報|ヒント|警告|重要|注意|危険|コード|、|〜' },
+  zh: { name:'中文', en:'Chinese', pair:1, q:['“', '”'], colon:'：', cjk:'\\usepackage{ctex} % compile with XeLaTeX',
+    w:'目录|插图|表格|参考文献|摘要|摘要|关键词|图|图|表|表|式|式|节|节|附录|定理|引理|推论|命题|猜想|断言|事实|观察|假设|定义|例|注|习题|问题|问题|记号|假设|证明|解|答|注|提示|信息|提示|警告|重要|注意|危险|代码|、|至' },
+  'zh-Hant': { name:'中文（繁體）', en:'Chinese (Traditional)', pair:1, colon:'：', cjk:'\\usepackage{ctex} % compile with XeLaTeX', q:['「', '」'],
+    w:'目錄|插圖|表格|參考文獻|摘要|摘要|關鍵詞|圖|圖|表|表|式|式|節|節|附錄|定理|引理|推論|命題|猜想|斷言|事實|觀察|假設|定義|例|註|習題|問題|問題|記號|假設|證明|解|答|註|提示|資訊|提示|警告|重要|注意|危險|程式碼|、|至' },
+  ko: { name:'한국어', en:'Korean', pair:1, q:['“', '”'], cjk:'\\usepackage{kotex} % compile with XeLaTeX or LuaLaTeX',
+    w:'차례|그림 차례|표 차례|참고 문헌|요약|요약|주제어|그림|그림|표|표|식|식|절|절|부록|정리|보조정리|따름정리|명제|추측|주장|사실|관찰|가설|정의|예|비고|연습문제|문제|질문|표기법|가정|증명|풀이|답|참고|팁|정보|힌트|경고|중요|주의|위험|코드| 및 |~' },
+  ar: { name:'العربية', en:'Arabic', poly:'arabic', font:'Amiri', rtl:1, q:['«', '»'],
+    w:'المحتويات|قائمة الأشكال|قائمة الجداول|المراجع|ملخص|ملخص|الكلمات المفتاحية|شكل|الأشكال|جدول|الجداول|معادلة|المعادلات|قسم|الأقسام|ملحق|مبرهنة|توطئة|نتيجة|قضية|حدسية|ادعاء|حقيقة|ملاحظة|فرضية|تعريف|مثال|ملاحظة|تمرين|مسألة|سؤال|ترميز|افتراض|برهان|حل|جواب|ملاحظة|نصيحة|معلومة|تلميح|تحذير|مهم|تنبيه|خطر|شيفرة| و| إلى ' },
+  he: { name:'עברית', en:'Hebrew', poly:'hebrew', font:'David CLM', rtl:1, q:['”', '”'],
+    w:'תוכן העניינים|רשימת האיורים|רשימת הטבלאות|מקורות|תקציר|תקציר|מילות מפתח|איור|איורים|טבלה|טבלאות|משוואה|משוואות|סעיף|סעיפים|נספח|משפט|למה|מסקנה|טענה|השערה|טענה|עובדה|הבחנה|היפותזה|הגדרה|דוגמה|הערה|תרגיל|בעיה|שאלה|סימון|הנחה|הוכחה|פתרון|תשובה|הערה|עצה|מידע|רמז|אזהרה|חשוב|זהירות|סכנה|קוד| ו| עד ' },
+  fa: { name:'فارسی', en:'Persian', poly:'persian', font:'Vazirmatn', rtl:1, q:['«', '»'],
+    w:'فهرست مطالب|فهرست تصاویر|فهرست جداول|مراجع|چکیده|چکیده|واژه‌های کلیدی|شکل|شکل‌های|جدول|جدول‌های|معادله|معادله‌های|بخش|بخش‌های|پیوست|قضیه|لم|نتیجه|گزاره|حدس|ادعا|واقعیت|مشاهده|فرضیه|تعریف|مثال|تذکر|تمرین|مسئله|پرسش|نمادگذاری|فرض|اثبات|راه‌حل|پاسخ|یادداشت|نکته|اطلاعات|راهنمایی|هشدار|مهم|احتیاط|خطر|کد| و | تا ' },
+  ur: { name:'اردو', en:'Urdu', poly:'urdu', font:'Noto Nastaliq Urdu', rtl:1 }
+});
+/* other spellings people write: language names, old codes, scripts */
+const LALIAS = dict(); Object.assign(LALIAS, { no:'nb', nn:'nb', iw:'he', 'pt-br':'pt-BR' });
+const LNAMES = dict(); Object.keys(LANGS).forEach(k => { const L = LANGS[k]; LNAMES[L.en.toLowerCase()] = k; LNAMES[L.name.toLowerCase()] = k; });
+const RTL = /^(ar|he|fa|ur|ps|sd|ug|yi|dv|ckb)$/;
+const lwCache = dict();
+/** The word table of a LANGS key ({Figure:'Abbildung', …}), or null for English. */
+function langWords(key) {
+  if (own(lwCache, key)) return lwCache[key];
+  const L = LANGS[key]; let W = null;
+  const base = L && (L.w ? L : L.base && LANGS[L.base]);
+  if (base && base.w) { W = dict(); base.w.split('|').forEach((x, k) => { if (k < LWORDS.length) W[LWORDS[k]] = x; }); if (L.o) Object.assign(W, L.o); }
+  return (lwCache[key] = W);
+}
+/** The document's language from lang: and dir:, or null when it sets neither (then nothing changes).
+    {tag:'pt-BR', key:'pt-BR', base:'pt', dir:'ltr'|'rtl', W: words or null, q: [open, close] or null, lc, colon, babel, poly, cjk, font, bad} */
+function langOf(meta) {
+  meta = meta || {};
+  const raw = String(own(meta, 'lang') ? meta.lang : '').trim(), d = String(own(meta, 'dir') ? meta.dir : '').trim().toLowerCase();
+  if (!raw && !d) return null;
+  let tag = '', key = '', bad = '';
+  if (raw) {
+    const low = raw.toLowerCase().replace(/_/g, '-');
+    // a language's name (French, Français) stands for its code
+    if (own(LNAMES, low)) tag = LNAMES[low];
+    else if (/^[a-z]{2,3}(-[a-z0-9]{1,8})*$/.test(low)) { try { tag = Intl.getCanonicalLocales(low)[0]; } catch (e) { tag = ''; } }
+    if (!tag) bad = raw;
+    if (tag) {
+      const t = tag.toLowerCase(), b = t.split('-')[0];
+      key = own(LANGS, tag) ? tag : own(LALIAS, t) ? LALIAS[t] : /^zh-(hant|tw|hk|mo)\b/.test(t) ? 'zh-Hant' : own(LALIAS, b) ? LALIAS[b] : own(LANGS, b) ? b : '';
+    }
+  }
+  const L = key ? LANGS[key] : null, base = (key || tag).split('-')[0].toLowerCase();
+  const dir = d === 'rtl' || d === 'ltr' ? d : RTL.test(base) ? 'rtl' : 'ltr';
+  const q = L ? (L.q !== undefined ? L.q : L.base && LANGS[L.base].q) || null : null;
+  const P = L && L.base ? LANGS[L.base] : L;
+  return { tag, key, base, dir, W: key ? langWords(key) : null, q, lc: !!(L && L.lc), pair: !!(P && P.pair), colon: (L && L.colon) || (P && P.colon) || ':',
+    babel: (L && L.babel) || '', poly: (P && P.poly) || '', cjk: (P && P.cjk) || '', font: (P && P.font) || '', bad, badDir: d && d !== 'rtl' && d !== 'ltr' ? d : '' };
+}
+/** A fixed word in the document's language: tw(cx, 'Figure') → 'Abbildung'. English (or no lang:) gives the word back. */
+const tw = (cx, w) => (cx && cx.lang && cx.lang.W && own(cx.lang.W, w) && cx.lang.W[w]) || w;
+/** A kind as a cross-reference prints it: plural for several, lower case where the language writes it so ("la figure 2"). */
+const refWord = (cx, kind, many) => {
+  const W = cx && cx.lang && cx.lang.W;
+  if (!W) return many ? PLURAL(kind) : kind;
+  const w = (many && own(W, PLURAL(kind)) && W[PLURAL(kind)]) || (own(W, kind) && W[kind]) || kind;
+  return cx.lang.lc ? w.toLocaleLowerCase(cx.lang.tag) : w;
+};
 /* Short names people use in their own LaTeX preambles. */
 const ALIAS = dict(); Object.assign(ALIAS, {
   thm:'theorem', lem:'lemma', lemm:'lemma', cor:'corollary', coro:'corollary', prop:'proposition', conj:'conjecture', clm:'claim', obs:'observation', hyp:'hypothesis',
@@ -394,6 +508,9 @@ function parseDoc(src) {
     doc.issues.push({ line: doc.metaLine.style ?? 0, msg: `Unknown style “${fm('style')}”: use article, report, resume or letter` });
   if (fm('accent') && S.accentName !== 'custom' && S.accentName !== fm('accent').toLowerCase())
     doc.issues.push({ line: doc.metaLine.accent ?? 0, msg: `Unknown accent “${fm('accent')}”: use ink, navy, oxblood, forest, slate, plum or a colour like #1F3A5F` });
+  const LG = langOf(doc.meta);
+  if (LG && LG.bad) doc.issues.push({ line: doc.metaLine.lang ?? 0, msg: `“${LG.bad}” isn’t a language code: write it like fr, de, pt-BR or ja` });
+  if (LG && LG.badDir) doc.issues.push({ line: doc.metaLine.dir ?? 0, msg: `Unknown direction “${fm('dir')}”: use rtl or ltr` });
   return doc;
 }
 
@@ -1259,12 +1376,15 @@ function inl(s, cx, Tin) {
   s = scanCmds(s, /\\(vspace|phantom|hphantom|vphantom|label|index|setlength|addvspace)\*?(?![a-zA-Z])/g, k => k === 'setlength' ? 2 : 1, () => '');
   s = s.replace(/\\hfill(?![a-zA-Z])\s*/g, '\u0004');   // a bare marker (not a placeholder): the end of inl() finds it
   s = s.replace(/\\(LaTeXe|LaTeX|TeX)(?![a-zA-Z])(\{\})?/g, (_, w) => put(w === 'TeX' ? '<span class="latex">T<sub>e</sub>X</span>' : `<span class="latex">L<sup>a</sup>T<sub>e</sub>X${w === 'LaTeXe' ? '\u20092<sub>ε</sub>' : ''}</span>`));
-  s = s.replace(/\\today(?![a-zA-Z])(\{\})?/g, () => todayStr());
+  s = s.replace(/\\today(?![a-zA-Z])(\{\})?/g, () => todayStr(cx && cx.lang && cx.lang.tag));
   s = s.replace(/\\([a-zA-Z]+)(?![a-zA-Z])(\{\})?/g, (all, k) => own(TEXTSYM, k) ? put(esc(TEXTSYM[k])) : NOOP.has(k) ? '' : all);
   s = groupBraces(s, () => '', () => '');   // {grouped} text prints without its braces, as in LaTeX
   // typography
-  s = s.replace(/---/g, '—').replace(/--/g, '–').replace(/\.\.\./g, '…').replace(/``/g, '“').replace(/''/g, '”');
-  s = s.replace(/(^|[\s(\[{\u2014\u2013\/\u0002])"/g, '$1“').replace(/"/g, '”').replace(/(^|[\s(\[{\u2014\u2013\u0002])'/g, '$1‘').replace(/'/g, '’');
+  // double quotes in the document's language («…» in French, „…“ in German); single quotes and apostrophes stay ‘ ’
+  const Q = (cx && cx.lang && cx.lang.q) || ['“', '”'];
+  s = s.replace(/---/g, '—').replace(/--/g, '–').replace(/\.\.\./g, '…').replace(/``/g, Q[0]).replace(/''/g, Q[1]);
+  if (cx && cx.lang && cx.lang.pair) { let k = 0; s = s.replace(/"/g, () => Q[k++ % 2]); }
+  s = s.replace(/(^|[\s(\[{\u2014\u2013\/\u0002])"/g, '$1' + Q[0]).replace(/"/g, Q[1]).replace(/(^|[\s(\[{\u2014\u2013\u0002])'/g, '$1‘').replace(/'/g, '’');
   s = esc(s);
   s = s.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>').replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?!\w)/g, '$1<strong>$2</strong>');
   s = s.replace(/(^|[^*\w])\*(?=[^\s*])([\s\S]*?[^\s*])\*(?!\*)/g, '$1<em>$2</em>').replace(/(^|[^\w])_(?=\S)([\s\S]*?\S)_(?!\w)/g, '$1<em>$2</em>');
@@ -1355,14 +1475,14 @@ function makeCx(doc, num) {
     try { return inl(t, cx).replace(/<\/?a\b[^>]*>/g, ''); } finally { cx.noNotes = was; cx.inRefText = false; }
   };
   // a heading the style leaves unnumbered (résumé, letter) is referenced by its text, as intended: no issue
-  const unnum = (k, L) => { if (!L.plain) cx.issue(`“${k}” is unnumbered, so the reference shows its text instead of a number`); return `<a class="xref" data-to="${esc(domId(k))}">${L.text ? textOf(L.text, L.kind) : esc(L.kind)}</a>`; };
+  const unnum = (k, L) => { if (!L.plain) cx.issue(`“${k}” is unnumbered, so the reference shows its text instead of a number`); return `<a class="xref" data-to="${esc(domId(k))}">${L.text ? textOf(L.text, refWord(cx, L.kind)) : esc(refWord(cx, L.kind))}</a>`; };
   /* mode: 'num' → 3, 'eq' → (3), 'page' → page number, 'name' → the target's text */
   cx.ref = (k, mode) => {
     const L = target(k);
     if (!L) return `<span class="unres" title="Unknown label ${esc(k)}">??</span>`;
     const id = esc(domId(k));
     if (mode === 'page') return `<a class="xref" data-to="${id}"><span data-pg="${id}">?</span></a>`;
-    if (mode === 'name') return `<a class="xref" data-to="${id}">${L.text ? textOf(L.text, L.kind + ' ' + L.num) : esc(L.kind + ' ' + L.num)}</a>`;
+    if (mode === 'name') { const kn = refWord(cx, L.kind) + ' ' + L.num; return `<a class="xref" data-to="${id}">${L.text ? textOf(L.text, kn) : esc(kn)}</a>`; }
     if (L.num === '') return unnum(k, L);
     return `<a class="xref" data-to="${id}">${mode === 'eq' ? `(${L.num})` : L.num}</a>`;
   };
@@ -1378,20 +1498,22 @@ function makeCx(doc, num) {
       if (g && !g.bad && g.kind === L.kind) g.items.push(it); else groups.push({ kind:L.kind, eq:L.eq, items:[it] });
     });
     const fmt = (it, eq) => `<a class="xref" data-to="${esc(domId(it.k))}">${eq ? `(${it.L.num})` : it.L.num}</a>`;
+    // the joins in the document's language: " and ", " to ", and ", " (、 in Chinese and Japanese, ، in Arabic script)
+    const AND = tw(cx, ' and '), TO = tw(cx, ' to '), COM = AND === '、' ? '、' : cx.lang && /^(ar|fa|ur)$/.test(cx.lang.base) ? '، ' : ', ';
     const phr = g => {
       if (g.bad) return g.h;
       const its = g.items, eq = g.eq;
       // runs of 3+ consecutive numbers collapse to "1 to 3", as cleveref does
       const runs = []; its.forEach(it => { const r = runs[runs.length - 1]; const v = +it.L.num; if (r && isFinite(v) && v === +r[r.length - 1].L.num + 1) r.push(it); else runs.push([it]); });
-      const bits = runs.flatMap(r => r.length >= 3 ? [`${fmt(r[0], eq)} to ${fmt(r[r.length - 1], eq)}`] : r.map(it => fmt(it, eq)));
-      const list = bits.length < 3 ? bits.join(' and ') : bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1];
+      const bits = runs.flatMap(r => r.length >= 3 ? [`${fmt(r[0], eq)}${TO}${fmt(r[r.length - 1], eq)}`] : r.map(it => fmt(it, eq)));
+      const list = bits.length < 3 ? bits.join(AND) : bits.slice(0, -1).join(COM) + AND + bits[bits.length - 1];
       if (mode === 'nums') return list;
-      return (its.length > 1 ? PLURAL(g.kind) : g.kind) + ' ' + list;
+      return refWord(cx, g.kind, its.length > 1) + ' ' + list;
     };
     // a single reference links the whole phrase ("Figure 2"), as cleveref does
-    if (groups.length === 1 && !groups[0].bad && groups[0].items.length === 1) { const it = groups[0].items[0]; return `<a class="xref" data-to="${esc(domId(it.k))}">${it.L.eq ? `Equation (${it.L.num})` : `${it.L.kind} ${it.L.num}`}</a>`; }
+    if (groups.length === 1 && !groups[0].bad && groups[0].items.length === 1) { const it = groups[0].items[0]; return `<a class="xref" data-to="${esc(domId(it.k))}">${it.L.eq ? `${refWord(cx, 'Equation')} (${it.L.num})` : `${refWord(cx, it.L.kind)} ${it.L.num}`}</a>`; }
     const ps = groups.map(phr);
-    return ps.length < 3 ? ps.join(' and ') : ps.slice(0, -1).join(', ') + ' and ' + ps[ps.length - 1];
+    return ps.length < 3 ? ps.join(AND) : ps.slice(0, -1).join(COM) + AND + ps[ps.length - 1];
   };
   /* [text](#name): a label, or a heading's slug */
   cx.anchor = k => {
@@ -1407,7 +1529,9 @@ const idA = id => id ? ` id="${esc(domId(id))}"` : '';
 /* "Figure 1:" as in article; the modern styles write "Figure 1." */
 /** A table's last row is a total when its first cell is all bold (**Total**): the styles set a rule above it. */
 const isTotalRow = (b, k) => k > 0 && k === b.rows.length - 1 && /^\s*(\*\*[^*]+\*\*|__[^_]+__|\\textbf\{[^{}]*\})\s*$/.test(b.rows[k][0] || '');
-const capLabel = (kind, n, cx) => `<span class="fl">${kind} ${n}${cx && cx.style && cx.style !== 'article' ? '.' : ':'}</span> `;
+/** In a right-to-left document, left and right alignment swap sides (the start of a line is on the right). */
+const side = (a, cx) => cx && cx.lang && cx.lang.dir === 'rtl' ? (a === 'left' ? 'right' : a === 'right' ? 'left' : a) : a;
+const capLabel = (kind, n, cx) => `<span class="fl">${tw(cx, kind)} ${n}${cx && cx.style && cx.style !== 'article' ? '.' : cx && cx.lang ? cx.lang.colon : ':'}</span>${cx && cx.lang && cx.lang.colon === '：' && cx.style === 'article' ? '' : ' '}`;
 function listHTML(b, cx, top) {
   const tag = b.ord ? 'ol' : 'ul';
   const st = b.ord && b.start !== 1 ? ` start="${b.start}"` : '';
@@ -1415,7 +1539,7 @@ function listHTML(b, cx, top) {
     // \item[label]: the label replaces the bullet or number and hangs in the list's left gutter
     const hasLab = it.label !== null && it.label !== undefined && it.task === null;
     const cls = it.task !== null ? ' class="task"' : hasLab ? ' class="lab" style="list-style:none"' : '';
-    const lab = hasLab ? `<span class="ilab" style="display:inline-block;min-width:2.2em;margin-left:-2.2em;padding-right:.45em;box-sizing:border-box;text-align:right">${inl(it.label, cx)}</span>` : '';
+    const lab = hasLab ? `<span class="ilab" style="${cx.lang && cx.lang.dir === 'rtl' ? 'display:inline-block;min-width:2.2em;margin-right:-2.2em;padding-left:.45em;box-sizing:border-box;text-align:left' : 'display:inline-block;min-width:2.2em;margin-left:-2.2em;padding-right:.45em;box-sizing:border-box;text-align:right'}">${inl(it.label, cx)}</span>` : '';
     return `<li${cls}>${lab}${it.task !== null ? `<span class="bx${it.task ? ' x' : ''}"></span>` : ''}${inl(it.text, cx)}${it.children.map(c => c.t === 'dl' ? dlHTML(c, cx, false) : listHTML(c, cx, false)).join('')}</li>`;
   }).join('') + `</${tag}>`;
 }
@@ -1446,9 +1570,9 @@ function tocHTML(kind, cx) {
   try {
     const depth = Math.max(1, Math.min(4, parseInt(cx.meta && cx.meta.tocdepth, 10) || 3));
     const row = (cls, id, n, text) => `<a class="${cls}" data-to="${esc(domId(id))}"><span class="tn">${n}</span><span>${inl(text, cx)}</span><span class="dots"></span><span class="pg" data-pg="${esc(domId(id))}"></span></a>`;
-    if (kind === 'toc') return `<h2 class="hd">Contents</h2>` + cx.heads.filter(h => h.level <= depth && h.num).map(h => row('t' + h.level, h.id || h.slug, h.num, h.text)).join('');
+    if (kind === 'toc') return `<h2 class="hd">${esc(tw(cx, 'Contents'))}</h2>` + cx.heads.filter(h => h.level <= depth && h.num).map(h => row('t' + h.level, h.id || h.slug, h.num, h.text)).join('');
     const items = kind === 'lof' ? cx.figs : cx.tbls;
-    return `<h2 class="hd">List of ${kind === 'lof' ? 'Figures' : 'Tables'}</h2>` + items.map(b => row('t2', b.id || b.autoId, b.n, b.t === 'plot' ? b.a.kv.caption : b.cap)).join('');
+    return `<h2 class="hd">${esc(tw(cx, kind === 'lof' ? 'List of Figures' : 'List of Tables'))}</h2>` + items.map(b => row('t2', b.id || b.autoId, b.n, b.t === 'plot' ? b.a.kv.caption : b.cap)).join('');
   } finally { cx.noNotes = false; }
 }
 function blockHTML(b, cx, doc) {
@@ -1470,7 +1594,7 @@ function blockHTML(b, cx, doc) {
     case 'list': return listHTML(b, cx, true);
     case 'dl': return dlHTML(b, cx, true);
     case 'quote': return `<blockquote ${D(b)}>${blocksHTML(b.blocks, cx, doc)}</blockquote>`;
-    case 'center': return `<div class="center" style="text-align:${b.align}" ${D(b)}>${blocksHTML(b.blocks, cx, doc)}</div>`;
+    case 'center': return `<div class="center" style="text-align:${side(b.align, cx)}" ${D(b)}>${blocksHTML(b.blocks, cx, doc)}</div>`;
     case 'hr': return `<hr ${D(b)}>`;
     case 'brk': return `<div data-brk ${D(b)}></div>`;
     case 'appendix': return '';
@@ -1488,7 +1612,7 @@ function blockHTML(b, cx, doc) {
     }
     case 'plot': return `<figure ${D(b)}${idA(b.id || b.autoId)}>${plotSVG(b, cx)}${b.n ? `<figcaption>${capLabel('Figure', b.n, cx)}${inl(b.a.kv.caption, cx)}</figcaption>` : ''}</figure>`;
     case 'table': {
-      const td = (c, k, tg) => `<${tg} style="text-align:${b.align[k] || 'left'}">${inl(c || '', cx)}</${tg}>`;
+      const td = (c, k, tg) => `<${tg} style="text-align:${side(b.align[k] || 'left', cx)}">${inl(c || '', cx)}</${tg}>`;
       return `<figure class="tbl" ${D(b)}${idA(b.id || b.autoId)}>${b.n ? `<figcaption>${capLabel('Table', b.n, cx)}${inl(b.cap, cx)}</figcaption>` : ''}<table><thead><tr>${b.head.map((h, k) => td(h, k, 'th')).join('')}</tr></thead><tbody>${b.rows.map((r, i) => `<tr${cx.style && cx.style !== 'article' && isTotalRow(b, i) ? ' class="total"' : ''}>${b.head.map((_, k) => td(r[k], k, 'td')).join('')}</tr>`).join('')}</tbody></table></figure>`;
     }
     case 'env': {
@@ -1496,11 +1620,11 @@ function blockHTML(b, cx, doc) {
       if (!k) return `<div class="env" ${D(b)}${idA(b.id)}>${blocksHTML(b.blocks, cx, doc)}</div>`;   // unknown \begin{…}: contents only
       const isThm = own(THM, k), isProof = own(PROOFLIKE, k), isCall = !isThm && !isProof;
       if (isCall) {
-        const label = b.title ? inl(b.title, cx) : own(CALLOUT, k) ? esc(CALLOUT[k]) : esc(cap(k));
+        const label = b.title ? inl(b.title, cx) : own(CALLOUT, k) ? esc(tw(cx, CALLOUT[k])) : esc(tw(cx, cap(k)));
         return `<div class="env callout ${esc(k)}${k === 'box' ? ' note' : ''}" ${D(b)}${idA(b.id)}>${label ? `<div class="ct">${label}</div>` : ''}${blocksHTML(b.blocks, cx, doc)}</div>`;
       }
       // proof-like: the title replaces the word ("Proof of Lemma 2."), as amsthm's optional argument does
-      const name = isProof ? (b.title ? inl(b.title, cx) : PROOFLIKE[k]) : cap(k);
+      const name = isProof ? (b.title ? inl(b.title, cx) : esc(tw(cx, PROOFLIKE[k]))) : esc(tw(cx, cap(k)));
       const head = `<span class="eh">${name}${b.n ? ' ' + b.n : ''}${b.title && !isProof ? ` <i>(${inl(b.title, cx)})</i>` : ''}.</span> `;
       const inner = b.blocks.map((x, j) => blocksHTML([x], cx, doc));
       if (b.blocks[0] && b.blocks[0].t === 'p') inner[0] = inner[0].replace(/^(<p[^>]*>)/, '$1' + head);
@@ -1544,7 +1668,7 @@ function titleHTML(doc, cx) {
   const ls = ['title', 'subtitle', 'author', 'date'].filter(k => own(doc.metaLine, k)).map(k => doc.metaLine[k]);
   const l0 = doc.fmEnd >= 0 ? 0 : Math.min(...ls), l1 = doc.fmEnd >= 0 ? doc.fmEnd : Math.max(...ls);
   if (cx.style && cx.style !== 'article') return styledTitle(doc, cx, subtitle, l0, l1);
-  const date = !m.date ? '' : /^(today|\\today)$/i.test(m.date) ? todayStr() : inl(m.date, cx);
+  const date = !m.date ? '' : /^(today|\\today)$/i.test(m.date) ? todayStr(cx.lang && cx.lang.tag) : inl(m.date, cx);
   const A = authorBlock(m);
   const au = A.names.map((a, k) => `<div><div>${inl(a.n, cx)}${a.marks.length ? `<sup>${esc(a.marks.join(','))}</sup>` : ''}</div>${A.mode === 'each' ? `<div class="affil">${inl(A.affs[k].text, cx)}</div>` : ''}${a.email ? `<div class="email">${inl('<' + a.email + '>', cx)}</div>` : ''}</div>`).join('');
   const affs = A.mode === 'marks' || A.mode === 'shared' ? `<div class="affils">${A.affs.map(a => `<div class="affil">${a.key ? `<sup>${esc(a.key)}</sup>` : ''}${inl(a.text, cx)}</div>`).join('')}</div>` : '';
@@ -1558,7 +1682,7 @@ function titleHTML(doc, cx) {
     The résumé and letter take their contact line from contact: (items separated by ;), else the authors. */
 function styledTitle(doc, cx, sub, l0, l1) {
   const m = doc.meta, st = cx.style, A = authorBlock(m);
-  const dateOf = () => !m.date ? '' : /^(today|\\today)$/i.test(m.date) ? todayStr() : inl(m.date, cx);
+  const dateOf = () => !m.date ? '' : /^(today|\\today)$/i.test(m.date) ? todayStr(cx.lang && cx.lang.tag) : inl(m.date, cx);
   const open = `<header class="titleblock" data-line="${l0}" data-end="${l1}">`, rule = '<div class="tb-rule"></div>';
   const h1 = `<h1${sub ? ' class="has-sub"' : ''}>${inl(m.title, cx)}</h1>`, subH = sub ? `<div class="subtitle">${inl(sub, cx)}</div>` : '';
   if (st === 'report') {
@@ -1582,18 +1706,19 @@ function render(src) {
   const doc = parseDoc(src);
   const num = number(doc);
   const cx = makeCx(doc, num); cx.figs = num.figs; cx.tbls = num.tbls; cx.meta = doc.meta; cx.style = settings(doc.meta).style;
+  cx.lang = langOf(doc.meta);   // null without lang: or dir:
   if (cx.style !== 'article') cx.plotAccent = settings(doc.meta).accent;   // plots draw their first series in it
   let html = '';
   const m = doc.meta;
   if (m.title) html += titleHTML(doc, cx);
   const kw = m.keywords ? String(m.keywords).split(/\s*[,;]\s*/).filter(Boolean) : [];
-  const kwHTML = kw.length ? `<p class="kw"><span class="kwl">Keywords:</span> ${kw.map(k => inl(k, cx)).join(' · ')}</p>` : '';
+  const kwHTML = kw.length ? `<p class="kw"><span class="kwl">${esc(tw(cx, 'Keywords'))}${cx.lang ? cx.lang.colon : ':'}</span>${cx.lang && cx.lang.colon === '：' ? '' : ' '}${kw.map(k => inl(k, cx)).join(' · ')}</p>` : '';
   if (m.abstract || doc.abstract) {
     const ab = doc.abstract;
     if (!ab) cx.at(doc.metaLine.abstract ?? 0);
     const body = ab ? blocksHTML(ab.blocks, cx, doc) : `<p>${inl(m.abstract, cx)}</p>`;
     const l0 = ab ? ab.line : (doc.metaLine.abstract ?? 0), l1 = ab ? ab.end : (doc.metaLine.abstract ?? 0);
-    html += `<section class="abstract" data-line="${l0}" data-end="${l1}"><h6>${cx.style === 'article' ? 'Abstract' : 'Summary'}</h6>${body}${kwHTML}</section>`;
+    html += `<section class="abstract" data-line="${l0}" data-end="${l1}"><h6>${esc(tw(cx, cx.style === 'article' ? 'Abstract' : 'Summary'))}</h6>${body}${kwHTML}</section>`;
   } else if (kwHTML) html += kwHTML.replace('<p class="kw"', `<p class="kw" data-line="${doc.metaLine.keywords}" data-end="${doc.metaLine.keywords}"`);
   html += blocksHTML(doc.blocks, cx, doc);
   // reference list: cited entries in citation order, then the rest if "nocite: *" or \nocite{*}
@@ -1605,7 +1730,7 @@ function render(src) {
   if (doc.bibCmd && !Object.values(doc.bib).some(e => e.bibtex)) cx.issue(`Galley can’t read ${doc.bibCmd.name}.bib from disk: paste its entries into a \`\`\`bib block`, doc.bibCmd.line);
   if (keys.length) {
     const ls = keys.map(k => doc.bib[k].line), le = keys.map(k => doc.bib[k].end ?? doc.bib[k].line);
-    html += `<section class="refs" data-line="${Math.min(...ls)}" data-end="${Math.max(...le)}"><h2 class="hd">References</h2><ol>${keys.map(k => { cx.at(doc.bib[k].line); return `<li id="${esc(bibId(k))}" data-line="${doc.bib[k].line}" data-end="${doc.bib[k].end ?? doc.bib[k].line}">${inl(doc.bib[k].text, cx)}</li>`; }).join('')}</ol></section>`;
+    html += `<section class="refs" data-line="${Math.min(...ls)}" data-end="${Math.max(...le)}"><h2 class="hd">${esc(tw(cx, 'References'))}</h2><ol>${keys.map(k => { cx.at(doc.bib[k].line); return `<li id="${esc(bibId(k))}" data-line="${doc.bib[k].line}" data-end="${doc.bib[k].end ?? doc.bib[k].line}">${inl(doc.bib[k].text, cx)}</li>`; }).join('')}</ol></section>`;
   }
   return { doc, num, cx, html };
 }
@@ -1620,7 +1745,7 @@ function refKeys(doc, cx) {
 /** Settings read from front matter. Contract shared by core, paginate, app and export:
  *  {style:'article'|'report'|'resume'|'letter', accent:'#RRGGBB', accentName:'ink'|'navy'|…|'custom',
  *   font:'classic'|'garamond'|'serif'|'sans', paper, cols, size, margins:'tight'|'narrow'|'normal'|'wide',
- *   spacing:'single'|'1.5'|'double', pagenumbers:'bottom'|'none'}
+ *   spacing:'single'|'1.5'|'double', pagenumbers:'bottom'|'none', lang:'fr'|'pt-BR'|…|'' (lang: as a BCP-47 tag), dir:'ltr'|'rtl'}
  *  A key left out takes the style's default (STYLES): article keeps LaTeX's article layout. */
 function settings(meta) {
   meta = meta || {};
@@ -1639,7 +1764,9 @@ function settings(meta) {
   const ac = low('accent'), hex = ac.match(/^#?([0-9a-f]{6})$/);
   const accentName = own(ACCENTS, ac) ? ac : hex ? 'custom' : D.accent;
   const accent = hex && accentName === 'custom' ? '#' + hex[1].toUpperCase() : ACCENTS[accentName];
-  return { style, accent, accentName, font, paper, cols, size, margins, spacing, pagenumbers };
+  // language: lang: as a tag ('' when unset), dir: from dir: or the language (rtl for Arabic, Hebrew, Persian, Urdu)
+  const LG = langOf(meta);
+  return { style, accent, accentName, font, paper, cols, size, margins, spacing, pagenumbers, lang: LG ? LG.tag : '', dir: LG ? LG.dir : 'ltr' };
 }
 /** The contact: line as a list of items (separated by ;), for the résumé and letter headers. */
 const contactItems = meta => String((meta && own(meta, 'contact') && meta.contact) || '').split(/\s*;\s*/).map(x => x.trim()).filter(Boolean);
@@ -1734,11 +1861,11 @@ function tinl(s, ctx, Tin) {
     if (!L) return `\\ref{${k}}`;
     if (L.num === '') {
       // the target's own text; a reference inside it (a heading that mentions itself) is not expanded again
-      if (!L.text || ctx.inRefText) return `\\hyperref[${k}]{${texEsc(L.kind)}}`;
+      if (!L.text || ctx.inRefText) return `\\hyperref[${k}]{${texEsc(refWord(ctx.cx, L.kind))}}`;
       ctx.inRefText = true;
       try { return `\\hyperref[${k}]{${sub(stripNotes(L.text))}}`; } finally { ctx.inRefText = false; }
     }
-    return L.eq ? `Equation~\\eqref{${k}}` : `${L.kind}~\\ref{${k}}`;
+    return L.eq ? `${texEsc(refWord(ctx.cx, 'Equation'))}~\\eqref{${k}}` : `${texEsc(refWord(ctx.cx, L.kind))}~\\ref{${k}}`;
   };
   const refMany = keys => {
     if (keys.length === 1) return refOne(keys[0]);
@@ -1973,12 +2100,21 @@ function styleTex(S, m, A, T, o) {
     if (ps.length) { const i = F.findIndex(x => x === '\\endgroup' || x.startsWith('\\twocolumn[')); F.splice(i + 1, 0, ...ps); }
   }
   if (o.abstract) {
-    const kw = o.kw ? `\n{\\small\\textbf{Keywords:} ${o.kw}\\par}\n` : '';
-    if (st === 'report') F.push('\\begin{galleysummary}', '{\\noindent\\galleyhead\\footnotesize\\bfseries\\color{accent}SUMMARY\\par}', o.abstract + kw + '\\end{galleysummary}', '\\vspace{0.8em}');
-    else if (st === 'resume') F.push('\\section{Summary}', o.abstract + kw);
-    else F.push('{\\noindent\\small\\bfseries\\color{accent}Summary\\par}', o.abstract + kw);
-  } else if (o.kw) F.push(`\\noindent\\textbf{Keywords:} ${o.kw}\n`);
+    const kw = o.kw ? `\n{\\small\\textbf{${o.kwName || 'Keywords'}:} ${o.kw}\\par}\n` : '';
+    const sum = o.sumName || 'Summary';
+    if (st === 'report') F.push('\\begin{galleysummary}', `{\\noindent\\galleyhead\\footnotesize\\bfseries\\color{accent}${o.sumName ? `\\MakeUppercase{${sum}}` : 'SUMMARY'}\\par}`, o.abstract + kw + '\\end{galleysummary}', '\\vspace{0.8em}');
+    else if (st === 'resume') F.push(`\\section{${sum}}`, o.abstract + kw);
+    else F.push(`{\\noindent\\small\\bfseries\\color{accent}${sum}\\par}`, o.abstract + kw);
+  } else if (o.kw) F.push(`\\noindent\\textbf{${o.kwName || 'Keywords'}:} ${o.kw}\n`);
   return { preamble: P, needs, front: F.length ? F.join('\n') + '\n' : '' };
+}
+/** The comment at the top of a .tex file in a language pdflatex can't set: what to load under XeLaTeX or LuaLaTeX. */
+function langNote(LG) {
+  const nm = own(LANGS, LG.key) ? LANGS[LG.key].en : LG.tag;
+  if (LG.cjk) return `% This document is in ${nm}. pdflatex can't set it: delete the inputenc and fontenc lines and add\n%   ${LG.cjk}\n`;
+  const script = /^(ar|fa|ur)$/.test(LG.base) ? 'Arabic' : LG.base === 'he' ? 'Hebrew' : '';
+  const font = script ? `%   \\newfontfamily\\${LG.poly}font[Script=${script}]{${LG.font}}\n` : `%   \\setmainfont{${LG.font}}\n`;
+  return `% This document is in ${nm}. pdflatex can't set its script: compile with XeLaTeX or LuaLaTeX,\n% delete the inputenc and fontenc lines, and add these to the preamble:\n%   \\usepackage{fontspec}\n%   \\usepackage{polyglossia}\n%   \\setmainlanguage{${LG.poly}}\n%   \\setotherlanguage{english}\n` + font;
 }
 function toLatex(src, opts) {
   const R = render(src); const doc = R.doc;
@@ -1988,6 +2124,8 @@ function toLatex(src, opts) {
   const ST = S.style, styled = ST !== 'article';
   const needs = ctx.needs;
   const T = s => tinl(s, ctx);
+  // the document's language (null without lang: or dir:): its fixed words, and babel or a note for XeLaTeX
+  const LG = R.cx.lang, TW = w => texEsc(tw(R.cx, w));
   const lab = id => id ? `\\label{${id}}` : '';
   const opt = s => /[\[\]]/.test(s) ? `{${s}}` : s;   // an optional argument that itself contains brackets
   let numbered4 = false;
@@ -2102,7 +2240,8 @@ function toLatex(src, opts) {
         const longest = b.head.map((_, k) => Math.max(...[b.head].concat(b.rows).map(r => (r[k] || '').length)));
         const wide = longest.reduce((a, v) => a + v, 0) > 90;
         const spec = b.align.map((a, k) => wide && longest[k] > 24 ? `>{\\${a === 'center' ? 'centering' : a === 'right' ? 'raggedleft' : 'raggedright'}\\arraybackslash}X` : a[0]).join('');
-        const row = r => '    ' + b.head.map((_, k) => T(r[k] || '')).join(' & ') + ' \\\\';
+        // a row that starts with [ would be read as a rule's optional width after \toprule or \midrule
+        const row = r => { const t = b.head.map((_, k) => T(r[k] || '')).join(' & '); return '    ' + (t.startsWith('[') ? '{}' : '') + t + ' \\\\'; };
         const tabular = wide ? (needs.add('tabularx'), `\\begin{tabularx}{\\linewidth}{${spec}}`) : `\\begin{tabular}{${spec}}`;
         const body = `  ${tabular}\n    \\toprule\n${row(b.head)}\n    \\midrule\n${b.rows.map((r, i) => (styled && isTotalRow(b, i) ? '    \\midrule\n' : '') + row(r)).join('\n')}${b.rows.length ? '\n' : ''}    \\bottomrule\n  \\end{${wide ? 'tabularx' : 'tabular'}}\n`;
         const notes = ctx.cellNotes; ctx.cellNotes = null;
@@ -2118,9 +2257,9 @@ function toLatex(src, opts) {
         const title = b.title ? `[${opt(T(b.title))}]` : '';
         if (own(THM, k)) { const e = k + (b.un ? '*' : ''); ctx.thmUsed.add(e); return `\\begin{${e}}${title}${lab(b.id)}\n${join(b.blocks)}\\end{${e}}\n`; }
         if (k === 'proof') return `\\begin{proof}${title}${lab(b.id)}\n${join(b.blocks)}\\end{proof}\n`;
-        if (own(PROOFLIKE, k)) { needs.add('galleysolution'); return `\\begin{galleysolution}[${opt(b.title ? T(b.title) : PROOFLIKE[k])}]${lab(b.id)}\n${join(b.blocks)}\\end{galleysolution}\n`; }
+        if (own(PROOFLIKE, k)) { needs.add('galleysolution'); return `\\begin{galleysolution}[${opt(b.title ? T(b.title) : TW(PROOFLIKE[k]))}]${lab(b.id)}\n${join(b.blocks)}\\end{galleysolution}\n`; }
         needs.add('galleycallout');
-        const label = b.title ? T(b.title) : own(CALLOUT, k) ? CALLOUT[k] : texEsc(cap(k));
+        const label = b.title ? T(b.title) : own(CALLOUT, k) ? TW(CALLOUT[k]) : TW(cap(k));
         // in the document styles each kind has its own bar colour (as page.css): \definecolor'd below
         const cc = !styled ? '' : `[${({ tip:'galleytip', hint:'galleytip', important:'galleyimportant', warning:'galleywarning', caution:'galleycaution', danger:'galleycaution', box:'galleybox' })[k] || 'accent'}]`;
         return `\\begin{galleycallout}${cc}{${label}}${lab(b.id)}\n${join(b.blocks)}\\end{galleycallout}\n`;
@@ -2154,21 +2293,24 @@ function toLatex(src, opts) {
   let PS = null;
   try { if (typeof window.Galley.pageLatex === 'function') PS = window.Galley.pageLatex(S); } catch (e) { PS = null; }
   if (!PS || typeof PS.preamble !== 'string') PS = pageSetupTex(S);
-  const SX = styled ? styleTex(S, m, A, T, { sub, date, abstract, kw, title: m.title ? T(m.title) : '', plain: m.title ? T(stripNotes(m.title)) : '', callouts: needs.has('galleycallout'), afterTitle: PS.afterTitle }) : null;
+  const SX = styled ? styleTex(S, m, A, T, { sub, date, abstract, kw, title: m.title ? T(m.title) : '', plain: m.title ? T(stripNotes(m.title)) : '', callouts: needs.has('galleycallout'), afterTitle: PS.afterTitle, ...(LG && LG.W && { kwName: TW('Keywords'), sumName: TW('Summary') }) }) : null;
   if (SX) SX.needs.forEach(p => needs.add(p));
   const thm = [];
   const fam = (f, base, style) => {
     const ks = [...ctx.thmUsed].filter(e => THM[e.replace('*', '')] === f);
     if (!ks.length) return;
-    thm.push(`\\theoremstyle{${style}}`, `\\newtheorem{${base}}{${cap(base)}}`);
+    thm.push(`\\theoremstyle{${style}}`, `\\newtheorem{${base}}{${TW(cap(base))}}`);
     [...new Set(ks)].sort().forEach(e => {
       const k = e.replace('*', '');
-      if (e.endsWith('*')) thm.push(`\\newtheorem*{${e}}{${cap(k)}}`);
-      else if (k !== base) thm.push(`\\newtheorem{${k}}[${base}]{${cap(k)}}`);
+      if (e.endsWith('*')) thm.push(`\\newtheorem*{${e}}{${TW(cap(k))}}`);
+      else if (k !== base) thm.push(`\\newtheorem{${k}}[${base}]{${TW(cap(k))}}`);
     });
   };
   fam('thm', 'theorem', 'plain'); fam('def', 'definition', 'definition');
-  if (needs.has('cleveref')) [...ctx.thmUsed].filter(e => !e.endsWith('*')).forEach(k => thm.push(`\\crefname{${k}}{${cap(k)}}{${cap(PLURAL(k))}}`));
+  // cleveref's names: in English its own (and these); in another language the same words the proof prints
+  const crefN = (k, w) => `\\crefname{${k}}{${TW(w)}}{${texEsc(LG && LG.W ? (own(LG.W, PLURAL(w)) ? LG.W[PLURAL(w)] : tw(R.cx, w)) : PLURAL(w))}}`;
+  if (needs.has('cleveref')) [...ctx.thmUsed].filter(e => !e.endsWith('*')).forEach(k => thm.push(crefN(k, cap(k))));
+  if (needs.has('cleveref') && LG && LG.W) [['figure', 'Figure'], ['table', 'Table'], ['equation', 'Equation'], ['section', 'Section'], ['subsection', 'Section'], ['subsubsection', 'Section'], ['appendix', 'Appendix']].forEach(([k, w]) => thm.push(crefN(k, w)));
   const macros = (doc.macroDefs || []).map(d => {
     if (d.kind === 'op') return `\\DeclareMathOperator${d.star ? '*' : ''}{${d.name}}{${d.text}}`;
     if (d.kind === 'def') return d.raw.replace(/\s*\n\s*/g, ' ');
@@ -2181,6 +2323,9 @@ function toLatex(src, opts) {
   const clsOpts = [S.size, PAPER[S.paper].tex].concat(S.cols === 2 ? ['twocolumn'] : []);
   const P = [];
   P.push('\\usepackage[utf8]{inputenc}', '\\usepackage[T1]{fontenc}', FONTS[S.font].tex);
+  // shorthands=off: German's "a would print ä in \texttt{"a"}, Spanish's < and > break tabularx's >{…}. French keeps its
+  // shorthands, which space : ; ! ? as French typesetting does
+  if (LG && LG.babel) P.push(`\\usepackage[${LG.key === 'fr' ? '' : 'shorthands=off,'}${LG.babel}]{babel}`);
   if (PS.preamble) P.push(PS.preamble);
   P.push('\\usepackage{amsmath,amssymb,amsthm}', '\\usepackage{graphicx}', '\\usepackage[normalem]{ulem}');
   if (needs.has('xcolor')) P.push('\\usepackage{xcolor}');
@@ -2202,12 +2347,12 @@ function toLatex(src, opts) {
   if (needs.has('galleysolution')) P.push('\\newenvironment{galleysolution}[1][Solution]{\\begin{trivlist}\\item[\\hskip\\labelsep\\itshape #1.]\\ignorespaces}{\\end{trivlist}}');
   P.push(...macros);
   const out = `% Exported from Galley
-\\documentclass[${clsOpts.join(',')}]{article}
+${LG && !LG.babel && (LG.poly || LG.cjk) ? langNote(LG) : ''}\\documentclass[${clsOpts.join(',')}]{article}
 ${P.filter(Boolean).join('\n')}
 \u0005
 ${front}
 \\begin{document}
-${SX ? SX.front : m.title ? '\\maketitle\n' + (PS.afterTitle ? PS.afterTitle + '\n' : '') : ''}${SX ? '' : abstract ? `\\begin{abstract}\n${abstract}${kw ? `\n\\noindent\\textbf{Keywords:} ${kw}\n` : ''}\\end{abstract}\n` : kw ? `\\noindent\\textbf{Keywords:} ${kw}\n\n` : ''}
+${SX ? SX.front : m.title ? '\\maketitle\n' + (PS.afterTitle ? PS.afterTitle + '\n' : '') : ''}${SX ? '' : abstract ? `\\begin{abstract}\n${abstract}${kw ? `\n\\noindent\\textbf{${TW('Keywords')}:} ${kw}\n` : ''}\\end{abstract}\n` : kw ? `\\noindent\\textbf{${TW('Keywords')}:} ${kw}\n\n` : ''}
 ${body}${bibl}
 \\end{document}
 `.normalize('NFC');
@@ -2410,10 +2555,11 @@ const GUIDE = [
   ['Macro', '', '\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\lVert #1 \\rVert}'],
   ['Comment', '% not printed', '% not printed'],
   ['Authors and affiliations', 'author: A. Author^1; B. Coauthor^1,2\naffiliation: 1=Dept. of Mathematics, MIT; 2=ETH Zürich\nemail: a@mit.edu; b@ethz.ch\nkeywords: catenary, variational calculus', ''],
-  ['Document settings', '---\ntitle: …\nsubtitle: …\nauthor: A; B\nstyle: article | report | resume | letter\naccent: navy | oxblood | forest | slate | plum | ink | #RRGGBB\ncontact: email; phone; city\nfont: classic | garamond | serif | sans\npaper: letter | a4\ncolumns: 1 | 2\nfontsize: 10pt | 11pt | 12pt\nmargins: tight | narrow | normal | wide\nspacing: single | 1.5 | double\npagenumbers: bottom | none\ntocdepth: 1 | 2 | 3\nnocite: *\n---', '\\documentclass[11pt,twocolumn]{article}'],
+  ['Document settings', '---\ntitle: …\nsubtitle: …\nauthor: A; B\nstyle: article | report | resume | letter\naccent: navy | oxblood | forest | slate | plum | ink | #RRGGBB\ncontact: email; phone; city\nfont: classic | garamond | serif | sans\npaper: letter | a4\ncolumns: 1 | 2\nfontsize: 10pt | 11pt | 12pt\nmargins: tight | narrow | normal | wide\nspacing: single | 1.5 | double\npagenumbers: bottom | none\ntocdepth: 1 | 2 | 3\nnocite: *\nlang: en | fr | de | es | ja | ar | …\ndir: rtl | ltr\n---', '\\documentclass[11pt,twocolumn]{article}'],
+  ['Document language', '---\nlang: fr\n---', '\\usepackage[french]{babel}'],
 ];
 
-window.Galley = { BLANK, SAMPLE, $, esc, cap, todayStr, debounce, store, FONTS, PAPER, SIZES, MARGINS, pageMargins, STYLES, ACCENTS, HEADSANS, contactItems, isTotalRow, tex, kcache, RX, MATHENV, THM, THMSTYLE, PROOFLIKE, CALLOUT, attrs, splitCells, parseDoc, parseBlocks, number, inl, normExpr, compile, parsePlot, plotSVG, makeCx, blockHTML, blocksHTML, authorsOf, authorBlock, render, settings, texEsc, tinl, toLatex, highlight, inlHL, SNIPS, ICONS, CMDS, GUIDE, G, SYM, parseBib, accentsToUnicode, normSrc, dict, own,
+window.Galley = { BLANK, SAMPLE, $, esc, cap, todayStr, LANGS, LWORDS, langOf, langWords, debounce, store, FONTS, PAPER, SIZES, MARGINS, pageMargins, STYLES, ACCENTS, HEADSANS, contactItems, isTotalRow, tex, kcache, RX, MATHENV, THM, THMSTYLE, PROOFLIKE, CALLOUT, attrs, splitCells, parseDoc, parseBlocks, number, inl, normExpr, compile, parsePlot, plotSVG, makeCx, blockHTML, blocksHTML, authorsOf, authorBlock, render, settings, texEsc, tinl, toLatex, highlight, inlHL, SNIPS, ICONS, CMDS, GUIDE, G, SYM, parseBib, accentsToUnicode, normSrc, dict, own,
   setImageResolver: f => { imageURL = f; },
   /* optional: f(stem) → URL for \includegraphics{name} written without an extension */
   setLooseImageResolver: f => { looseImage = f; },

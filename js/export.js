@@ -29,6 +29,19 @@ const texOf = el => { const a = el.querySelector('annotation[encoding="applicati
 const SUPS = { 0:'⁰', 1:'¹', 2:'²', 3:'³', 4:'⁴', 5:'⁵', 6:'⁶', 7:'⁷', 8:'⁸', 9:'⁹' };
 const supDigits = n => String(n).replace(/\d/g, d => SUPS[d]);
 const isArr = Array.isArray;
+/* Right-to-left scripts: a document in one of these languages reads right to left unless dir says otherwise. */
+const RTL_LANGS = /^(ar|arc|ckb|dv|fa|ha-arab|he|iw|khw|ks|ku-arab|ps|sd|syr|ug|ur|yi)(-|$)/i;
+/** Language and direction from front matter (lang: de, dir: rtl), both optional. lang falls back to `fallback`. */
+function langOf(meta, fallback) {
+  // core reads lang: as the pages do (a name like "Arabic" or "Français" too), so files match what's on screen
+  const g = window.Galley, C = g && g.langOf ? g.langOf({ lang: (meta && meta.lang) || '', dir: (meta && meta.dir) || '' }) : null;
+  if (C) return { lang: C.tag || fallback || '', dir: C.dir === 'rtl' ? 'rtl' : 'ltr' };
+  const raw = String((meta && meta.lang) || '').trim().replace(/_/g, '-');
+  const lang = /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(raw) ? raw : (fallback || '');
+  const d = String((meta && meta.dir) || '').trim().toLowerCase();
+  const dir = d === 'rtl' || d === 'ltr' ? d : RTL_LANGS.test(lang) ? 'rtl' : 'ltr';
+  return { lang, dir };
+}
 
 /** Visit every block, including those nested in quotes, environments and list items. */
 function walkBlocks(blocks, fn) {
@@ -46,6 +59,8 @@ function freshCx(R) {
   cx.heads = R.num.heads;
   cx.citeOrder = (R.cx && R.cx.citeOrder || []).slice();
   cx.citeNum = Object.assign({}, R.cx && R.cx.citeNum);
+  // the document's language, as render() sets it: quotes («…», „…“) and \\today follow it
+  cx.lang = R.cx && R.cx.lang !== undefined ? R.cx.lang : (G().langOf ? G().langOf(R.doc.meta) : null);
   return cx;
 }
 
@@ -333,6 +348,9 @@ function toMarkdown(src, R) {
   const macros = Object.assign({}, doc.macros);
   const md = (t, o) => mdInline(g.inl(t || '', cx), Object.assign({ macros }, o));
   const plainVia = (c, t) => mdInline(g.inl(t || '', c), { plain: true, macros });
+  // fixed words (References, Table, Theorem) and today's date in the document's language, as the pages print them
+  const W = w => (cx.lang && cx.lang.W && cx.lang.W[w]) || w;
+  const today = () => g.todayStr(cx.lang && cx.lang.tag);
 
   // Heading anchors, computed up front (with a scratch context) so a contents list can link ahead.
   const scratch = freshCx(R), used = new Set(), anchor = new Map();
@@ -350,7 +368,7 @@ function toMarkdown(src, R) {
     fm.push('title: ' + yq(plainVia(cx, meta.title)));
     if (typeof meta.subtitle === 'string' && meta.subtitle.trim()) fm.push('subtitle: ' + yq(plainVia(cx, meta.subtitle.trim())));
     const names = authors.map(a => { const n = plainVia(cx, a.n); if (a.a) plainVia(cx, a.a); return n; });
-    const date = !meta.date ? '' : /^(today|\\today)$/i.test(meta.date.trim()) ? g.todayStr() : plainVia(cx, meta.date);
+    const date = !meta.date ? '' : /^(today|\\today)$/i.test(meta.date.trim()) ? today() : plainVia(cx, meta.date);
     if (names.length === 1) fm.push('author: ' + yq(names[0]));
     else if (names.length) fm.push('author:', ...names.map(n => '  - ' + yq(n)));
     if (date) fm.push('date: ' + yq(date));
@@ -358,11 +376,11 @@ function toMarkdown(src, R) {
     const names = authors.map(a => plainVia(scratch, a.n));
     if (names.length === 1) fm.push('author: ' + yq(names[0]));
     else if (names.length) fm.push('author:', ...names.map(n => '  - ' + yq(n)));
-    if (meta.date) fm.push('date: ' + yq(/^(today|\\today)$/i.test(meta.date.trim()) ? g.todayStr() : plainVia(scratch, meta.date)));
+    if (meta.date) fm.push('date: ' + yq(/^(today|\\today)$/i.test(meta.date.trim()) ? today() : plainVia(scratch, meta.date)));
   }
   // the document style's own keys and the page setup pass through as written, so the file opens in Galley
   // looking the same (Pandoc reads fontsize too, and leaves the others alone)
-  ['style', 'accent', 'contact', 'font', 'fontsize', 'margins', 'pagenumbers'].forEach(k => { if (typeof meta[k] === 'string' && meta[k].trim()) fm.push(k + ': ' + yq(meta[k].trim())); });
+  ['lang', 'dir', 'style', 'accent', 'contact', 'font', 'fontsize', 'margins', 'pagenumbers'].forEach(k => { if (typeof meta[k] === 'string' && meta[k].trim()) fm.push(k + ': ' + yq(meta[k].trim())); });
 
   const media = mediaOf(doc);
   const pathOf = b => { const m = media.find(x => x.b === b); return m ? mdPath(m.path) : mdPath(b.src || ''); };
@@ -399,14 +417,14 @@ function toMarkdown(src, R) {
     const inner = isArr(b.blocks) ? b.blocks : (b.text ? [{ t: 'p', text: b.text }] : []);
     if (THM[k] || k === 'proof') {
       const lead = k === 'proof'
-        ? `*Proof${title ? ` (${title})` : ''}.*`
-        : `**${g.cap(k)}${b.n ? ' ' + b.n : ''}${title ? ` (${title})` : ''}.**`;
+        ? `*${W('Proof')}${title ? ` (${title})` : ''}.*`
+        : `**${W(g.cap(k))}${b.n ? ' ' + b.n : ''}${title ? ` (${title})` : ''}.**`;
       return blocks(inner, { lead, qed: k === 'proof' });
     }
     const body = blocks(inner);
     if (ALERTS[k]) return quoteMd(`[!${ALERTS[k]}]\n` + (title ? `**${title}**\n\n` : '') + body);
     if (k === 'note' || k === 'box') return quoteMd((title ? `**${title}**\n\n` : '') + body);
-    return quoteMd(`**${g.cap(k)}${title ? ` (${title})` : ''}.**` + (body ? '\n\n' + body : ''));
+    return quoteMd(`**${W(g.cap(k))}${title ? ` (${title})` : ''}.**` + (body ? '\n\n' + body : ''));
   }
 
   function block(b) {
@@ -433,7 +451,7 @@ function toMarkdown(src, R) {
         hs.forEach(h => g.inl(h.text, cx)); // keeps footnote numbering in step with the proof's contents list
         if (!hs.length) return '';
         const min = Math.min(...hs.map(h => h.level));
-        return '**Contents**\n\n' + hs.map(h => {
+        return `**${W('Contents')}**\n\n` + hs.map(h => {
           const a = anchor.get(h) || { label: h.text, slug: '' };
           return '  '.repeat(h.level - min) + `- [${a.label.replace(/[[\]]/g, '\\$&')}](#${a.slug})`;
         }).join('\n');
@@ -441,7 +459,7 @@ function toMarkdown(src, R) {
       case 'fig': {
         const capHtml = g.inl(b.cap || '', cx);
         const alt = mdInline(capHtml, { plain: true, macros }).replace(/[[\]]/g, '');
-        const label = `Figure ${b.n || ''}`.trim();
+        const label = `${W('Figure')} ${b.n || ''}`.trim();
         const capMd = mdInline(capHtml, { macros, noEm: true });
         return `![${label}${alt ? '. ' + alt : ''}](${pathOf(b)})` + (capMd ? `\n\n*${label}. ${capMd}*` : '');
       }
@@ -449,7 +467,7 @@ function toMarkdown(src, R) {
         const c = b.a && b.a.kv ? b.a.kv.caption : undefined;
         const capHtml = c !== undefined ? g.inl(c, cx) : '';
         const alt = mdInline(capHtml, { plain: true, macros }).replace(/[[\]]/g, '');
-        const label = `Figure ${b.n || ''}`.trim();
+        const label = `${W('Figure')} ${b.n || ''}`.trim();
         const capMd = mdInline(capHtml, { macros, noEm: true });
         return `![${label}${alt ? '. ' + alt : ''}](${pathOf(b)})` + (capMd ? `\n\n*${label}. ${capMd}*` : '');
       }
@@ -460,7 +478,7 @@ function toMarkdown(src, R) {
         const al = (b.head || []).map((_, k) => { const a = (b.align || [])[k]; return a === 'center' ? ':---:' : a === 'right' ? '---:' : ':---'; });
         const line = cells => '| ' + cells.map(c => c || ' ').join(' | ') + ' |';
         const t = [line(head), '|' + al.join('|') + '|', ...rows.map(line)].join('\n');
-        return (b.cap ? `*Table ${b.n || ''}. ${capMd}*\n\n` : '') + t;
+        return (b.cap ? `*${W('Table')} ${b.n || ''}. ${capMd}*\n\n` : '') + t;
       }
       case 'env': return env(b);
       case 'callout': return env(Object.assign({}, b, { kind: b.kind || 'callout' }));
@@ -470,7 +488,8 @@ function toMarkdown(src, R) {
         if (isArr(b.items)) return b.items.map(it => {
           const term = it.term || it.dt ? `**${md(it.term || it.dt)}**` : '';
           const def = it.text || it.def || it.dd || it.desc;
-          const body = def ? md(def) : isArr(it.blocks) ? blocks(it.blocks) : '';
+          // a description list's definitions (Term, then ": definition" lines), each its own paragraph in the item
+          const body = def ? md(def) : isArr(it.defs) && it.defs.length ? it.defs.map(d => md(d)).join('\n\n  ') : isArr(it.blocks) ? blocks(it.blocks) : '';
           return '- ' + [term, body].filter(Boolean).join(': ');
         }).join('\n');
         if (typeof b.text === 'string') return guardStart(md(b.text));
@@ -482,7 +501,7 @@ function toMarkdown(src, R) {
   const out = [];
   if (fm.length) out.push('---\n' + fm.join('\n') + '\n---');
   if (meta.abstract || doc.abstract) {
-    const lead = g.settings(meta).style === 'article' ? '**Abstract.**' : '**Summary.**';   // as the proof labels it
+    const lead = g.settings(meta).style === 'article' ? `**${W('Abstract')}.**` : `**${W('Summary')}.**`;   // as the proof labels it
     if (doc.abstract) out.push(blocks(doc.abstract.blocks, { lead }));
     else out.push(lead + ' ' + md(meta.abstract));
   }
@@ -491,7 +510,7 @@ function toMarkdown(src, R) {
 
   if (cx.citeOrder.length) {
     const keys = cx.citeOrder.slice();
-    out.push(`${'#'.repeat(top)} References`);
+    out.push(`${'#'.repeat(top)} ${W('References')}`);
     out.push(keys.map((k, i) => `${i + 1}. ${doc.bib[k] ? md(doc.bib[k].text) : k}`).join('\n'));
   }
   if (cx.notes.length) out.push(cx.notes.map(n => `[^${n.n}]: ${mdInline(n.html, { macros }) || ' '}`).join('\n'));
@@ -668,8 +687,9 @@ function toHTMLFile(pagesEl, opts = {}) {
   const paper = opts.paper ? (String(opts.paper).toLowerCase() === 'a4' ? 'A4' : 'letter') : (Math.abs(pw - 794) < 4 ? 'A4' : 'letter');
   let css = pageCSS();
   if (!/\.page\s*\{/.test(css)) css = FALLBACK_CSS + '\n' + css;
+  const L = langOf({ lang: opts.lang, dir: opts.dir }, 'en');
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escHTML(L.lang)}"${L.dir === 'rtl' ? ' dir="rtl"' : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -708,6 +728,45 @@ ${[...box.children].map(c => c.outerHTML).join('\n')}
 }
 
 /* ───────────── PDF ───────────── */
+/* List markers from css/page.css's @counter-style rules (g-item bullets, g-enum numbers), which html2canvas
+   can't draw: it leaves such lists without bullets or numbers. */
+const alphaOf = n => { let s = ''; for (n = Math.max(1, n); n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(97 + (n - 1) % 26) + s; return s; };
+const romanOf = n => { if (n < 1 || n > 3999) return String(n); let s = ''; [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']].forEach(([v, r]) => { while (n >= v) { s += r; n -= v; } }); return s; };
+const MARKERS = { 'g-item1': () => '\u2022', 'g-item2': () => '\u2013', 'g-item3': () => '\u2217', 'g-item4': () => '\u00B7',
+  'g-enum1': n => n + '.', 'g-enum2': n => `(${alphaOf(n)})`, 'g-enum3': n => romanOf(n) + '.', 'g-enum4': n => alphaOf(n).toUpperCase() + '.' };
+/** Draw each such marker as an absolutely positioned span where the browser put it. `page` must be laid out. */
+function bakeMarkers(page) {
+  const pr = page.getBoundingClientRect(), range = document.createRange(), todo = [];
+  for (const li of page.querySelectorAll('li')) {
+    const cs = getComputedStyle(li), mk = MARKERS[cs.listStyleType];
+    // right-to-left lists are left as they are: html2canvas doesn't place right-to-left text where the browser does
+    if (!mk || cs.display !== 'list-item' || cs.listStylePosition !== 'outside' || cs.direction === 'rtl') continue;
+    let n = 1;
+    const list = li.parentElement;
+    if (list && list.localName === 'ol') {
+      n = list.hasAttribute('start') ? parseInt(list.getAttribute('start'), 10) || 1 : 1;
+      for (const x of list.children) { if (x.localName !== 'li') continue; if (x.hasAttribute('value')) n = parseInt(x.getAttribute('value'), 10) || n; if (x === li) break; n++; }
+    }
+    // the item's first character gives the first line's position (its text box, so the marker shares its baseline)
+    const tw = document.createTreeWalker(li, NodeFilter.SHOW_TEXT, { acceptNode: x => /\S/.test(x.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP });
+    const tn = tw.nextNode(); if (!tn) continue;
+    const at = tn.nodeValue.search(/\S/);
+    range.setStart(tn, at); range.setEnd(tn, at + 1);
+    const first = [...range.getClientRects()].find(r => r.height > 0); if (!first) continue;
+    todo.push({ li, cs, text: mk(n) + '\u2002', top: first.top - pr.top, h: first.height, edge: li.getBoundingClientRect().left - pr.left });
+  }
+  for (const t of todo) {
+    const s = document.createElement('span');
+    s.textContent = t.text;
+    s.style.cssText = `position:absolute;top:${t.top}px;height:${t.h}px;line-height:${t.h}px;margin:0;padding:0;text-indent:0;white-space:pre;pointer-events:none;color:${t.cs.color};font-family:${t.cs.fontFamily};font-size:${t.cs.fontSize};font-weight:normal;font-style:normal;font-variant-numeric:tabular-nums;visibility:hidden`;
+    page.appendChild(s);
+    const w = s.getBoundingClientRect().width;
+    s.style.left = (t.edge - w) + 'px';
+    s.style.visibility = '';
+    t.li.style.listStyleType = 'none';
+  }
+  if (range.detach) range.detach();
+}
 /** html2canvas cannot see hyphens the browser adds with `hyphens:auto`, and it splits such words
     at the wrong letter. For every word the browser broke across lines: cut the text node at the
     break (a zero-width space keeps the break where it was), then draw the missing hyphen as an
@@ -724,7 +783,8 @@ function bakeHyphens(page) {
     }
   });
   const range = document.createRange();
-  const rectOf = (node, i) => { range.setStart(node, i); range.setEnd(node, i + 1); return range.getClientRects()[0] || null; };
+  // the letter's own box: at a hyphenation break the same offset also yields an empty box at the end of the line above
+  const rectOf = (node, i) => { range.setStart(node, i); range.setEnd(node, i + 1); const rs = [...range.getClientRects()]; return rs.reverse().find(r => r.width > 0) || rs[0] || null; };
   for (let node = tw.nextNode(); node; node = tw.nextNode()) {
     const text = node.nodeValue, re = /[^\s\u00ad]{4,}/g; let m;
     while ((m = re.exec(text))) {
@@ -812,6 +872,7 @@ async function toPDF(pagesEl, opts = {}) {
       await fontsReady();
       await imagesReady(c);
       try { bakeHyphens(c); } catch (e) { /* cosmetic only */ }
+      try { bakeMarkers(c); } catch (e) { /* cosmetic only */ }
       plainColors(c);
       let canvas;
       try {
@@ -1664,7 +1725,7 @@ async function toDocx(src, R, opts = {}) {
       sections
     });
     const blob = await D.Packer.toBlob(wordDoc);
-    return await lowerInlineMath(blob, lowerBy);
+    return await lowerInlineMath(blob, lowerBy, langOf(meta, ''));
   } catch (e) {
     throw new Error("Couldn't assemble the Word document. Try again, or export to LaTeX or Markdown instead.");
   }
@@ -1679,9 +1740,20 @@ async function toDocx(src, R, opts = {}) {
       Word reports as unreadable content. Each placeholder gets a real relationship in that part's
       .rels file, pointing at the image the library already stored under word/media/.
     Any failure here rejects, and toDocx reports it, rather than handing over a file Word can't open. */
-async function lowerInlineMath(blob, lowerBy) {
+async function lowerInlineMath(blob, lowerBy, L) {
   const JSZip = await need('jszip', 'JSZip', 'zip maker');
   const z = await JSZip.loadAsync(blob);
+  // the document's language (lang: in the front matter) for spelling and hyphenation, and right-to-left paragraphs for dir: rtl
+  const sf = z.file('word/styles.xml');
+  if (sf && L && (L.lang || L.dir === 'rtl')) {
+    let xml = await sf.async('string');
+    const lx = L.lang ? `<w:lang w:val="${escHTML(L.lang)}" w:eastAsia="${escHTML(L.lang)}" w:bidi="${escHTML(L.lang)}"/>` : '';
+    const rtl = L.dir === 'rtl' ? '<w:rtl/>' : '';
+    xml = xml.replace(/<w:rPrDefault>\s*<w:rPr>([\s\S]*?)<\/w:rPr>/, (all, inner) => `<w:rPrDefault><w:rPr>${inner.replace(/<w:lang\b[^>]*\/>/, '')}${rtl}${lx}</w:rPr>`);
+    if (!/<w:rPrDefault>/.test(xml)) xml = xml.replace(/<w:docDefaults>/, `<w:docDefaults><w:rPrDefault><w:rPr>${rtl}${lx}</w:rPr></w:rPrDefault>`);
+    if (rtl) xml = xml.replace(/<w:pPrDefault>\s*<w:pPr>/, '<w:pPrDefault><w:pPr><w:bidi/>');
+    z.file('word/styles.xml', xml);
+  }
   let id = 0, rel = 0;
   const parts = Object.keys(z.files).filter(n => /^word\/[^/]+\.xml$/.test(n) && /^word\/(document|footnotes|endnotes|header\d*|footer\d*)\.xml$/.test(n));
   for (const part of parts) {
@@ -1771,5 +1843,8 @@ async function toTexBundle(src, opts = {}) {
   return zip([{ name: 'main.tex', data: tex }, ...files, { name: 'README.txt', data: readme }]);
 }
 
-window.GalleyExport = { loadScript, toMarkdown, toMarkdownBundle, toText, toHTMLFile, toPDF, toDocx, toTexBundle, zip, slug };
+window.GalleyExport = { loadScript, toMarkdown, toMarkdownBundle, toText, toHTMLFile, toPDF, toDocx, toTexBundle, zip, slug,
+  // building blocks for the extra formats in js/x/exporters.js
+  need, langOf, escHTML, texOf, walkBlocks, freshCx, mediaOf, plotFile, plotPNG, prepImage, toPNGBlob, dataURLBlob, rasterizeMath,
+  offscreenHost, cleanClone, fontsReady, imagesReady, bakeHyphens, bakeMarkers, plainColors, expandMacros };
 })();

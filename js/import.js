@@ -2,7 +2,8 @@
    - .md / .markdown / .txt / .galley: used as they are (front matter kept).
    - .tex: preamble read for title, author, date, abstract and macros; body kept,
      since Galley reads most LaTeX directly.
-   - pasted HTML (Word, Google Docs, web pages): converted to Markdown-style source. */
+   - pasted HTML (Word, Google Docs, web pages): converted to Markdown-style source.
+   - .docx, .odt, .rtf, .ipynb, .csv, .tsv, .bib, .zip: js/x/importers.js, through register(). */
 (() => {
 'use strict';
 
@@ -267,11 +268,22 @@ function fromHTML(html) {
   const table = el => {
     const trs = [...el.querySelectorAll('tr')].filter(tr => tr.closest('table') === el);
     const rows = trs.map(tr => [...tr.children].filter(c => /^t[dh]$/i.test(c.tagName)));
-    const w = Math.max(0, ...rows.map(r => r.length));
+    // merged cells (colspan, rowspan) keep their place in the grid; the places they span over stay empty
+    const grid = rows.map(() => []);
+    rows.forEach((r, i) => {
+      let c = 0;
+      r.forEach(td => {
+        while (grid[i][c] !== undefined) c++;
+        const cs = Math.min(Math.max(parseInt(td.getAttribute('colspan'), 10) || 1, 1), 64), rs = Math.min(Math.max(parseInt(td.getAttribute('rowspan'), 10) || 1, 1), rows.length - i);
+        for (let y = 0; y < rs; y++) for (let x = 0; x < cs; x++) grid[i + y][c + x] = x || y ? null : td;
+        c += cs;
+      });
+    });
+    const w = Math.max(0, ...grid.map(r => r.length));
     if (!rows.length || !w) return;
     // a table that only lays out one cell (common on web pages and in email) is just its contents
     if (rows.length === 1 && w === 1) { block(rows[0][0]); return; }
-    let cells = rows.map(r => r.map(td => inline(td).replace(/\\\\\n/g, ' ').trim().replace(/\|/g, '\\|').replace(/\s*\n+\s*/g, ' ')));
+    let cells = grid.map(r => Array.from(r, td => td ? inline(td).replace(/\\\\\n/g, ' ').trim().replace(/\|/g, '\\|').replace(/\s*\n+\s*/g, ' ') : ''));
     const pad = r => { while (r.length < w) r.push(''); return r; };
     if (cells[0].every(c => !c || /^\*\*[^*]+\*\*$/.test(c))) cells[0] = cells[0].map(c => c.replace(/^\*\*([^*]+)\*\*$/, '$1'));
     out.push('| ' + pad(cells[0]).join(' | ') + ' |', '|' + Array(w).fill('---').join('|') + '|', ...cells.slice(1).map(r => '| ' + pad(r).join(' | ') + ' |'), '');
@@ -321,13 +333,24 @@ const withTitle = (src, title) => {
   return `---\ntitle: ${title}\ndate: today\n---\n\n` + src;
 };
 
-/** Returns {kind:'doc', src, name} or {kind:'backup', data} (data.documents and, from newer backups,
-    data.forms: PDF forms for GalleyForms.restoreItems). PDFs are added as forms by the app, not here. */
+/* More formats (Word, OpenDocument, RTF, notebooks, CSV, BibTeX, zip folders) are added by js/x/importers.js
+   with register(ext, fn): fn(file) resolves an import result like importFile's. */
+const handlers = Object.create(null);
+const KINDS = 'It opens Markdown, LaTeX, plain text, HTML, Word (.docx), OpenDocument (.odt), RTF, Jupyter notebooks, CSV, BibTeX, zip folders of Markdown and Galley backups.';
+function register(exts, fn) { [].concat(exts).forEach(e => { handlers[String(e).toLowerCase()] = fn; }); }
+const extOf = name => (String(name || '').match(/\.([^.\/]+)$/) || [, ''])[1].toLowerCase();
+
+/** Returns {kind:'doc', src, name, images?, note?}, {kind:'docs', docs:[…], note?} (a folder of documents),
+    {kind:'bib', src, bib, name, count} or {kind:'backup', data} (data.documents and, from newer backups,
+    data.forms: PDF forms for GalleyForms.restoreItems). images are [{name, blob, data}] to store with the
+    document; note is a sentence to show once it is made. PDFs are added as forms by the app, not here. */
 async function importFile(file) {
   const name = file.name || 'document';
-  const ext = (name.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
+  const ext = extOf(name);
   if (ext === 'pdf') throw new Error(`${name} is a PDF. Galley can’t turn a PDF into a document, but it can fill in a PDF that has form fields: choose Fill a PDF form in your library.`);
-  if (/^(docx?|odt|rtf|pages)$/.test(ext)) throw new Error(`Galley can’t read .${ext} files. Copy the text from your word processor and paste it into a document (formatting comes along), or save it as HTML or plain text and import that.`);
+  if (handlers[ext] && !/\.galley\.md$/i.test(name)) return handlers[ext](file);
+  if (ext === 'doc') throw new Error(`${name} is an older Word file (.doc), which Galley can’t read. Open it in Word or Pages, save it as .docx, then import that.`);
+  if (/^(docx|odt|rtf|pages)$/.test(ext)) throw new Error(`Galley can’t read .${ext} files. Copy the text from your word processor and paste it into a document (formatting comes along), or save it as HTML or plain text and import that.`);
   if (/^(png|jpe?g|gif|webp|svg|heic)$/.test(ext)) throw new Error(`${name} is an image. Open a document and drop the image onto the source to add it as a figure.`);
   // a backup carries PDF forms too, so it may be far larger than any document
   if (ext === 'json' && file.size > 400 * 1024 * 1024) throw new Error(`${name} is larger than 400 MB, which is more than this browser can restore at once.`);
@@ -338,7 +361,7 @@ async function importFile(file) {
     if (!data || data.kind !== 'galley-backup' || !(Array.isArray(data.documents) || Array.isArray(data.forms))) throw new Error(`${name} isn’t a Galley backup. Choose a file made with Back up everything.`);
     return { kind: 'backup', data };
   }
-  if (/\u0000/.test(text.slice(0, 2000))) throw new Error(`${name} isn’t a text file, so Galley can’t open it. Use .md, .tex, .txt, .html or a Galley backup (.json).`);
+  if (/\u0000/.test(text.slice(0, 2000))) throw new Error(`${name} isn’t a text file, so Galley can’t open it. ${KINDS}`);
   if (ext === 'tex' || ext === 'ltx' || /\\documentclass|\\begin\{document\}/.test(text.slice(0, 4000))) return { kind: 'doc', src: fromTex(text), name };
   if (ext === 'html' || ext === 'htm' || ext === 'xhtml') {
     const t = (text.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1];
@@ -349,8 +372,8 @@ async function importFile(file) {
     const src = /^(md|markdown|mdown|mkd|mkdn|qmd|rmd)$/.test(ext) ? atxHeadings(text) : text;
     return { kind: 'doc', src: withTitle(src, stemOf(name)), name };
   }
-  throw new Error(`Galley can’t open .${ext} files. Use .md, .tex, .txt, .html or a Galley backup (.json).`);
+  throw new Error(`Galley can’t open .${ext} files. ${KINDS}`);
 }
 
-window.GalleyImport = { fromTex, fromHTML, richEnough, importFile };
+window.GalleyImport = { fromTex, fromHTML, richEnough, importFile, register, escText, withTitle, atxHeadings, stemOf, readText };
 })();

@@ -48,9 +48,14 @@ const MATHSYM = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: '�
 function plainText(s) {
   return (s || '')
     .replace(/\\(?:cite[tp]?|citeauthor|citeyear|nocite|ref|eqref|cref|Cref|autoref|label|index)\*?(?:\[[^\]]*\])?\{[^}]*\}/g, '')
+    // spacing commands take a length (\vspace{3.5em}), not words
+    .replace(/\\(?:vspace|hspace|vskip|hskip|addvspace|phantom|hphantom|vphantom)\*?\{[^{}]*\}/g, ' ').replace(/\\setlength\{[^{}]*\}\{[^{}]*\}/g, '')
+    // single-digit subscripts and superscripts in math read as ω₀ and x²
+    .replace(/(?<!\\)\$([^$\n]+)\$/g, (_, t) => '$' + t.replace(/_\{?(\d)\}?(?!\d)/g, (x, d) => '₀₁₂₃₄₅₆₇₈₉'[d]).replace(/\^\{?(\d)\}?(?!\d)/g, (x, d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]) + '$')
+    .replace(/---/g, '—').replace(/--/g, '–')
     .replace(/\\sqrt\s*\{([^{}]*)\}/g, '√$1')
     .replace(/\\(?:mathbb|mathbf|mathrm|mathit|mathcal|operatorname|text|textbf|textit|emph|textsc|texttt|underline|section|subsection|chapter|paragraph)\*?\{([^{}]*)\}/g, '$1')
-    .replace(/\\([a-zA-Z]+)\b/g, (all, c) => c in MATHSYM ? MATHSYM[c] : '')
+    .replace(/\\([a-zA-Z]+)(?![a-zA-Z])/g, (all, c) => c in MATHSYM ? MATHSYM[c] : '')
     .replace(/\\\\/g, ' ').replace(/\\([&%#_{}$*<>|[\]])/g, '$1').replace(/\\[,;:! ]/g, ' ')
     .replace(/(?<!\\)~/g, ' ').replace(/[*`\\{}^$]/g, '').replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, '').replace(/^\s*#+\s*/, '')
     .replace(/[ \t]+/g, ' ').trim();
@@ -200,10 +205,10 @@ function mergeRemote(snap, definitive) {
       writeLocal(id, { src: r.src || '', images: imgs, updated: r.updated || 0 });
       if (kept && assets) setTimeout(() => queueRemote(id, 0), 0);   // send them up, so the other devices get them
       const m = metaOf(r.src || '');
-      upsert({ id, title: m.title, words: m.words, preview: m.preview, tags: m.tags, look: m.look, created: r.created || r.updated || 0, updated: r.updated || 0, trashed: !!r.trashed, pinned: !!r.pinned, synced: true });
+      upsert({ id, title: m.title, words: m.words, preview: m.preview, tags: m.tags, look: m.look, created: r.created || r.updated || 0, updated: r.updated || 0, trashed: !!r.trashed, pinned: !!r.pinned, template: !!r.template, tname: r.template ? String(r.tname || '') : '', synced: true });
       changed = true; emit({ remoteDoc: id });
-    } else if (loc && (loc.trashed !== !!r.trashed || loc.pinned !== !!r.pinned) && (r.updated || 0) >= (loc.updated || 0)) {
-      upsert({ id, trashed: !!r.trashed, pinned: !!r.pinned, synced: true }); changed = true;
+    } else if (loc && (loc.trashed !== !!r.trashed || loc.pinned !== !!r.pinned || !!loc.template !== !!r.template || (loc.tname || '') !== String(r.tname || '')) && (r.updated || 0) >= (loc.updated || 0)) {
+      upsert({ id, trashed: !!r.trashed, pinned: !!r.pinned, template: !!r.template, tname: r.template ? String(r.tname || '') : '', synced: true }); changed = true;
     } else if (loc && !loc.synced && (r.updated || 0) === (lp.updated || 0)) { upsert({ id, synced: true }); changed = true; }
   });
   if (definitive) {
@@ -267,7 +272,8 @@ async function flushRemote(id) {
     if (!d) return;
     if ((d.src || '').length > DOC_LIMIT) { emit({ warn: 'This document is too long to sync (over about 240,000 characters). It is still saved in this browser.' }); return; }
     const imgs = {}; Object.entries(d.images || {}).forEach(([k, v]) => { if (v && v.asset) imgs[k] = { asset: v.asset }; });
-    await coll.doc(id).set({ kind: 'galley-doc', src: d.src || '', images: imgs, created: e.created || d.updated, updated: d.updated || Date.now(), trashed: !!e.trashed, pinned: !!e.pinned });
+    // a template (the viewer's own, made with Save as a template) is a row like any document, flagged and named
+    await coll.doc(id).set({ kind: 'galley-doc', src: d.src || '', images: imgs, created: e.created || d.updated, updated: d.updated || Date.now(), trashed: !!e.trashed, pinned: !!e.pinned, ...(e.template ? { template: true, tname: e.tname || '' } : {}) });
     upsert({ id, synced: true }); emit('list');
   })();
   writing.set(id, run);
@@ -290,6 +296,9 @@ function addVersion(id, src, label, auto) {
   if (coll && src.length < DOC_LIMIT) coll.doc(id).collection('versions').doc('v' + list[0].at).set({ at: list[0].at, src, label: label || '', auto: !!auto }).catch(() => {});
 }
 
+/** What restoring a backup compares: the text, and whether it's a template. */
+const srcKey = (tpl, src) => (tpl ? 't' : 'd') + '\n' + (typeof src === 'string' ? src : '');
+
 /* ── public API ── */
 const Lib = {
   metaOf,
@@ -305,11 +314,12 @@ const Lib = {
   },
 
   /** Documents, newest first, pinned on top. q matches every word, in any order, ignoring case and
-      accents, in the title, tags or text; a word written #tag matches that tag only. */
+      accents, in the title, tags or text; a word written #tag matches that tag only. The viewer's own
+      templates aren't documents: they're left out, except in the trash (a template moved there from the editor). */
   list({ trashed = false, q = '', tag = '' } = {}) {
     const words = fold(q).split(/\s+/).filter(Boolean);
     const tagWords = words.filter(w => w.length > 1 && w[0] === '#').map(w => w.slice(1)), textWords = words.filter(w => !(w.length > 1 && w[0] === '#'));
-    return index.filter(e => !!e.trashed === trashed)
+    return index.filter(e => !!e.trashed === trashed && (trashed || !e.template))
       .filter(e => !tag || (e.tags || []).includes(tag))
       .filter(e => {
         if (!words.length) return true;
@@ -323,8 +333,27 @@ const Lib = {
       })
       .sort((a, b) => (b.pinned - a.pinned) || ((b.updated || 0) - (a.updated || 0)));
   },
-  tags() { const t = {}; index.filter(e => !e.trashed).forEach(e => (e.tags || []).forEach(x => t[x] = (t[x] || 0) + 1)); return Object.entries(t).sort((a, b) => b[1] - a[1]).map(x => x[0]); },
-  count(trashed = false) { return index.filter(e => !!e.trashed === trashed).length; },
+  tags() { const t = {}; index.filter(e => !e.trashed && !e.template).forEach(e => (e.tags || []).forEach(x => t[x] = (t[x] || 0) + 1)); return Object.entries(t).sort((a, b) => b[1] - a[1]).map(x => x[0]); },
+  count(trashed = false) { return index.filter(e => !!e.trashed === trashed && (trashed || !e.template)).length; },
+  /** The viewer's own templates, oldest first: [{id, tname, title, look, …}]. Kept as library entries flagged
+      template, so they're stored, synced, backed up and restored exactly like documents. */
+  templates() { return index.filter(e => e.template && !e.trashed).sort((a, b) => (a.created || 0) - (b.created || 0)); },
+  /** Keep a document's text and images as a template called name. Returns the template's id. */
+  saveAsTemplate(id, name) {
+    const d = this.get(id); if (!d) throw new Error('That document is no longer here, so it couldn’t be saved as a template.');
+    return this.create(d.src, JSON.parse(JSON.stringify(d.images || {})), { template: true, tname: String(name || d.title).trim() || d.title, label: 'Saved as a template' });
+  },
+  /** A new, independent document from one of the viewer's templates (images copied). Returns its id. */
+  fromTemplate(id) {
+    const d = this.get(id); if (!d) throw new Error('That template is no longer here.');
+    return this.create(d.src, JSON.parse(JSON.stringify(d.images || {})));
+  },
+  renameTemplate(id, name) {
+    const e = entry(id); if (!e || !e.template) return;
+    // a newer date, so every device takes the new name
+    const now = Date.now(); const d = readLocal(id); if (d) { d.updated = now; writeLocal(id, d); }
+    upsert({ id, tname: String(name).trim(), updated: now, synced: false }); queueRemote(id, 0); emit('list');
+  },
   entry,
   get(id) { const d = readLocal(id); const e = entry(id); return d && e ? { id, ...e, src: d.src, images: d.images || {} } : null; },
   get lastOpened() { const id = LS.get(K.last); return id && entry(id) && !entry(id).trashed ? id : null; },
@@ -333,12 +362,12 @@ const Lib = {
   get lastForm() { const v = LS.get(K.last); return v && v.startsWith('form:') ? v.slice(5) : null; },
 
   /** Make a document. Throws if this browser has no room for it. */
-  create(src, images = {}, { created, updated, trashed = false, pinned = false, id: wantId, label = 'Created' } = {}) {
+  create(src, images = {}, { created, updated, trashed = false, pinned = false, template = false, tname = '', id: wantId, label = 'Created' } = {}) {
     const id = wantId || newId(); const now = Date.now(); const m = metaOf(src);
     const when = t => (+t > 0 && +t <= now + 864e5 ? +t : 0);   // dates from a backup file: ignore nonsense
     updated = when(updated) || now; created = Math.min(when(created) || updated, updated);
     if (!writeLocal(id, { src, images, updated })) { LS.del(K.doc(id)); throw new Error('This browser is out of storage, so the document couldn’t be made. Back up your documents, then empty the trash or remove images.'); }
-    if (!upsert({ id, title: m.title, words: m.words, preview: m.preview, tags: m.tags, look: m.look, created, updated, trashed: !!trashed, pinned: !!pinned, synced: false })) {
+    if (!upsert({ id, title: m.title, words: m.words, preview: m.preview, tags: m.tags, look: m.look, created, updated, trashed: !!trashed, pinned: !!pinned, ...(template ? { template: true, tname: String(tname || m.title) } : {}), synced: false })) {
       index = index.filter(e => e.id !== id); LS.del(K.doc(id));
       throw new Error('This browser is out of storage, so the document couldn’t be made. Back up your documents, then empty the trash or remove images.');
     }
@@ -433,7 +462,7 @@ const Lib = {
     return { kind: 'galley-backup', version: 2, exported: new Date().toISOString(), documents: index.map(e => {
       const d = readLocal(e.id) || {};
       const images = {}; Object.entries(d.images || {}).forEach(([k, v]) => { if (v && v.data) images[k] = v.data; else if (v && v.asset) images[k] = { asset: v.asset }; });
-      return { id: e.id, title: e.title, created: e.created, updated: e.updated, trashed: !!e.trashed, pinned: !!e.pinned, src: d.src || '', images };
+      return { id: e.id, title: e.title, created: e.created, updated: e.updated, trashed: !!e.trashed, pinned: !!e.pinned, ...(e.template ? { template: true, tname: e.tname || '' } : {}), src: d.src || '', images };
     }) };
   },
   /** Like backup(), with images uploaded to the account fetched and written in as data. */
@@ -449,8 +478,8 @@ const Lib = {
   /** How many documents a backup holds, and how many of those aren't in the library yet (for the question before restoring). */
   backupCounts(obj) {
     const docs = obj && Array.isArray(obj.documents) ? obj.documents.filter(d => d && typeof d.src === 'string') : [];
-    fresh(); const have = new Set(index.map(e => (readLocal(e.id) || {}).src));
-    return { total: docs.length, fresh: docs.filter(d => !have.has(d.src)).length };
+    fresh(); const have = new Set(index.map(e => srcKey(!!e.template, (readLocal(e.id) || {}).src)));
+    return { total: docs.length, fresh: docs.filter(d => !have.has(srcKey(!!d.template, d.src))).length };
   },
   /** Add the documents in a backup. Nothing is replaced: a document already here with the same text is
       skipped, anything else is added (as a copy if its id is taken). Two documents in the backup with the
@@ -459,11 +488,12 @@ const Lib = {
   restoreBackup(obj) {
     if (!obj || obj.kind !== 'galley-backup' || !Array.isArray(obj.documents)) throw new Error('That file isn’t a Galley backup. Choose a file made with Back up everything.');
     fresh();
-    const have = new Set(index.map(e => (readLocal(e.id) || {}).src).filter(s => typeof s === 'string'));
+    // a template saved from a document has the same text as the document: each is matched with its own kind
+    const have = new Set(index.map(e => srcKey(!!e.template, (readLocal(e.id) || {}).src)));
     let n = 0, same = 0;
     for (const doc of obj.documents) {
       if (!doc || typeof doc.src !== 'string') continue;
-      if (have.has(doc.src)) { same++; continue; }
+      if (have.has(srcKey(!!doc.template, doc.src))) { same++; continue; }
       const images = {};
       Object.entries(doc.images && typeof doc.images === 'object' ? doc.images : {}).forEach(([k, v]) => {
         if (typeof v === 'string' && /^data:image\//.test(v)) images[k] = { data: v };
@@ -472,7 +502,7 @@ const Lib = {
       });
       // keep the id when it's free here (and, when syncing, once the account's list has loaded)
       const keep = typeof doc.id === 'string' && /^[\w-]{4,60}$/.test(doc.id) && !entry(doc.id) && LS.get(K.doc(doc.id)) === null && (!coll || remoteLoaded);
-      try { this.create(doc.src, images, { id: keep ? doc.id : undefined, created: doc.created, updated: doc.updated, trashed: doc.trashed, pinned: doc.pinned, label: 'Restored from a backup' }); }
+      try { this.create(doc.src, images, { id: keep ? doc.id : undefined, created: doc.created, updated: doc.updated, trashed: doc.trashed, pinned: doc.pinned, template: !!doc.template, tname: typeof doc.tname === 'string' ? doc.tname.slice(0, 200) : '', label: 'Restored from a backup' }); }
       catch (e) {
         if (!n) throw e;
         throw new Error(`This browser ran out of storage after restoring ${n === 1 ? '1 document' : n + ' documents'}. Empty the trash or remove images, then restore the backup again. Documents already restored are skipped.`);
@@ -511,7 +541,9 @@ window.GalleyLib = Lib;
    answers filled in (the fields stay fillable), rewritten a couple of seconds after the answers change.
    File names keep letters in any script (“Привет.galley.md”); only characters file systems refuse are
    replaced. Files Galley didn't write are never overwritten: a name that's taken gets a suffix instead.
-   The folder's handle is remembered
+   The viewer's own templates (Save as a template) aren't copied: the folder holds documents, and a
+   .galley.md file opened again would come back as a document, not a template. Lib.list() leaves them out,
+   so a template never gets a file here; backups (Back up everything) keep them. The folder's handle is remembered
    in IndexedDB (database 'galley', store 'handles'). Exposes window.GalleyFolder. */
 (() => {
 'use strict';
