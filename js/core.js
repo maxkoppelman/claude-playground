@@ -166,15 +166,30 @@ function scanCmds(s, re, nargs, fn, withOpt, eatEmpty) {
 const FONTS = {
   classic: { label:'Computer Modern', doc:'"Galley LM",KaTeX_Main,"Latin Modern Roman","CMU Serif",Georgia,serif', code:'KaTeX_Typewriter,"Courier New",monospace', tex:'\\usepackage{lmodern}' },
   garamond:{ label:'Garamond', doc:'"EB Garamond",Garamond,Georgia,serif', code:'"JetBrains Mono",monospace', tex:'\\usepackage{ebgaramond}' },
-  serif:   { label:'Source Serif', doc:'"Source Serif 4",Charter,Georgia,serif', code:'"JetBrains Mono",monospace', tex:'\\usepackage{charter}' }
+  serif:   { label:'Source Serif', doc:'"Source Serif 4",Charter,Georgia,serif', code:'"JetBrains Mono",monospace', tex:'\\usepackage{charter}' },
+  sans:    { label:'Source Sans', doc:'"Source Sans 3","Source Sans Pro","Helvetica Neue",Arial,sans-serif', code:'"JetBrains Mono",monospace', tex:'\\usepackage[default]{sourcesanspro}' }
 };
+/* Document styles (like LaTeX document classes): article is the classic paper; report, resume and
+   letter are modern layouts (no paragraph indents, accent-coloured headings and rules, their own
+   title blocks). Each gives defaults for the settings a document leaves out. */
+const STYLES = {
+  article: { label:'Article', accent:'ink',  margins:'normal', pagenumbers:'bottom' },
+  report:  { label:'Report',  accent:'navy', margins:'narrow', pagenumbers:'bottom' },
+  resume:  { label:'Résumé',  accent:'navy', margins:'tight',  pagenumbers:'none' },
+  letter:  { label:'Letter',  accent:'navy', margins:'narrow', pagenumbers:'none' }
+};
+/* Accent colours (headings, rules and the title line in report, resume and letter). */
+const ACCENTS = { ink:'#000000', navy:'#1F3A5F', oxblood:'#7A2430', forest:'#2D5240', slate:'#3D4852', plum:'#4B2E52' };
+/* Sans face for report headings, title and footer when the body is Source Serif (a designed pair). */
+const HEADSANS = '"Source Sans 3","Source Sans Pro","Helvetica Neue",Arial,sans-serif';
 const PAPER = { letter:{label:'US Letter', w:816, h:1056, tex:'letterpaper'}, a4:{label:'A4', w:794, h:1123, tex:'a4paper'} };
 const SIZES = { '10pt':13.333, '11pt':14.667, '12pt':16 };
 /** Page margins in inches for settings().margins, as paginate.js lays the proof out: narrow is geometry's
-    margin=1in, wide is hmargin=2in,vmargin=1.75in, and normal is the article class's own layout (null: no
+    margin=1in, tight is margin=0.75in, wide is hmargin=2in,vmargin=1.75in, and normal is the article class's own layout (null: no
     geometry package). The LaTeX export takes its page setup from Galley.pageLatex (paginate.js) when it is
     loaded, and from pageSetupTex below otherwise; both describe the same pages. */
 const MARGINS = {
+  tight:  { x1:.75, x2:.75, top:.75, bottom:.75 },
   narrow: { x1:1, x2:1, top:1, bottom:1 },
   normal: null,
   wide:   { x1:2, x2:2, top:1.75, bottom:1.75 }
@@ -373,6 +388,12 @@ function parseDoc(src) {
   doc.blocks = parseBlocks(lines.slice(i), i, doc);
   if (typeof doc.meta.subtitle === 'string' && doc.meta.subtitle.trim() && !(typeof doc.meta.title === 'string' && doc.meta.title.trim()))
     doc.issues.push({ line: doc.metaLine.subtitle ?? 0, msg: 'The subtitle isn’t shown because the document has no title. Add a title: line to the settings at the top (or \\title{…}); a # heading is a section, not the title' });
+  // a style or accent Galley doesn't know falls back to the default: say so, or the change seems to do nothing
+  const fm = k => typeof doc.meta[k] === 'string' ? doc.meta[k].trim() : '', S = settings(doc.meta);
+  if (fm('style') && S.style === 'article' && fm('style').toLowerCase() !== 'article')
+    doc.issues.push({ line: doc.metaLine.style ?? 0, msg: `Unknown style “${fm('style')}”: use article, report, resume or letter` });
+  if (fm('accent') && S.accentName !== 'custom' && S.accentName !== fm('accent').toLowerCase())
+    doc.issues.push({ line: doc.metaLine.accent ?? 0, msg: `Unknown accent “${fm('accent')}”: use ink, navy, oxblood, forest, slate, plum or a colour like #1F3A5F` });
   return doc;
 }
 
@@ -983,6 +1004,8 @@ const slugify = s => String(s).replace(/\$[^$]*\$/g, '').replace(/\\[a-zA-Z]+/g,
 function number(doc) {
   const labels = dict(), heads = [], maths = [], issues = [], figs = [], tbls = [];
   const c = { sec:[0,0,0,0,0,0], eq:0, fig:0, tbl:0, thm:0, def:0 }; let appendix = false;
+  // résumé and letter headings are never numbered (as if every one were written {-})
+  const plainHeads = /^(resume|letter)$/.test(settings(doc.meta).style);
   const add = (id, o, line) => {
     if (!id) return;
     if (own(labels, id)) { issues.push({ line, msg:`Label “${id}” is defined twice (first on line ${labels[id].line + 1})` }); return; }
@@ -992,12 +1015,12 @@ function number(doc) {
   const walk = bs => bs.forEach(b => {
     if (b.t === 'appendix') { appendix = true; c.sec = [0,0,0,0,0,0]; }
     else if (b.t === 'h') {
-      if (!b.un && b.level <= 4) {
+      if (!b.un && !plainHeads && b.level <= 4) {
         c.sec[b.level-1]++; for (let k = b.level; k < 6; k++) c.sec[k] = 0;
         b.num = c.sec.slice(0, b.level).map((v, k) => !k && appendix ? String.fromCharCode(64 + v) : v).join('.');
       }
       b.kind = appendix && b.level === 1 ? 'Appendix' : 'Section';
-      heads.push(b); add(b.id, { kind:b.kind, num:b.num || '', text:b.text }, b.line);
+      heads.push(b); add(b.id, { kind:b.kind, num:b.num || '', text:b.text, ...(plainHeads && !b.un && { plain:true }) }, b.line);
     } else if (b.t === 'math') {
       maths.push(b);
       if (b.rows) {
@@ -1234,7 +1257,7 @@ function inl(s, cx, Tin) {
   }
   s = scanCmds(s, /\\(hspace)\*?(?![a-zA-Z])/g, () => 1, (_, [L]) => { const v = cssLen(L); if (!v) cx.issue(`\\hspace{${L}} needs a length like 1em or 2cm`); return put(v ? `<span style="display:inline-block;width:${v}"></span>` : ''); });
   s = scanCmds(s, /\\(vspace|phantom|hphantom|vphantom|label|index|setlength|addvspace)\*?(?![a-zA-Z])/g, k => k === 'setlength' ? 2 : 1, () => '');
-  s = s.replace(/\\hfill(?![a-zA-Z])\s*/g, () => put('\u0004'));
+  s = s.replace(/\\hfill(?![a-zA-Z])\s*/g, '\u0004');   // a bare marker (not a placeholder): the end of inl() finds it
   s = s.replace(/\\(LaTeXe|LaTeX|TeX)(?![a-zA-Z])(\{\})?/g, (_, w) => put(w === 'TeX' ? '<span class="latex">T<sub>e</sub>X</span>' : `<span class="latex">L<sup>a</sup>T<sub>e</sub>X${w === 'LaTeXe' ? '\u20092<sub>ε</sub>' : ''}</span>`));
   s = s.replace(/\\today(?![a-zA-Z])(\{\})?/g, () => todayStr());
   s = s.replace(/\\([a-zA-Z]+)(?![a-zA-Z])(\{\})?/g, (all, k) => own(TEXTSYM, k) ? put(esc(TEXTSYM[k])) : NOOP.has(k) ? '' : all);
@@ -1252,7 +1275,26 @@ function inl(s, cx, Tin) {
   // anything still looking like a command is printed as typed: say so
   const unk = s.match(/\\[a-zA-Z]+/g);
   if (unk) [...new Set(unk)].forEach(c => { if (/^\\(title|subtitle|author|date)$/.test(c)) { cx.issue(`${c}{…} works only on a line of its own, with its {…} closed, so here it is printed as typed`); return; } const sg = closest(c.slice(1), TEXTNAMES()); cx.issue(`Unknown command ${c} is printed as typed` + (sg ? `. Did you mean \\${sg}?` : '. For a literal backslash write \\textbackslash or use `code`')); });
-  if (s.includes('\u0004')) { const k = s.indexOf('\u0004'); s = s.slice(0, k) + '<span class="hfr">' + s.slice(k + 1).replace(/\u0004/g, ' ') + '</span>'; }
+  if (s.includes('\u0004')) {
+    // \hfill: the rest of its line (up to the next \\ or \newline, or the end) is set flush right, so
+    // "**Role** \hfill 2021 \\ *Company* \hfill Boston" gives each line its own right-hand part
+    // The span must nest properly: inline tags still open at the \hfill (\textbf{a \hfill b}, a link, **…**) are closed
+    // before it and reopened inside it, and the same again where it ends. A second \hfill on the line adds nothing.
+    const open = [], shut = () => open.slice().reverse().map(t => `</${t.n}>`).join(''), reopen = () => open.map(t => t.o).join('');
+    const track = h => h.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g, (o, c, n) => {
+      n = n.toLowerCase(); if (/^(br|img|wbr|hr)$/.test(n)) return o;
+      if (!c) open.push({ n, o }); else { const i = open.map(t => t.n).lastIndexOf(n); if (i >= 0) open.splice(i, 1); }
+      return o;
+    });
+    let out = '', inR = false;
+    s.split(/(\u0001\d+\u0002|\u0004)/).forEach(x => {
+      if (x === '\u0004') { if (!inR) { out += shut() + '<span class="hfr">' + reopen(); inR = true; } return; }
+      const ph = /^\u0001\d+\u0002$/.test(x), h = ph ? restoreT(x, T) : x;
+      if (inR && h === '<br>') { out += shut() + '</span>' + reopen(); inR = false; }
+      track(h); out += x;
+    });
+    s = out + (inR ? shut() + '</span>' + reopen() : '');
+  }
   return Tin ? s : restoreT(s, T);
 }
 /* A minimal context for rendering text outside a document (completion previews, tests). */
@@ -1312,7 +1354,8 @@ function makeCx(doc, num) {
     // links inside it are dropped: the whole reference is already one link, and <a> can't nest
     try { return inl(t, cx).replace(/<\/?a\b[^>]*>/g, ''); } finally { cx.noNotes = was; cx.inRefText = false; }
   };
-  const unnum = (k, L) => { cx.issue(`“${k}” is unnumbered, so the reference shows its text instead of a number`); return `<a class="xref" data-to="${esc(domId(k))}">${L.text ? textOf(L.text, L.kind) : esc(L.kind)}</a>`; };
+  // a heading the style leaves unnumbered (résumé, letter) is referenced by its text, as intended: no issue
+  const unnum = (k, L) => { if (!L.plain) cx.issue(`“${k}” is unnumbered, so the reference shows its text instead of a number`); return `<a class="xref" data-to="${esc(domId(k))}">${L.text ? textOf(L.text, L.kind) : esc(L.kind)}</a>`; };
   /* mode: 'num' → 3, 'eq' → (3), 'page' → page number, 'name' → the target's text */
   cx.ref = (k, mode) => {
     const L = target(k);
@@ -1361,7 +1404,10 @@ function makeCx(doc, num) {
 
 const D = b => `data-line="${b.line}" data-end="${b.end}"`;
 const idA = id => id ? ` id="${esc(domId(id))}"` : '';
-const capLabel = (kind, n) => `<span class="fl">${kind} ${n}:</span> `;
+/* "Figure 1:" as in article; the modern styles write "Figure 1." */
+/** A table's last row is a total when its first cell is all bold (**Total**): the styles set a rule above it. */
+const isTotalRow = (b, k) => k > 0 && k === b.rows.length - 1 && /^\s*(\*\*[^*]+\*\*|__[^_]+__|\\textbf\{[^{}]*\})\s*$/.test(b.rows[k][0] || '');
+const capLabel = (kind, n, cx) => `<span class="fl">${kind} ${n}${cx && cx.style && cx.style !== 'article' ? '.' : ':'}</span> `;
 function listHTML(b, cx, top) {
   const tag = b.ord ? 'ol' : 'ul';
   const st = b.ord && b.start !== 1 ? ` start="${b.start}"` : '';
@@ -1438,12 +1484,12 @@ function blockHTML(b, cx, doc) {
       if (src) img = `<img src="${esc(src)}" alt="${esc(b.cap)}"${w}>`;
       else if (/^https?:\/\//.test(b.src)) { img = `<div class="ph">Images from the web can’t be shown. Download “${esc(b.src)}” and drop the file onto the editor.</div>`; cx.issue(`Image “${b.src}” is a web address; drop the file onto the editor instead`); }
       else { img = `<div class="ph">Image “${esc(b.src)}” isn’t in this document yet. Drop the file onto the editor to add it.</div>`; cx.issue(`Image “${b.src}” is missing`); }
-      return `<figure ${D(b)}${idA(b.id || b.autoId)}>${img}${b.n ? `<figcaption>${capLabel('Figure', b.n)}${inl(b.cap, cx)}</figcaption>` : ''}</figure>`;
+      return `<figure ${D(b)}${idA(b.id || b.autoId)}>${img}${b.n ? `<figcaption>${capLabel('Figure', b.n, cx)}${inl(b.cap, cx)}</figcaption>` : ''}</figure>`;
     }
-    case 'plot': return `<figure ${D(b)}${idA(b.id || b.autoId)}>${plotSVG(b, cx)}${b.n ? `<figcaption>${capLabel('Figure', b.n)}${inl(b.a.kv.caption, cx)}</figcaption>` : ''}</figure>`;
+    case 'plot': return `<figure ${D(b)}${idA(b.id || b.autoId)}>${plotSVG(b, cx)}${b.n ? `<figcaption>${capLabel('Figure', b.n, cx)}${inl(b.a.kv.caption, cx)}</figcaption>` : ''}</figure>`;
     case 'table': {
       const td = (c, k, tg) => `<${tg} style="text-align:${b.align[k] || 'left'}">${inl(c || '', cx)}</${tg}>`;
-      return `<figure class="tbl" ${D(b)}${idA(b.id || b.autoId)}>${b.n ? `<figcaption>${capLabel('Table', b.n)}${inl(b.cap, cx)}</figcaption>` : ''}<table><thead><tr>${b.head.map((h, k) => td(h, k, 'th')).join('')}</tr></thead><tbody>${b.rows.map(r => `<tr>${b.head.map((_, k) => td(r[k], k, 'td')).join('')}</tr>`).join('')}</tbody></table></figure>`;
+      return `<figure class="tbl" ${D(b)}${idA(b.id || b.autoId)}>${b.n ? `<figcaption>${capLabel('Table', b.n, cx)}${inl(b.cap, cx)}</figcaption>` : ''}<table><thead><tr>${b.head.map((h, k) => td(h, k, 'th')).join('')}</tr></thead><tbody>${b.rows.map((r, i) => `<tr${cx.style && cx.style !== 'article' && isTotalRow(b, i) ? ' class="total"' : ''}>${b.head.map((_, k) => td(r[k], k, 'td')).join('')}</tr>`).join('')}</tbody></table></figure>`;
     }
     case 'env': {
       const k = b.kind;
@@ -1493,22 +1539,50 @@ function authorsOf(meta) {   // kept for older callers: [{n, a}]
 function titleHTML(doc, cx) {
   const m = doc.meta;
   cx.at(0);
+  // front matter spans lines 0…fmEnd; a title given as \title{…} \author{…} in the body spans those lines
+  const subtitle = typeof m.subtitle === 'string' ? m.subtitle.trim() : '';
+  const ls = ['title', 'subtitle', 'author', 'date'].filter(k => own(doc.metaLine, k)).map(k => doc.metaLine[k]);
+  const l0 = doc.fmEnd >= 0 ? 0 : Math.min(...ls), l1 = doc.fmEnd >= 0 ? doc.fmEnd : Math.max(...ls);
+  if (cx.style && cx.style !== 'article') return styledTitle(doc, cx, subtitle, l0, l1);
   const date = !m.date ? '' : /^(today|\\today)$/i.test(m.date) ? todayStr() : inl(m.date, cx);
   const A = authorBlock(m);
   const au = A.names.map((a, k) => `<div><div>${inl(a.n, cx)}${a.marks.length ? `<sup>${esc(a.marks.join(','))}</sup>` : ''}</div>${A.mode === 'each' ? `<div class="affil">${inl(A.affs[k].text, cx)}</div>` : ''}${a.email ? `<div class="email">${inl('<' + a.email + '>', cx)}</div>` : ''}</div>`).join('');
   const affs = A.mode === 'marks' || A.mode === 'shared' ? `<div class="affils">${A.affs.map(a => `<div class="affil">${a.key ? `<sup>${esc(a.key)}</sup>` : ''}${inl(a.text, cx)}</div>`).join('')}</div>` : '';
   const em = A.emails.length ? `<div class="affils"><div class="email">${A.emails.map(e => inl('<' + e + '>', cx)).join(', ')}</div></div>` : '';
-  // front matter spans lines 0…fmEnd; a title given as \title{…} \author{…} in the body spans those lines
-  const subtitle = typeof m.subtitle === 'string' ? m.subtitle.trim() : '';
-  const ls = ['title', 'subtitle', 'author', 'date'].filter(k => own(doc.metaLine, k)).map(k => doc.metaLine[k]);
-  const l0 = doc.fmEnd >= 0 ? 0 : Math.min(...ls), l1 = doc.fmEnd >= 0 ? doc.fmEnd : Math.max(...ls);
   return `<header class="titleblock" data-line="${l0}" data-end="${l1}"><h1${subtitle ? ' class="has-sub"' : ''}>${inl(m.title, cx)}</h1>${subtitle ? `<div class="subtitle">${inl(subtitle, cx)}</div>` : ''}${au ? `<div class="authors">${au}</div>` : ''}${affs}${em}${date ? `<div class="date">${date}</div>` : ''}</header>`;
+}
+/** Title blocks of the modern styles (page.css styles them under .page.st-<style>):
+      report  <header class="titleblock">[div.tb-org] h1 [div.subtitle] [div.tb-meta > span.tb-authors + span.tb-date] div.tb-rule</header>
+      résumé  <header class="titleblock">h1 [div.subtitle] [div.tb-contact > span.ci, span.sep, …] div.tb-rule</header>
+      letter  the same as the résumé, then [div.tb-date] after the rule.
+    The résumé and letter take their contact line from contact: (items separated by ;), else the authors. */
+function styledTitle(doc, cx, sub, l0, l1) {
+  const m = doc.meta, st = cx.style, A = authorBlock(m);
+  const dateOf = () => !m.date ? '' : /^(today|\\today)$/i.test(m.date) ? todayStr() : inl(m.date, cx);
+  const open = `<header class="titleblock" data-line="${l0}" data-end="${l1}">`, rule = '<div class="tb-rule"></div>';
+  const h1 = `<h1${sub ? ' class="has-sub"' : ''}>${inl(m.title, cx)}</h1>`, subH = sub ? `<div class="subtitle">${inl(sub, cx)}</div>` : '';
+  if (st === 'report') {
+    // organisation line above the title; the meta row shows names only (per-author affiliations and emails are left out)
+    const orgs = [...new Set(A.affs.map(a => a.text))];
+    const org = orgs.length ? `<div class="tb-org">${orgs.map(t => inl(t, cx)).join(' · ')}</div>` : '';
+    const who = A.names.map(a => inl(a.n, cx)).join(', '), date = dateOf();
+    const row = who || date ? `<div class="tb-meta"><span class="tb-authors">${who}</span>${date ? `<span class="tb-date">${date}</span>` : ''}</div>` : '';
+    return open + org + h1 + subH + row + rule + '</header>';
+  }
+  let items = contactItems(m);
+  if (!items.length) items = A.names.map(a => a.n).filter(n => n.trim() !== String(m.title).trim());
+  // bare email addresses become mailto links, as <a@b.org> does
+  const link = x => x.replace(/(^|[\s(:])([\w.+-]+@[\w-]+(?:\.[\w-]+)+)(?=$|[\s),;])/g, '$1<$2>');
+  const contact = items.length ? `<div class="tb-contact">${items.map(x => `<span class="ci">${inl(link(x), cx)}</span>`).join('<span class="sep" aria-hidden="true">|</span>')}</div>` : '';
+  const date = st === 'letter' ? dateOf() : '';
+  return open + h1 + subH + contact + rule + (date ? `<div class="tb-date">${date}</div>` : '') + '</header>';
 }
 
 function render(src) {
   const doc = parseDoc(src);
   const num = number(doc);
-  const cx = makeCx(doc, num); cx.figs = num.figs; cx.tbls = num.tbls; cx.meta = doc.meta;
+  const cx = makeCx(doc, num); cx.figs = num.figs; cx.tbls = num.tbls; cx.meta = doc.meta; cx.style = settings(doc.meta).style;
+  if (cx.style !== 'article') cx.plotAccent = settings(doc.meta).accent;   // plots draw their first series in it
   let html = '';
   const m = doc.meta;
   if (m.title) html += titleHTML(doc, cx);
@@ -1519,7 +1593,7 @@ function render(src) {
     if (!ab) cx.at(doc.metaLine.abstract ?? 0);
     const body = ab ? blocksHTML(ab.blocks, cx, doc) : `<p>${inl(m.abstract, cx)}</p>`;
     const l0 = ab ? ab.line : (doc.metaLine.abstract ?? 0), l1 = ab ? ab.end : (doc.metaLine.abstract ?? 0);
-    html += `<section class="abstract" data-line="${l0}" data-end="${l1}"><h6>Abstract</h6>${body}${kwHTML}</section>`;
+    html += `<section class="abstract" data-line="${l0}" data-end="${l1}"><h6>${cx.style === 'article' ? 'Abstract' : 'Summary'}</h6>${body}${kwHTML}</section>`;
   } else if (kwHTML) html += kwHTML.replace('<p class="kw"', `<p class="kw" data-line="${doc.metaLine.keywords}" data-end="${doc.metaLine.keywords}"`);
   html += blocksHTML(doc.blocks, cx, doc);
   // reference list: cited entries in citation order, then the rest if "nocite: *" or \nocite{*}
@@ -1543,20 +1617,32 @@ function refKeys(doc, cx) {
 }
 
 /* ───────────── document settings ───────────── */
-/** Settings read from front matter. Contract shared by core, paginate and app:
- *  {font, paper, cols, size, margins:'narrow'|'normal'|'wide', spacing:'single'|'1.5'|'double', pagenumbers:'bottom'|'none'} */
+/** Settings read from front matter. Contract shared by core, paginate, app and export:
+ *  {style:'article'|'report'|'resume'|'letter', accent:'#RRGGBB', accentName:'ink'|'navy'|…|'custom',
+ *   font:'classic'|'garamond'|'serif'|'sans', paper, cols, size, margins:'tight'|'narrow'|'normal'|'wide',
+ *   spacing:'single'|'1.5'|'double', pagenumbers:'bottom'|'none'}
+ *  A key left out takes the style's default (STYLES): article keeps LaTeX's article layout. */
 function settings(meta) {
   meta = meta || {};
   const low = k => String(own(meta, k) ? meta[k] : '').trim().toLowerCase();
+  // style: article | report | resume (also résumé, cv) | letter
+  const st = low('style').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const style = st === 'cv' ? 'resume' : own(STYLES, st) ? st : 'article', D = STYLES[style];
   const font = own(FONTS, low('font')) ? low('font') : 'classic';
   const paper = own(PAPER, low('paper')) ? low('paper') : 'letter';
   const cols = low('columns') === '2' ? 2 : 1;
   const size = own(SIZES, low('fontsize')) ? low('fontsize') : '11pt';
-  const margins = ['narrow', 'normal', 'wide'].includes(low('margins')) ? low('margins') : 'normal';
+  const margins = own(MARGINS, low('margins')) ? low('margins') : D.margins;
   const sp = low('spacing'); const spacing = sp === 'double' || sp === '2' ? 'double' : sp === '1.5' || sp === 'onehalf' ? '1.5' : 'single';
-  const pagenumbers = low('pagenumbers') === 'none' || low('pagenumbers') === 'off' ? 'none' : 'bottom';
-  return { font, paper, cols, size, margins, spacing, pagenumbers };
+  const pn = low('pagenumbers'); const pagenumbers = pn === 'none' || pn === 'off' ? 'none' : pn ? 'bottom' : D.pagenumbers;
+  // accent: a name from ACCENTS or #RRGGBB
+  const ac = low('accent'), hex = ac.match(/^#?([0-9a-f]{6})$/);
+  const accentName = own(ACCENTS, ac) ? ac : hex ? 'custom' : D.accent;
+  const accent = hex && accentName === 'custom' ? '#' + hex[1].toUpperCase() : ACCENTS[accentName];
+  return { style, accent, accentName, font, paper, cols, size, margins, spacing, pagenumbers };
 }
+/** The contact: line as a list of items (separated by ;), for the résumé and letter headers. */
+const contactItems = meta => String((meta && own(meta, 'contact') && meta.contact) || '').split(/\s*;\s*/).map(x => x.trim()).filter(Boolean);
 
 /* ───────────── LaTeX export ───────────── */
 const TEXESC = { '\\':'\\textbackslash{}', '{':'\\{', '}':'\\}', '$':'\\$', '&':'\\&', '%':'\\%', '#':'\\#', '_':'\\_', '^':'\\textasciicircum{}', '~':'\\textasciitilde{}' };
@@ -1781,10 +1867,125 @@ function tinl(s, ctx, Tin) {
   s = textU(s);
   return Tin ? s : restoreT(s, T);
 }
+/** LaTeX for the document styles (report, résumé, letter), mirroring page.css: preamble lines, the packages they
+    need (added to toLatex's needs), and the front of the document (title block, then the Summary) that replaces
+    \maketitle and the abstract environment. o: {sub, date, abstract, kw, title, plain, callouts} already in LaTeX.
+    Every package is loaded once without options (settings go through \setlength, \titleformat, \captionsetup…),
+    so nothing clashes with geometry/setspace from pageLatex or with packages raw LaTeX asks for. */
+const TEXPT = { '10pt':[10, 12, 14.4, 17.28], '11pt':[10.95, 12, 14.4, 17.28], '12pt':[12, 14.4, 17.28, 20.74] };   // \normalsize \large \Large \LARGE
+function styleTex(S, m, A, T, o) {
+  const st = S.style, pt = TEXPT[S.size] || TEXPT['11pt'];
+  const fsz = (v, lead) => `\\fontsize{${+v.toFixed(2)}pt}{${+(v * lead).toFixed(2)}pt}\\selectfont`;
+  const P = [], needs = ['xcolor', 'enumitem'];
+  // spacing between paragraphs, as page.css: report .6, résumé .3, letter .9 of the type size (parskip also sets \parindent to 0)
+  const ps = { report:'0.6em plus 0.2em', resume:'0.3em plus 0.1em', letter:'0.9em plus 0.2em' }[st];
+  P.push(`\\definecolor{accent}{HTML}{${S.accent.slice(1).toUpperCase()}}`);
+  if (o.callouts) P.push('\\definecolor{galleytip}{HTML}{2F6B45}\\definecolor{galleyimportant}{HTML}{5A3F86}\\definecolor{galleywarning}{HTML}{8A6418}\\definecolor{galleycaution}{HTML}{962E26}\\definecolor{galleybox}{HTML}{4A4A4A}');
+  P.push('\\usepackage{parskip}', `\\setlength{\\parskip}{${ps}}`);
+  // a justified report sets its list items ragged right, as the proof (both lengths: \\@trivlist copies \\@rightskip
+  // into \\rightskip, whichever side of it enumitem's before= runs)
+  const rr = st === 'report' && S.font !== 'sans' ? ',before={\\setlength{\\@rightskip}{0pt plus 1fil}\\setlength{\\rightskip}{\\@rightskip}}' : '';
+  P.push(st === 'resume' ? '\\setlist{topsep=0.15em,partopsep=0pt,parsep=0pt,itemsep=0.12em}\n\\setlist[itemize]{leftmargin=1.15em}'
+    : rr ? `\\makeatletter\\setlist{topsep=0.25em,partopsep=0pt,parsep=0pt,itemsep=0.2em${rr}}\\makeatother` : '\\setlist{topsep=0.25em,partopsep=0pt,parsep=0pt,itemsep=0.2em}');
+  // report headings, title, Summary label, captions and footer: Source Sans beside Source Serif (Charter here), else the body face
+  const sansHead = st === 'report' && S.font === 'serif';
+  if (sansHead) P.push('\\usepackage{sourcesanspro}');
+  P.push(`\\newcommand{\\galleyhead}{${sansHead ? '\\sffamily' : ''}}`);
+  P.push('\\usepackage{caption}', `\\captionsetup{labelsep=period,labelfont={bf${sansHead ? ',sf' : ''}},font=small,justification=raggedright,singlelinecheck=false}`, '\\captionsetup[table]{position=top}');
+  // a bar down the left (framed breaks it across pages): the report's Summary, and callouts on a light wash of their colour
+  const summary = st === 'report' && !!o.abstract;
+  if (summary || o.callouts) P.push('\\usepackage{framed}');
+  if (summary) P.push('\\newenvironment{galleysummary}{\\def\\FrameCommand{{\\color{accent}\\vrule width 2.5pt}\\hspace{1em}}\\MakeFramed{\\advance\\hsize-\\width\\FrameRestore}\\setlength{\\parskip}{0.4em plus 0.1em}\\vspace{-\\parskip}}{\\endMakeFramed}');
+  if (o.callouts) P.push('\\newenvironment{galleycallout}[2][accent]{\\def\\FrameCommand{{\\color{#1}\\vrule width 2pt}\\fboxsep=0.6em\\colorbox{#1!5}}\\MakeFramed{\\advance\\hsize-\\width\\FrameRestore}\\setlength{\\parskip}{0.4em plus 0.1em}\\vspace{-\\parskip}\\if\\relax\\detokenize{#2}\\relax\\else{\\noindent\\galleyhead\\bfseries #2\\par}\\fi}{\\endMakeFramed}');
+  P.push('\\usepackage{titlesec}');
+  if (st === 'report') P.push(
+    `\\titleformat{\\section}{\\galleyhead${fsz(pt[2] * .92, 1.2)}\\bfseries\\color{accent}}{\\thesection}{0.6em}{}`,
+    '\\titlespacing*{\\section}{0pt}{1.1em plus 0.3em minus 0.2em}{0pt}',
+    '\\titleformat{\\subsection}{\\galleyhead\\large\\bfseries}{\\thesubsection}{0.6em}{}',
+    '\\titlespacing*{\\subsection}{0pt}{0.7em plus 0.2em minus 0.1em}{0pt}',
+    '\\titleformat{\\subsubsection}{\\galleyhead\\normalsize\\bfseries}{\\thesubsubsection}{0.6em}{}',
+    '\\titlespacing*{\\subsubsection}{0pt}{0.5em plus 0.2em minus 0.1em}{0pt}');
+  else if (st === 'resume') P.push(
+    // small caps where the face has them: Charter has none (bold instead), Latin Modern and EB Garamond only at regular weight
+    `\\titleformat{\\section}{\\large${({ serif:'\\bfseries', sans:'\\bfseries\\scshape' })[S.font] || '\\scshape'}\\color{accent}}{}{0em}{}[{\\color[HTML]{B5B5B5}\\titlerule[0.5pt]}]`,
+    '\\titlespacing*{\\section}{0pt}{0.8em plus 0.2em minus 0.1em}{0.2em}',
+    '\\titleformat{\\subsection}{\\normalsize\\bfseries}{}{0em}{}',
+    '\\titlespacing*{\\subsection}{0pt}{0.4em plus 0.1em}{0pt}',
+    '\\titleformat{\\subsubsection}{\\normalsize\\itshape}{}{0em}{}',
+    '\\titlespacing*{\\subsubsection}{0pt}{0.1em plus 0.1em}{0pt}');
+  else P.push(
+    '\\titleformat{\\section}{\\normalsize\\bfseries\\color{accent}}{}{0em}{}',
+    '\\titlespacing*{\\section}{0pt}{0.3em plus 0.1em}{0pt}',
+    '\\titleformat{\\subsection}{\\normalsize\\bfseries\\color{accent}}{}{0em}{}',
+    '\\titlespacing*{\\subsection}{0pt}{0.3em plus 0.1em}{0pt}',
+    '\\titleformat{\\subsubsection}{\\normalsize\\bfseries\\color{accent}}{}{0em}{}',
+    '\\titlespacing*{\\subsubsection}{0pt}{0.3em plus 0.1em}{0pt}');
+  if (st !== 'report') P.push('\\setcounter{secnumdepth}{0}');   // résumé and letter headings are never numbered
+  // ragged right (résumé, letter, a report in Source Sans) without redefining \\ (as \raggedright does), so
+  // "Role \hfill 2021 \\ City" stays one paragraph; list items are ragged in every style, as in the proof
+  if (st !== 'report' || S.font === 'sans') P.push('\\setlength{\\rightskip}{0pt plus 1fil}\n\\makeatletter\\setlength{\\@rightskip}{0pt plus 1fil}\\makeatother');
+
+  // report: running footer, title left and page number right over a hairline (pagenumbers: none keeps \pagestyle{empty})
+  if (st === 'report' && S.pagenumbers !== 'none') P.push('\\usepackage{fancyhdr}', '\\usepackage{truncate}', '\\pagestyle{fancy}', '\\fancyhf{}',
+    '\\renewcommand{\\headrulewidth}{0pt}', '\\renewcommand{\\footrulewidth}{0.4pt}',
+    `\\fancyfoot[L]{\\galleyhead\\footnotesize\\color[HTML]{555555}${o.plain ? `\\truncate{0.8\\headwidth}{${o.plain}}` : ''}}`,
+    '\\fancyfoot[R]{\\galleyhead\\footnotesize\\color[HTML]{555555}\\thepage}',
+    // page 1 opens with the title itself, so its footer is the folio alone (\\thispagestyle{plain} after the title block)
+    '\\fancypagestyle{plain}{\\fancyhf{}\\renewcommand{\\headrulewidth}{0pt}\\renewcommand{\\footrulewidth}{0.4pt}\\fancyfoot[R]{\\galleyhead\\footnotesize\\color[HTML]{555555}\\thepage}}');
+
+  // ── the front: title block (left-aligned, a rule in the accent colour), then the Summary
+  const F = [];
+  // full measure: \\textwidth even inside a two-column document's \\twocolumn[…], where \\linewidth may still be a column
+  const rule = (w, gap) => `\\par\\vspace{${gap}}\\nointerlineskip\n\\noindent{\\color{accent}\\rule{\\textwidth}{${w}}}\\par`;
+  if (o.title) {
+    F.push(`\\begingroup\\raggedright\\setlength{\\parskip}{0pt}${st === 'report' ? '\\galleyhead' : ''}`);
+    if (st === 'report') {
+      const orgs = [...new Set(A.affs.map(a => a.text))].map(T);
+      const who = A.names.map(a => T(a.n)).join(', ');
+      if (orgs.length) F.push(`{\\noindent\\small\\bfseries\\color{accent}${orgs.join('\\enspace\\textperiodcentered\\enspace ')}\\par}`, '\\vspace{0.55em}');
+      F.push(`{\\noindent${fsz(pt[3] * 1.18, 1.15)}\\bfseries ${o.title}\\par}`);
+      if (o.sub) F.push('\\vspace{0.35em}', `{\\noindent\\large\\color[HTML]{3A3A3A}${T(o.sub)}\\par}`);
+      if (who || o.date) F.push('\\vspace{0.9em}', `{\\noindent\\small\\color[HTML]{333333}${who}\\hfill ${o.date}\\par}`);
+      F.push(rule('1.2pt', '0.55em'), '\\endgroup', '\\vspace{1em}');
+    } else {
+      // résumé and letter: name, headline, contact line (contact: items, else the author names), rule
+      let items = contactItems(m);
+      if (!items.length) items = A.names.map(a => a.n).filter(n => n.trim() !== String(m.title).trim());
+      const link = x => x.replace(/(^|[\s(:])([\w.+-]+@[\w-]+(?:\.[\w-]+)+)(?=$|[\s),;])/g, '$1<$2>');
+      const contact = items.map(x => `\\mbox{${T(link(x))}}`).join('\\nobreak\\hspace{0.55em}\\textcolor[HTML]{999999}{\\textbar}\\hspace{0.55em}');
+      if (st === 'resume') {
+        F.push(`{\\noindent${fsz(pt[3] * 1.3, 1.1)}\\bfseries ${o.title}\\par}`);
+        if (o.sub) F.push('\\vspace{0.2em}', `{\\noindent\\large\\color{accent}${T(o.sub)}\\par}`);
+        if (contact) F.push('\\vspace{0.45em}', `{\\noindent\\small\\color[HTML]{333333}${contact}\\par}`);
+        F.push(rule('0.8pt', '0.6em'), '\\endgroup', '\\vspace{0.6em}');
+      } else {
+        F.push(`{\\noindent${fsz(pt[2] * 1.15, 1.15)}\\bfseries\\color{accent}${o.title}\\par}`);
+        if (o.sub) F.push('\\vspace{0.15em}', `{\\noindent\\color[HTML]{444444}${T(o.sub)}\\par}`);
+        if (contact) F.push('\\vspace{0.35em}', `{\\noindent\\small\\color[HTML]{333333}${contact}\\par}`);
+        F.push(rule('0.6pt', '0.55em'), '\\endgroup', '\\vspace{1.3em}');
+        if (o.date) F.push(`\\noindent ${o.date}\\par`, '\\vspace{0.7em}');
+      }
+    }
+    // a two-column document sets the title block across both columns, as \maketitle does
+    if (S.cols === 2) { const i = F.indexOf('\\endgroup'); F.splice(0, i + 1, '\\twocolumn[{' + F.slice(0, i + 1).join('\n') + '}]'); }
+    // straight after the title block: page 1's style (folio only in a report; empty when page numbers are off)
+    const ps = [o.afterTitle, st === 'report' && S.pagenumbers !== 'none' ? '\\thispagestyle{plain}' : ''].filter(Boolean);
+    if (ps.length) { const i = F.findIndex(x => x === '\\endgroup' || x.startsWith('\\twocolumn[')); F.splice(i + 1, 0, ...ps); }
+  }
+  if (o.abstract) {
+    const kw = o.kw ? `\n{\\small\\textbf{Keywords:} ${o.kw}\\par}\n` : '';
+    if (st === 'report') F.push('\\begin{galleysummary}', '{\\noindent\\galleyhead\\footnotesize\\bfseries\\color{accent}SUMMARY\\par}', o.abstract + kw + '\\end{galleysummary}', '\\vspace{0.8em}');
+    else if (st === 'resume') F.push('\\section{Summary}', o.abstract + kw);
+    else F.push('{\\noindent\\small\\bfseries\\color{accent}Summary\\par}', o.abstract + kw);
+  } else if (o.kw) F.push(`\\noindent\\textbf{Keywords:} ${o.kw}\n`);
+  return { preamble: P, needs, front: F.length ? F.join('\n') + '\n' : '' };
+}
 function toLatex(src, opts) {
   const R = render(src); const doc = R.doc;
   const ctx = texCtx(R, opts);
   const S = settings(doc.meta); const m = doc.meta;
+  // report, résumé and letter (document styles) get their own title block, headings, spacing and footer below
+  const ST = S.style, styled = ST !== 'article';
   const needs = ctx.needs;
   const T = s => tinl(s, ctx);
   const lab = id => id ? `\\label{${id}}` : '';
@@ -1808,7 +2009,7 @@ function toLatex(src, opts) {
     switch (b.t) {
       case 'h': {
         const c = ['section','subsection','subsubsection','paragraph','subparagraph','subparagraph'][b.level-1];
-        if (b.level === 4 && !b.un) numbered4 = true;
+        if (b.level === 4 && b.num) numbered4 = true;   // b.num: number() left résumé and letter headings unnumbered
         const star = b.un && b.level <= 4 ? '*' : '';
         const short = hasNote(b.text) ? `[${opt(T(stripNotes(b.text)))}]` : '';
         return `\\${c}${star}${short}{${T(b.text)}}${lab(b.id || (ctx.slugLinks ? b.slug : ''))}\n`;
@@ -1847,10 +2048,19 @@ function toLatex(src, opts) {
         });
         return s + `${ind}\\end{${e}}\n`;
       }
-      case 'dl': return `${ind}\\begin{description}\n` + b.items.map(it => `${ind}  \\item[{${T(it.term)}}] ${it.defs.map(T).join('\\par ')}\n` + (it.children || []).map(c => blk(c, ind + '  ', ed)).join('')).join('') + `${ind}\\end{description}\n`;
+      case 'dl': {
+        // report, résumé, letter: the proof's two columns, terms as wide as the widest (a long one wraps in its column)
+        let o = '';
+        if (styled) {
+          const w = b.items.map(it => T(it.term)).reduce((x, y) => y.length > x.length ? y : x, '');
+          if (w && w.length <= 28) { needs.add('calc'); o = `[style=multiline,labelindent=0pt,itemindent=0pt,labelsep=1em,labelwidth=\\widthof{\\textbf{${w}}},leftmargin=!]`; }
+        }
+        return `${ind}\\begin{description}${o}\n` + b.items.map(it => `${ind}  \\item[{${T(it.term)}}] ${it.defs.map(T).join('\\par ')}\n` + (it.children || []).map(c => blk(c, ind + '  ', ed)).join('')).join('') + `${ind}\\end{description}\n`;
+      }
       case 'quote': return `\\begin{quote}\n${join(b.blocks)}\\end{quote}\n`;
       case 'center': { const e = b.align === 'center' ? 'center' : b.align === 'left' ? 'flushleft' : 'flushright'; return `\\begin{${e}}\n${join(b.blocks)}\\end{${e}}\n`; }
-      case 'hr': return `\\begin{center}\\rule{0.5\\linewidth}{0.4pt}\\end{center}\n`;
+      case 'hr': return styled ? '\\par\\vspace{0.4em}\\noindent{\\color[HTML]{B5B5B5}\\rule{\\linewidth}{0.5pt}}\\par\\vspace{0.4em}\n'   // a full-width hairline, as page.css
+        : `\\begin{center}\\rule{0.5\\linewidth}{0.4pt}\\end{center}\n`;
       case 'brk': return `\\newpage\n`;
       case 'toc': return `\\tableofcontents\n`;
       case 'lof': return `\\listoffigures\n`;
@@ -1863,13 +2073,14 @@ function toLatex(src, opts) {
         const w = /%$/.test(wv) ? +(parseFloat(wv) / 100).toFixed(3) + '\\linewidth' : /px$/.test(wv) ? +(parseFloat(wv) * 0.75).toFixed(1) + 'pt' : wv || '0.8\\linewidth';
         const g = `\\includegraphics[width=${w},height=0.8\\textheight,keepaspectratio]{${texImage(b.src, ctx)}}`;
         if (!b.n) return `\\begin{center}\n  ${g}\n\\end{center}\n`;
-        return `\\begin{figure}[htbp]\n  \\centering\n  ${g}\n  ${caption(b.cap)}${lab(b.id)}\n\\end{figure}\n`;
+        // styled: the figure sits at the left margin over its left-aligned caption, as in the proof
+        return `\\begin{figure}[htbp]\n${styled ? '' : '  \\centering\n'}  ${g}\n  ${caption(b.cap)}${lab(b.id)}\n\\end{figure}\n`;
       }
       case 'plot': {
         needs.add('pgfplots');
         const GP = window.GalleyPlot;
         let pic;
-        if (GP && typeof GP.toPgfplots === 'function') pic = GP.toPgfplots(b, { tinl: t => T(t) });
+        if (GP && typeof GP.toPgfplots === 'function') pic = GP.toPgfplots(b, { tinl: t => T(t), accent: styled ? 'accent' : '' });
         else {
           let P; try { P = parsePlot(b); } catch (e) { P = { curves:[], dom:[-5,5] }; }
           const styles = ['solid', 'dashed', 'dotted', 'dashdotted'];
@@ -1882,7 +2093,7 @@ function toLatex(src, opts) {
         }
         pic = pic.replace(/\n+$/, '').split('\n').map(x => '  ' + x).join('\n');
         if (!b.n) return `\\begin{center}\n${pic}\n\\end{center}\n`;
-        return `\\begin{figure}[htbp]\n  \\centering\n${pic}\n  ${caption(b.a.kv.caption)}${lab(b.id)}\n\\end{figure}\n`;
+        return `\\begin{figure}[htbp]\n${styled ? '' : '  \\centering\n'}${pic}\n  ${caption(b.a.kv.caption)}${lab(b.id)}\n\\end{figure}\n`;
       }
       case 'table': {
         if (b.rawTex) { rawNeeds(b.rawTex, needs); return b.rawTex + '\n'; }
@@ -1893,7 +2104,7 @@ function toLatex(src, opts) {
         const spec = b.align.map((a, k) => wide && longest[k] > 24 ? `>{\\${a === 'center' ? 'centering' : a === 'right' ? 'raggedleft' : 'raggedright'}\\arraybackslash}X` : a[0]).join('');
         const row = r => '    ' + b.head.map((_, k) => T(r[k] || '')).join(' & ') + ' \\\\';
         const tabular = wide ? (needs.add('tabularx'), `\\begin{tabularx}{\\linewidth}{${spec}}`) : `\\begin{tabular}{${spec}}`;
-        const body = `  ${tabular}\n    \\toprule\n${row(b.head)}\n    \\midrule\n${b.rows.map(row).join('\n')}${b.rows.length ? '\n' : ''}    \\bottomrule\n  \\end{${wide ? 'tabularx' : 'tabular'}}\n`;
+        const body = `  ${tabular}\n    \\toprule\n${row(b.head)}\n    \\midrule\n${b.rows.map((r, i) => (styled && isTotalRow(b, i) ? '    \\midrule\n' : '') + row(r)).join('\n')}${b.rows.length ? '\n' : ''}    \\bottomrule\n  \\end{${wide ? 'tabularx' : 'tabular'}}\n`;
         const notes = ctx.cellNotes; ctx.cellNotes = null;
         // footnotes in cells: \footnotemark inside, \footnotetext after (numbered to match)
         const after = notes.length ? `\\addtocounter{footnote}{-${notes.length}}\n` + notes.map(x => `\\stepcounter{footnote}\\footnotetext{${x}}`).join('\n') + '\n' : '';
@@ -1910,7 +2121,9 @@ function toLatex(src, opts) {
         if (own(PROOFLIKE, k)) { needs.add('galleysolution'); return `\\begin{galleysolution}[${opt(b.title ? T(b.title) : PROOFLIKE[k])}]${lab(b.id)}\n${join(b.blocks)}\\end{galleysolution}\n`; }
         needs.add('galleycallout');
         const label = b.title ? T(b.title) : own(CALLOUT, k) ? CALLOUT[k] : texEsc(cap(k));
-        return `\\begin{galleycallout}{${label}}${lab(b.id)}\n${join(b.blocks)}\\end{galleycallout}\n`;
+        // in the document styles each kind has its own bar colour (as page.css): \definecolor'd below
+        const cc = !styled ? '' : `[${({ tip:'galleytip', hint:'galleytip', important:'galleyimportant', warning:'galleywarning', caution:'galleycaution', danger:'galleycaution', box:'galleybox' })[k] || 'accent'}]`;
+        return `\\begin{galleycallout}${cc}{${label}}${lab(b.id)}\n${join(b.blocks)}\\end{galleycallout}\n`;
       }
     }
     return '';
@@ -1919,7 +2132,7 @@ function toLatex(src, opts) {
   // title block
   const A = authorBlock(m);
   let authorTex = '';
-  if (A.names.length) {
+  if (A.names.length && !styled) {
     const nm = a => T(a.n) + (a.email && A.mode !== 'each' ? `\\thanks{\\texttt{${texEsc(a.email)}}}` : '');
     if (A.mode === 'marks' || A.mode === 'shared') {
       needs.add('authblk');
@@ -1936,7 +2149,13 @@ function toLatex(src, opts) {
   // theorem declarations: one plain family sharing the theorem counter, one definition family sharing its own,
   // exactly as the proof numbers them (Theorem 1, Lemma 2; Definition 1, Example 2)
   const sub = typeof m.subtitle === 'string' ? m.subtitle.trim() : '';
-  const front = (m.title ? `\\title{${T(m.title)}${sub ? `\\\\[0.5ex]\\large ${T(sub)}` : ''}}\n` : '') + authorTex + (m.title ? `\\date{${date}}\n` : '');
+  const front = styled ? '' : (m.title ? `\\title{${T(m.title)}${sub ? `\\\\[0.5ex]\\large ${T(sub)}` : ''}}\n` : '') + authorTex + (m.title ? `\\date{${date}}\n` : '');
+  // page setup from paginate.js when it is loaded, so the PDF has the proof's margins
+  let PS = null;
+  try { if (typeof window.Galley.pageLatex === 'function') PS = window.Galley.pageLatex(S); } catch (e) { PS = null; }
+  if (!PS || typeof PS.preamble !== 'string') PS = pageSetupTex(S);
+  const SX = styled ? styleTex(S, m, A, T, { sub, date, abstract, kw, title: m.title ? T(m.title) : '', plain: m.title ? T(stripNotes(m.title)) : '', callouts: needs.has('galleycallout'), afterTitle: PS.afterTitle }) : null;
+  if (SX) SX.needs.forEach(p => needs.add(p));
   const thm = [];
   const fam = (f, base, style) => {
     const ks = [...ctx.thmUsed].filter(e => THM[e.replace('*', '')] === f);
@@ -1959,10 +2178,6 @@ function toLatex(src, opts) {
     // \providecommand then \renewcommand works whether or not LaTeX already defines the name
     return `\\providecommand{${d.name}}{}\\renewcommand{${d.name}}${d.n ? `[${d.n}]` : ''}${d.opt !== null ? `[${d.opt}]` : ''}{${body}}`;
   });
-  // page setup from paginate.js when it is loaded, so the PDF has the proof's margins
-  let PS = null;
-  try { if (typeof window.Galley.pageLatex === 'function') PS = window.Galley.pageLatex(S); } catch (e) { PS = null; }
-  if (!PS || typeof PS.preamble !== 'string') PS = pageSetupTex(S);
   const clsOpts = [S.size, PAPER[S.paper].tex].concat(S.cols === 2 ? ['twocolumn'] : []);
   const P = [];
   P.push('\\usepackage[utf8]{inputenc}', '\\usepackage[T1]{fontenc}', FONTS[S.font].tex);
@@ -1972,8 +2187,10 @@ function toLatex(src, opts) {
   if (needs.has('soul')) P.push('\\usepackage{soul}');
   if (needs.has('booktabs')) P.push('\\usepackage{booktabs}');
   if (needs.has('tabularx')) P.push('\\usepackage{tabularx}');
+  if (needs.has('calc')) P.push('\\usepackage{calc}');
   if (needs.has('enumitem')) P.push('\\usepackage[shortlabels]{enumitem}');
   if (needs.has('authblk')) P.push('\\usepackage{authblk}');
+  if (SX) P.push(...SX.preamble);   // before subcaption (it loads caption) and hyperref
   if (needs.has('pgfplots')) P.push('\\usepackage{pgfplots}', '\\pgfplotsset{compat=1.18}');
   [...new Set(Object.values(RAWPKG).concat('multirow', 'subcaption', 'siunitx'))].forEach(p => { if (needs.has(p) && p !== 'tabularx') P.push(`\\usepackage{${p}}`); });
   P.push('\\usepackage[hidelinks]{hyperref}');
@@ -1981,7 +2198,7 @@ function toLatex(src, opts) {
   if (numbered4) P.push('\\setcounter{secnumdepth}{4}');
   const td = parseInt(m.tocdepth, 10); if (td >= 1 && td <= 4) P.push(`\\setcounter{tocdepth}{${td}}`);
   if (thm.length) P.push(...thm);
-  if (needs.has('galleycallout')) P.push('\\newenvironment{galleycallout}[1]{\\begin{quote}\\if\\relax\\detokenize{#1}\\relax\\else\\textbf{#1}\\par\\smallskip\\fi}{\\end{quote}}');
+  if (needs.has('galleycallout') && !SX) P.push('\\newenvironment{galleycallout}[1]{\\begin{quote}\\if\\relax\\detokenize{#1}\\relax\\else\\textbf{#1}\\par\\smallskip\\fi}{\\end{quote}}');
   if (needs.has('galleysolution')) P.push('\\newenvironment{galleysolution}[1][Solution]{\\begin{trivlist}\\item[\\hskip\\labelsep\\itshape #1.]\\ignorespaces}{\\end{trivlist}}');
   P.push(...macros);
   const out = `% Exported from Galley
@@ -1990,7 +2207,7 @@ ${P.filter(Boolean).join('\n')}
 \u0005
 ${front}
 \\begin{document}
-${m.title ? '\\maketitle\n' + (PS.afterTitle ? PS.afterTitle + '\n' : '') : ''}${abstract ? `\\begin{abstract}\n${abstract}${kw ? `\n\\noindent\\textbf{Keywords:} ${kw}\n` : ''}\\end{abstract}\n` : kw ? `\\noindent\\textbf{Keywords:} ${kw}\n\n` : ''}
+${SX ? SX.front : m.title ? '\\maketitle\n' + (PS.afterTitle ? PS.afterTitle + '\n' : '') : ''}${SX ? '' : abstract ? `\\begin{abstract}\n${abstract}${kw ? `\n\\noindent\\textbf{Keywords:} ${kw}\n` : ''}\\end{abstract}\n` : kw ? `\\noindent\\textbf{Keywords:} ${kw}\n\n` : ''}
 ${body}${bibl}
 \\end{document}
 `.normalize('NFC');
@@ -2193,10 +2410,10 @@ const GUIDE = [
   ['Macro', '', '\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\lVert #1 \\rVert}'],
   ['Comment', '% not printed', '% not printed'],
   ['Authors and affiliations', 'author: A. Author^1; B. Coauthor^1,2\naffiliation: 1=Dept. of Mathematics, MIT; 2=ETH Zürich\nemail: a@mit.edu; b@ethz.ch\nkeywords: catenary, variational calculus', ''],
-  ['Document settings', '---\ntitle: …\nsubtitle: …\nauthor: A; B\nfont: classic | garamond | serif\npaper: letter | a4\ncolumns: 1 | 2\nfontsize: 10pt | 11pt | 12pt\nmargins: narrow | normal | wide\nspacing: single | 1.5 | double\npagenumbers: bottom | none\ntocdepth: 1 | 2 | 3\nnocite: *\n---', '\\documentclass[11pt,twocolumn]{article}'],
+  ['Document settings', '---\ntitle: …\nsubtitle: …\nauthor: A; B\nstyle: article | report | resume | letter\naccent: navy | oxblood | forest | slate | plum | ink | #RRGGBB\ncontact: email; phone; city\nfont: classic | garamond | serif | sans\npaper: letter | a4\ncolumns: 1 | 2\nfontsize: 10pt | 11pt | 12pt\nmargins: tight | narrow | normal | wide\nspacing: single | 1.5 | double\npagenumbers: bottom | none\ntocdepth: 1 | 2 | 3\nnocite: *\n---', '\\documentclass[11pt,twocolumn]{article}'],
 ];
 
-window.Galley = { BLANK, SAMPLE, $, esc, cap, todayStr, debounce, store, FONTS, PAPER, SIZES, MARGINS, pageMargins, tex, kcache, RX, MATHENV, THM, THMSTYLE, PROOFLIKE, CALLOUT, attrs, splitCells, parseDoc, parseBlocks, number, inl, normExpr, compile, parsePlot, plotSVG, makeCx, blockHTML, blocksHTML, authorsOf, authorBlock, render, settings, texEsc, tinl, toLatex, highlight, inlHL, SNIPS, ICONS, CMDS, GUIDE, G, SYM, parseBib, accentsToUnicode, normSrc, dict, own,
+window.Galley = { BLANK, SAMPLE, $, esc, cap, todayStr, debounce, store, FONTS, PAPER, SIZES, MARGINS, pageMargins, STYLES, ACCENTS, HEADSANS, contactItems, isTotalRow, tex, kcache, RX, MATHENV, THM, THMSTYLE, PROOFLIKE, CALLOUT, attrs, splitCells, parseDoc, parseBlocks, number, inl, normExpr, compile, parsePlot, plotSVG, makeCx, blockHTML, blocksHTML, authorsOf, authorBlock, render, settings, texEsc, tinl, toLatex, highlight, inlHL, SNIPS, ICONS, CMDS, GUIDE, G, SYM, parseBib, accentsToUnicode, normSrc, dict, own,
   setImageResolver: f => { imageURL = f; },
   /* optional: f(stem) → URL for \includegraphics{name} written without an extension */
   setLooseImageResolver: f => { looseImage = f; },

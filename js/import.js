@@ -49,6 +49,8 @@ function fromTex(text) {
   const fs = cls.match(/\b(10|11|12)pt\b/); if (fs) meta.push('fontsize: ' + fs[0]);
   if (/\\usepackage(\[[^\]]*\])?\{ebgaramond\}/.test(pre)) meta.push('font: garamond');
   else if (/\\usepackage(\[[^\]]*\])?\{(charter|XCharter)\}/.test(pre)) meta.push('font: serif');
+  // Source Sans as the body face (Galley's font: sans); without [default] it only sets the sans family
+  else if (/\\usepackage\[[^\]]*\bdefault\b[^\]]*\]\{(sourcesanspro|sourcesans)\}/.test(pre)) meta.push('font: sans');
   const abs = body.match(/\\begin\{abstract\}([\s\S]*?)\\end\{abstract\}/);
   if (abs) { meta.push('abstract: ' + oneLine(abs[1])); body = body.replace(abs[0], ''); }
   const macros = (pre.match(/^\s*\\(?:re)?newcommand.*$/gm) || []).map(s => s.trim());

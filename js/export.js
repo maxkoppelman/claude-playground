@@ -18,7 +18,7 @@ const CDN = Object.assign({
   docx: 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js',
   jszip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
   katexCSS: 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css',
-  fontsCSS: 'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap'
+  fontsCSS: 'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap'
 }, window.GalleyLibURLs || {});
 
 /* ───────────── small helpers ───────────── */
@@ -200,8 +200,8 @@ function mediaOf(doc) {
 function plotFile(b, meta) {
   const g = G();
   let svg = '';
-  try { svg = g.plotSVG(b, { issue() {} }); } catch (e) { svg = '<svg viewBox="0 0 420 260"></svg>'; }
   const S = g.settings(meta || {});
+  try { svg = g.plotSVG(b, { issue() {}, plotAccent: S.style && S.style !== 'article' ? S.accent : '' }); } catch (e) { svg = '<svg viewBox="0 0 420 260"></svg>'; }
   const font = String((g.FONTS[S.font] || {}).doc || 'Georgia,serif').replace(/KaTeX_Main,?/g, '').replace(/"/g, "'");
   const vb = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
   const W = vb ? vb[1] : 420, H = vb ? vb[2] : 260;
@@ -360,6 +360,9 @@ function toMarkdown(src, R) {
     else if (names.length) fm.push('author:', ...names.map(n => '  - ' + yq(n)));
     if (meta.date) fm.push('date: ' + yq(/^(today|\\today)$/i.test(meta.date.trim()) ? g.todayStr() : plainVia(scratch, meta.date)));
   }
+  // the document style's own keys and the page setup pass through as written, so the file opens in Galley
+  // looking the same (Pandoc reads fontsize too, and leaves the others alone)
+  ['style', 'accent', 'contact', 'font', 'fontsize', 'margins', 'pagenumbers'].forEach(k => { if (typeof meta[k] === 'string' && meta[k].trim()) fm.push(k + ': ' + yq(meta[k].trim())); });
 
   const media = mediaOf(doc);
   const pathOf = b => { const m = media.find(x => x.b === b); return m ? mdPath(m.path) : mdPath(b.src || ''); };
@@ -479,8 +482,9 @@ function toMarkdown(src, R) {
   const out = [];
   if (fm.length) out.push('---\n' + fm.join('\n') + '\n---');
   if (meta.abstract || doc.abstract) {
-    if (doc.abstract) out.push(blocks(doc.abstract.blocks, { lead: '**Abstract.**' }));
-    else out.push('**Abstract.** ' + md(meta.abstract));
+    const lead = g.settings(meta).style === 'article' ? '**Abstract.**' : '**Summary.**';   // as the proof labels it
+    if (doc.abstract) out.push(blocks(doc.abstract.blocks, { lead }));
+    else out.push(lead + ' ' + md(meta.abstract));
   }
   const body = blocks(doc.blocks);
   if (body) out.push(body);
@@ -608,7 +612,20 @@ const FALLBACK_CSS = `.page{--fs:14.667px;width:var(--pw);height:var(--ph);paddi
 .page .eq{display:grid;grid-template-columns:1fr minmax(0,max-content) 1fr;align-items:center;margin:.75em 0}.page .eq .katex-display{grid-column:2;margin:0}.page .eq .eqn{grid-column:3;justify-self:end}
 .page figure{margin:1em 0;text-align:center}.page figure img,.page figure svg{max-width:100%;height:auto}.page table{border-collapse:collapse;margin:0 auto}
 .page table thead tr{border-top:1.2px solid #111;border-bottom:.6px solid #111}.page table tbody tr:last-child{border-bottom:1.2px solid #111}.page th,.page td{padding:.25em .8em;font-weight:400}
-.page a{color:inherit;text-decoration:none}.page pre.code{background:#f4f5f6;padding:.7em .9em;white-space:pre-wrap}.page .note{border:.5px solid #444;padding:.6em .8em}`;
+.page a{color:inherit;text-decoration:none}.page pre.code{background:#f4f5f6;padding:.7em .9em;white-space:pre-wrap}.page .note{border:.5px solid #444;padding:.6em .8em}
+.page:is(.st-report,.st-resume,.st-letter) p{text-indent:0}.page:is(.st-report,.st-resume,.st-letter) p+p{margin-top:calc(var(--fs) * .6)}.page:is(.st-resume,.st-letter,.st-report.f-sans) :where(p,li,dd){text-align:left;hyphens:manual}.page:is(.st-report,.st-resume,.st-letter) :where(li,li>p,dd){text-align:left;hyphens:manual}
+.page:is(.st-report,.st-resume,.st-letter) tbody tr.total td{border-top:.05em solid #000}.page:is(.st-report,.st-resume,.st-letter) figure:not(.tbl) :is(img,svg){margin-left:0}
+.page:is(.st-report,.st-resume,.st-letter) .titleblock{text-align:left;margin-top:0}.page:is(.st-report,.st-resume,.st-letter) .titleblock h1{font-weight:700;margin:0}.page .hfr{float:right}
+.page:is(.st-report,.st-resume,.st-letter) figure.tbl table{width:100%}.page:is(.st-report,.st-resume,.st-letter) thead th{background:color-mix(in srgb,var(--accent) 8%,#fff);font-family:var(--head,var(--doc));font-weight:600}.page:is(.st-report,.st-resume,.st-letter) figcaption{text-align:left}
+.page:is(.st-report,.st-resume,.st-letter) .env.callout:not(.box){border:0;border-left:2pt solid var(--accent);background:color-mix(in srgb,var(--accent) 5%,#fff);padding:.6em .9em}
+.page:is(.st-report,.st-resume,.st-letter) dl{display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr);column-gap:1em}.page:is(.st-report,.st-resume,.st-letter) dd{margin:0}
+.page.st-report .titleblock{font-family:var(--head,var(--doc));margin-bottom:calc(var(--fs) * 1.6)}.page.st-report .tb-org{font-size:.92em;font-weight:600;color:var(--accent);margin-bottom:.55em}.page.st-report .titleblock h1{font-size:calc(var(--LARGE,1.75) * 1.18em);line-height:1.15}
+.page.st-report .subtitle{font-size:1.1em;color:#3a3a3a;margin:.35em 0 0}.page.st-report .tb-meta{display:flex;justify-content:space-between;margin-top:.9em;font-size:.92em;color:#333}.page.st-report .tb-rule{border-top:1.2pt solid var(--accent);margin-top:.55em}
+.page.st-report h2.hd{color:var(--accent);font-family:var(--head,var(--doc))}.page.st-report .abstract{font-size:1em;margin:0 0 1.4em;padding-left:1em;border-left:2.5pt solid var(--accent)}.page.st-report .abstract h6{font-family:var(--head,var(--doc));text-transform:uppercase;letter-spacing:.1em;color:var(--accent);text-align:left}
+.page.st-report .pfoot{border-top:.5pt solid #bbb;font-size:.82em;color:#555;justify-content:space-between;font-family:var(--head,var(--doc))}
+.page.st-resume .titleblock h1{font-size:calc(var(--LARGE,1.75) * 1.3em);line-height:1.1}.page.st-resume .subtitle{color:var(--accent);margin:.2em 0 0}.page:is(.st-resume,.st-letter) .tb-contact{color:#333;font-size:.92em;margin-top:.45em}.page:is(.st-resume,.st-letter) .tb-contact .sep{margin:0 .55em;color:#999}
+.page.st-resume .tb-rule{border-top:.8pt solid var(--accent);margin:.6em 0 .9em}.page.st-resume h2.hd{font-variant:small-caps;letter-spacing:.06em;color:var(--accent);border-bottom:.5pt solid #b5b5b5;padding-bottom:.15em;margin:1.05em 0 .5em}
+.page.st-letter .titleblock h1{color:var(--accent)}.page.st-letter .tb-rule{border-top:.6pt solid var(--accent);margin:.55em 0 2.2em}.page.st-letter .tb-date{margin-bottom:1.6em}.page.st-letter p+p{margin-top:calc(var(--fs) * .9)}`;
 
 /** Inline an already-loaded image as a data: URL so the file works on its own. */
 function inlineImage(orig, clone) {
@@ -748,6 +765,30 @@ function bakeHyphens(page) {
 }
 
 /** Draw each page with html2canvas and assemble a PDF. Tall pages are sliced across sheets. */
+/** html2canvas 1.4 throws on colours it can't parse, such as the color(srgb …) a browser reports for
+    color-mix() (the document styles tint table header rows and callouts with it). On a laid-out clone,
+    rewrite every such computed colour as rgb(), drawn through a 1×1 canvas so any CSS colour works. */
+const COLOR_PROPS = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'outline-color', 'text-decoration-color', 'column-rule-color', 'box-shadow', 'text-shadow', 'fill', 'stroke'];
+const COLOR_FN = /\b(?:color|lab|lch|oklab|oklch|hwb|color-mix)\((?:[^()]|\([^()]*\))*\)/g;
+let colorProbe = null;
+function plainColor(c) {
+  if (!colorProbe) { const cv = document.createElement('canvas'); cv.width = cv.height = 1; colorProbe = cv.getContext('2d', { willReadFrequently: true }); }
+  const x = colorProbe;
+  x.clearRect(0, 0, 1, 1); x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = x.getImageData(0, 0, 1, 1).data;
+  return a === 255 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${+(a / 255).toFixed(3)})`;
+}
+function plainColors(root) {
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    const cs = getComputedStyle(el);
+    for (const p of COLOR_PROPS) {
+      const v = cs.getPropertyValue(p);
+      if (v && COLOR_FN.test(v)) { COLOR_FN.lastIndex = 0; el.style.setProperty(p, v.replace(COLOR_FN, plainColor), 'important'); }
+      COLOR_FN.lastIndex = 0;
+    }
+  }
+}
+
 async function toPDF(pagesEl, opts = {}) {
   const pages = pagesEl ? [...pagesEl.querySelectorAll('.page')] : [];
   if (!pages.length) throw new Error('There are no pages to export yet. Write something first.');
@@ -771,6 +812,7 @@ async function toPDF(pagesEl, opts = {}) {
       await fontsReady();
       await imagesReady(c);
       try { bakeHyphens(c); } catch (e) { /* cosmetic only */ }
+      plainColors(c);
       let canvas;
       try {
         canvas = await h2c(c, { scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false });
@@ -959,6 +1001,7 @@ function runsOf(html, base = {}) {
       if (cl.contains('fnref') && n.dataset.fn) { out.push({ fn: +n.dataset.fn }); continue; }
       if (cl.contains('cite') || cl.contains('xref') || cl.contains('unres') || cl.contains('latex')) { out.push(Object.assign({}, st, { text: n.textContent })); continue; }
       if (tag === 'br') { out.push({ br: true }); continue; }
+      if (cl.contains('hfr')) { out.push({ tab: true }); walk(n, st); continue; }   // \hfill: the rest of the line goes to a right tab stop
       const s = Object.assign({}, st);
       if (tag === 'a') { const h = n.getAttribute('href') || ''; if (/^(https?:|mailto:)/i.test(h)) s.href = h; }
       else if (tag === 'strong' || tag === 'b') s.b = true;
@@ -992,8 +1035,15 @@ const runsText = runs => runs.map(r => r.text || (r.math ? r.math : '')).join(''
 const DOCX_FONTS = {
   classic: { ascii: 'Latin Modern Roman', hAnsi: 'Latin Modern Roman', cs: 'Cambria', eastAsia: 'Cambria' },
   garamond: 'EB Garamond',
-  serif: 'Source Serif 4'
+  serif: 'Source Serif 4',
+  sans: 'Source Sans 3'
 };
+/* LaTeX's \normalsize, \large, \Large and \LARGE in points for each class size (the proof's --large etc. are the same ratios). */
+const DOCX_PT = { '10pt': [10, 12, 14.4, 17.28], '11pt': [10.95, 12, 14.4, 17.28], '12pt': [12, 14.4, 17.28, 20.74] };
+/* Callout bar colours in the document styles (page.css): note and info take the accent. */
+const DOCX_CALLOUT = { tip: '2F6B45', hint: '2F6B45', important: '5A3F86', warning: '8A6418', caution: '962E26', danger: '962E26', box: '4A4A4A' };
+/** #RRGGBB mixed with white: share f of the colour (CSS color-mix(in srgb, c f, #fff)). */
+const tint = (hex, f) => hex.replace('#', '').match(/../g).map(x => Math.round(parseInt(x, 16) * f + 255 * (1 - f)).toString(16).padStart(2, '0')).join('').toUpperCase();
 const DOCX_PAPER = { letter: { w: 12240, h: 15840 }, a4: { w: 11906, h: 16838 } }; // twips
 const CODE_FONT = 'Consolas';
 
@@ -1015,14 +1065,24 @@ async function toDocx(src, R, opts = {}) {
   const HP = Math.round(parseFloat(S.size) * 2) || 22;
   const fsPx = (g.SIZES && g.SIZES[S.size]) || 14.667;
   const PAPER = DOCX_PAPER[S.paper] || DOCX_PAPER.letter;
-  const MARGIN = { narrow: 1080, normal: 1440, wide: 1800 }[S.margins] || 1440;
-  const TW = PAPER.w - 2 * MARGIN;
+  const MARGIN = { tight: 1080, narrow: 1080, normal: 1440, wide: 1800 }[S.margins] || 1440;
+  // document styles (report, résumé, letter): the proof's own margins, no paragraph indents, accent-coloured headings and rules
+  // ragged right: résumé, letter, and a report in Source Sans (justified sans opens rivers); list items in every style
+  const ST = S.style || 'article', styled = ST !== 'article', ragged = ST === 'resume' || ST === 'letter' || (ST === 'report' && S.font === 'sans');
+  const PM = styled && g.pageMargins ? g.pageMargins(S) : null;
+  const MX = PM ? Math.round(PM.x * 1440) : MARGIN, MT = PM ? Math.round(PM.top * 1440) : MARGIN, MB = PM ? Math.round(PM.bottom * 1440) : MARGIN;
+  const TW = PAPER.w - 2 * MX;
   const COLGAP = 403;
   const BTW = S.cols === 2 ? Math.floor((TW - COLGAP) / 2) : TW; // body text width
   const LINE = S.spacing === 'double' ? 480 : S.spacing === '1.5' ? 360 : 264;
   const FONT = DOCX_FONTS[S.font] || 'Cambria';
   const sz = f => Math.round(HP * f);
   const em = f => Math.round(f * HP * 10); // f em in twips (1pt = 20 twips, HP = 2*pt)
+  const ACC = String(S.accent || '#000000').replace('#', '').toUpperCase();
+  const HEAD = ST === 'report' && S.font === 'serif' ? 'Source Sans 3' : FONT;   // the proof's --head
+  const ALIGN = ragged ? D.AlignmentType.LEFT : D.AlignmentType.JUSTIFIED;
+  const PSP = styled ? em({ report: 0.6, resume: 0.3, letter: 0.9 }[ST]) : 0;   // space after a paragraph
+  const PT = DOCX_PT[S.size] || DOCX_PT['11pt'], rel = k => PT[k] / PT[0];      // 1 large, 2 Large, 3 LARGE, as a ratio of the body size
 
   // ── pass 1 collects deferred builders; math and images are prepared before they run
   const mathJobs = new Map();
@@ -1086,6 +1146,8 @@ async function toDocx(src, R, opts = {}) {
     if (r.mark) o.highlight = 'yellow';
     if (r.code) { o.font = CODE_FONT; o.size = Math.round((c.size || HP) * 0.9); }
     else if (c.size) o.size = c.size;
+    if (c.font && !r.code) o.font = c.font;
+    if (c.spacing) o.characterSpacing = c.spacing;
     if (r.color || c.color) o.color = r.color || c.color;
     if (r.href) o.style = 'Hyperlink';
     return new D.TextRun(o);
@@ -1111,6 +1173,7 @@ async function toDocx(src, R, opts = {}) {
     if (c.right) ind.right = (ind.right || 0) + c.right;
     if (Object.keys(ind).length) o.indent = ind;
     if (c.border && !o.border) o.border = c.border;
+    if (c.shade && !o.shading) o.shading = { type: D.ShadingType.CLEAR, color: 'auto', fill: c.shade };
     return o;
   };
 
@@ -1139,18 +1202,23 @@ async function toDocx(src, R, opts = {}) {
       case 'h': {
         const rs = runs(inl(b.text));
         const lvl = Math.min(4, Math.max(1, b.level || 1));
-        out.push(() => new D.Paragraph({ heading: D.HeadingLevel['HEADING_' + lvl], keepNext: true, children: [...(b.num ? [new D.TextRun({ text: b.num + '\u2003' })] : []), ...mk(rs, { mathScale: [1.2, 1.07, 1, 1][lvl - 1] })] }));
+        // résumé sections sit on a grey hairline
+        const rule = ST === 'resume' && lvl === 1 ? { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: 'B5B5B5', space: 2 } } : undefined;
+        out.push(() => new D.Paragraph({ heading: D.HeadingLevel['HEADING_' + lvl], keepNext: true, border: rule, children: [...(b.num ? [new D.TextRun({ text: b.num + (styled ? '\u2002' : '\u2003') })] : []), ...mk(rs, { mathScale: [1.2, 1.07, 1, 1][lvl - 1] })] }));
         break;
       }
       case 'p': {
         let rs = runs(inl(b.text), base);
         if (lead) rs = lead.concat([{ text: ' ' }], rs);
+        const hfill = rs.some(r => r.tab);   // \hfill sends the rest of its line to the right edge (as a proof's QED does)
         if (qed) rs = rs.concat([{ tab: true }, { text: '∎' }]);
-        const indent = !c.noIndent && prev === 'p' && !lead ? { firstLine: em(1.5) } : undefined;
+        const indent = !c.noIndent && !styled && prev === 'p' && !lead ? { firstLine: em(1.5) } : undefined;
         out.push(() => new D.Paragraph(paraOpts(c, {
-          alignment: c.align || D.AlignmentType.JUSTIFIED,
+          // a line with a right-aligned part is set flush left: Word would stretch a justified line that ends in a break
+          alignment: c.align || (hfill ? D.AlignmentType.LEFT : ALIGN),
           indent, children: mk(rs, c),
-          tabStops: qed ? [{ type: D.TabStopType.RIGHT, position: BTW - (c.right || 0) }] : undefined
+          spacing: PSP ? { after: c.psp ?? PSP } : undefined,
+          tabStops: qed || hfill ? [{ type: D.TabStopType.RIGHT, position: BTW - (c.right || 0) }] : undefined
         })));
         break;
       }
@@ -1195,6 +1263,16 @@ async function toDocx(src, R, opts = {}) {
         break;
       }
       case 'brk': out.push(() => new D.Paragraph({ children: [new D.PageBreak()] })); break;
+      case 'vsp': {
+        // \vspace{3em} (a letter's signature space) as an empty line of exactly that height; styled documents only,
+        // so article exports stay as they were
+        if (!styled) break;
+        const v = String(b.size || '').trim(), k = v.match(/^(-?[\d.]+)\s*(em|ex|pt|px|in|cm|mm)$/);
+        const sk = { bigskip: 240, medskip: 120, smallskip: 60 }[v];
+        const t = sk || (k ? Math.round(parseFloat(k[1]) * { em: em(1), ex: em(0.5), pt: 20, px: 15, in: 1440, cm: 567, mm: 56.7 }[k[2]]) : 0);
+        if (t > 0) out.push(() => new D.Paragraph({ spacing: { before: 0, after: 0, line: t, lineRule: D.LineRuleType.EXACT }, children: [] }));
+        break;
+      }
       case 'toc': {
         (R.num.heads || []).filter(h => h.level <= 3).forEach(h => inl(h.text)); // keeps footnote numbers in step with the proof
         usesToc = true;
@@ -1236,13 +1314,30 @@ async function toDocx(src, R, opts = {}) {
       case 'callout': out.push(...envOf(Object.assign({}, b, { kind: b.kind || 'callout' }), c)); break;
       default: {
         if (isArr(b.blocks)) out.push(...blocks(b.blocks, c));
-        else if (isArr(b.items)) b.items.forEach(it => {
-          const term = it.term || it.dt; const def = it.text || it.def || it.dd || it.desc;
-          if (term) { const t = runs(inl(term), { b: true }); out.push(() => new D.Paragraph(paraOpts(c, { keepNext: true, spacing: { before: 80 }, children: mk(t, c) }))); }
-          if (def) { const d = runs(inl(def), base); out.push(() => new D.Paragraph(paraOpts(c, { alignment: D.AlignmentType.JUSTIFIED, indent: { left: 432 }, children: mk(d, c) }))); }
-          if (isArr(it.blocks)) out.push(...blocks(it.blocks, Object.assign({}, c, { indent: (c.indent || 0) + 432 })));
-        });
-        else if (typeof b.text === 'string') { const rs = runs(inl(b.text), base); out.push(() => new D.Paragraph(paraOpts(c, { alignment: D.AlignmentType.JUSTIFIED, children: mk(rs, c) }))); }
+        else if (isArr(b.items)) {
+          // the term column of a styled list: as wide as the longest term (estimated), at most 40% of the measure
+          const termW = Math.round(Math.min(tw(c) * 0.4, Math.max(...b.items.map(it => String(it.term || it.dt || '').length)) * fsPx * 0.55 * 15 + em(1)));
+          b.items.forEach(it => {
+            const term = it.term || it.dt;
+            const defs = isArr(it.defs) ? it.defs : [it.text || it.def || it.dd || it.desc].filter(Boolean);
+            const kids = isArr(it.children) ? it.children : isArr(it.blocks) ? it.blocks : [];
+            if (styled) {
+              // Term <tab> text, the text's further lines hanging at the tab
+              const t = term ? runs(inl(term), { b: true }) : [];
+              const ds = defs.map(d => runs(inl(d), base));
+              const first = t.concat([{ tab: true }], ds[0] || []);
+              const hang = { left: (c.indent || 0) + termW, hanging: termW };
+              out.push(() => new D.Paragraph(paraOpts(c, { alignment: D.AlignmentType.LEFT, indent: hang, spacing: { after: em(0.25) }, tabStops: [{ type: D.TabStopType.LEFT, position: (c.indent || 0) + termW }], children: mk(first, c) })));
+              ds.slice(1).forEach(d => out.push(() => new D.Paragraph(paraOpts(c, { alignment: ALIGN, indent: { left: (c.indent || 0) + termW }, spacing: { after: em(0.25) }, children: mk(d, c) }))));
+              if (kids.length) out.push(...blocks(kids, Object.assign({}, c, { indent: (c.indent || 0) + termW, first: true })));
+              return;
+            }
+            if (term) { const t = runs(inl(term), { b: true }); out.push(() => new D.Paragraph(paraOpts(c, { keepNext: true, spacing: { before: 80 }, children: mk(t, c) }))); }
+            defs.forEach(def => { const d = runs(inl(def), base); out.push(() => new D.Paragraph(paraOpts(c, { alignment: D.AlignmentType.JUSTIFIED, indent: { left: 432 }, children: mk(d, c) }))); });
+            if (kids.length) out.push(...blocks(kids, Object.assign({}, c, { indent: (c.indent || 0) + 432 })));
+          });
+        }
+        else if (typeof b.text === 'string') { const rs = runs(inl(b.text), base); out.push(() => new D.Paragraph(paraOpts(c, { alignment: ALIGN, children: mk(rs, c) }))); }
       }
     }
     return out;
@@ -1260,11 +1355,13 @@ async function toDocx(src, R, opts = {}) {
       const left = (c.indent || 0) + 420 + 420 * depth;
       const first = k === 0, last = k === b.items.length - 1 && !(it.children || []).length;
       out.push(() => new D.Paragraph({
-        alignment: D.AlignmentType.JUSTIFIED,
+        alignment: styled ? D.AlignmentType.LEFT : ALIGN,
         numbering: isTask ? undefined : { reference: ref, level: Math.min(depth, 8), instance },
         indent: { left, hanging: isTask ? 300 : 340, right: c.right || undefined },
         spacing: { before: first && depth === 0 ? 100 : 30, after: last && depth === 0 ? 100 : 30 },
         border: c.border,
+        shading: c.shade ? { type: D.ShadingType.CLEAR, color: 'auto', fill: c.shade } : undefined,
+        tabStops: rs.some(r => r.tab) ? [{ type: D.TabStopType.RIGHT, position: BTW - (c.right || 0) }] : undefined,
         children: mk(rs, c)
       }));
       (it.children || []).forEach(ch => {
@@ -1288,15 +1385,16 @@ async function toDocx(src, R, opts = {}) {
       const maxH = 8 * 96;
       if (h > maxH) { w *= maxH / h; h = maxH; }
       return new D.Paragraph(paraOpts(c, {
-        alignment: D.AlignmentType.CENTER, keepNext: !!capRs, keepLines: true, spacing: { before: 200, after: capRs ? 80 : 200 },
+        alignment: styled ? D.AlignmentType.LEFT : D.AlignmentType.CENTER, keepNext: !!capRs, keepLines: true, spacing: { before: 200, after: capRs ? 80 : 200 },
         children: [new D.ImageRun({ data: im.data, transformation: { width: Math.round(w), height: Math.round(h) }, altText: { title: `Figure ${b.n || ''}`.trim(), description: runsText(capRs || []) || `Figure ${b.n || ''}`, name: `Figure ${b.n || ''}`.trim() } })]
       }));
     });
     if (capRs) {
       const cs = { size: sz(0.92), mathScale: 0.92 };
+      // styled: left-aligned under the figure, the label in bold (in the heading face)
       out.push(() => new D.Paragraph(paraOpts(c, {
-        alignment: D.AlignmentType.JUSTIFIED, indent: { left: 360, right: 360 }, spacing: { after: 200 },
-        children: [new D.TextRun({ text: `Figure ${b.n || ''}.`.replace(' .', '.') + '\u2002', size: cs.size }), ...mk(capRs, cs)]
+        alignment: styled ? D.AlignmentType.LEFT : D.AlignmentType.JUSTIFIED, indent: styled ? undefined : { left: 360, right: 360 }, spacing: { after: 200 },
+        children: [new D.TextRun({ text: `Figure ${b.n || ''}.`.replace(' .', '.') + '\u2002', size: cs.size, bold: styled || undefined, font: styled ? HEAD : undefined }), ...mk(capRs, cs)]
       })));
     }
     return out;
@@ -1306,8 +1404,8 @@ async function toDocx(src, R, opts = {}) {
     const out = [];
     const cs = { size: sz(0.95), mathScale: 0.95 };
     if (capRs) out.push(() => new D.Paragraph(paraOpts(c, {
-      alignment: D.AlignmentType.CENTER, keepNext: true, spacing: { before: 200, after: 100 },
-      children: [new D.TextRun({ text: `Table ${b.n || ''}.`.replace(' .', '.') + '\u2002', size: sz(0.92) }), ...mk(capRs, { size: sz(0.92), mathScale: 0.92 })]
+      alignment: styled ? D.AlignmentType.LEFT : D.AlignmentType.CENTER, keepNext: true, spacing: { before: 200, after: 100 },
+      children: [new D.TextRun({ text: `Table ${b.n || ''}.`.replace(' .', '.') + '\u2002', size: sz(0.92), bold: styled || undefined, font: styled ? HEAD : undefined }), ...mk(capRs, { size: sz(0.92), mathScale: 0.92 })]
     })));
     out.push(() => {
       const ncol = Math.max(1, head.length);
@@ -1315,18 +1413,23 @@ async function toDocx(src, R, opts = {}) {
       const wOf = rs => rs.reduce((s, r) => s + (r.text ? r.text.length * fsPx * 0.95 * 0.5 : r.math !== undefined ? ((raster.get('I' + r.math) || { w: r.math.length * 6 }).w * 0.95) : 0), 0) * 15;
       const widths = Array.from({ length: ncol }, (_, k) => Math.max(700, 260 + Math.max(wOf(head[k] || []), ...rows.map(r => wOf(r[k] || [])))));
       const total = widths.reduce((a, x) => a + x, 0), avail = tw(c);
-      const cw = widths.map(x => Math.floor(total > avail ? x * avail / total : x));
+      // styled tables spread to the full measure, as in the proof
+      const cw = widths.map(x => Math.floor(total > avail || styled ? x * avail / total : x));
+      const hs = styled ? Object.assign({}, cs, { font: HEAD }) : cs;
       const line = s => ({ style: D.BorderStyle.SINGLE, size: s, color: '111111' });
       const none = { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
       const al = k => ({ center: D.AlignmentType.CENTER, right: D.AlignmentType.RIGHT })[(b.align || [])[k]] || D.AlignmentType.LEFT;
-      const cell = (rs, k, isHead, isLast) => new D.TableCell({
+      // styled: a tinted header row (accent at 8%) over a rule in the accent colour
+      // and a bold total row (**Total** in its first cell) under a rule of its own, as booktabs' \midrule
+      const cell = (rs, k, isHead, isLast, isTotal) => new D.TableCell({
         width: { size: cw[k], type: D.WidthType.DXA },
         margins: { top: 50, bottom: 50, left: 140, right: 140 },
-        borders: { top: isHead ? line(8) : none, bottom: isHead ? line(4) : isLast ? line(8) : none, left: none, right: none },
-        children: [new D.Paragraph({ alignment: al(k), children: mk(rs || [], cs) })]
+        shading: styled && isHead ? { type: D.ShadingType.CLEAR, color: 'auto', fill: tint(ACC, 0.08) } : undefined,
+        borders: { top: isHead ? line(8) : isTotal ? line(4) : none, bottom: isHead ? (styled ? { style: D.BorderStyle.SINGLE, size: 4, color: ACC } : line(4)) : isLast ? line(8) : none, left: none, right: none },
+        children: [new D.Paragraph({ alignment: al(k), children: mk(rs || [], isHead ? hs : cs) })]
       });
       const trs = [new D.TableRow({ tableHeader: true, cantSplit: true, children: Array.from({ length: ncol }, (_, k) => cell(head[k], k, true, !rows.length)) })];
-      rows.forEach((r, i) => trs.push(new D.TableRow({ cantSplit: true, children: Array.from({ length: ncol }, (_, k) => cell(r[k], k, false, i === rows.length - 1)) })));
+      rows.forEach((r, i) => trs.push(new D.TableRow({ cantSplit: true, children: Array.from({ length: ncol }, (_, k) => cell(r[k], k, false, i === rows.length - 1, styled && !!g.isTotalRow && g.isTotalRow(b, i))) })));
       return new D.Table({
         rows: trs, columnWidths: cw, alignment: D.AlignmentType.CENTER,
         borders: { top: line(8), bottom: line(8), left: none, right: none, insideHorizontal: none, insideVertical: none }
@@ -1352,10 +1455,20 @@ async function toDocx(src, R, opts = {}) {
       const ic = Object.assign({}, c, { italic: !!THMSTYLE[k], first: true });
       return spaced(blocks(inner, ic, { lead, qed: isProof }));
     }
+    const bold = rs => rs.map(r => Object.assign({}, r, { b: true }));
+    if (styled) {
+      // document styles: a bar down the left in the kind's colour on a light wash of it, the label on its own line
+      const col = DOCX_CALLOUT[k] || ACC;
+      const sc = Object.assign({}, c, { border: { left: { style: D.BorderStyle.SINGLE, size: 16, color: col, space: 8 } }, shade: tint(col, 0.05), indent: (c.indent || 0) + 220, right: (c.right || 0) + 120, first: true, noIndent: true, psp: em(0.4) });
+      const name = (g.CALLOUT && Object.prototype.hasOwnProperty.call(g.CALLOUT, k)) ? g.CALLOUT[k] : g.cap(k);
+      const lab = titleRs ? bold(titleRs) : name ? [{ text: name, b: true }] : null;
+      const head = lab ? [() => new D.Paragraph(paraOpts(sc, { keepNext: true, spacing: { before: 80, after: 60 }, children: mk(lab, Object.assign({}, sc, { font: HEAD })) }))] : [];
+      const body = blocks(inner, sc);
+      return spaced(head.concat(body.length ? body : head.length ? [] : [() => new D.Paragraph(paraOpts(sc, { children: [] }))]));
+    }
     // Notes, boxes, callouts and unknown environments: a thin ruled box.
     const box = { style: D.BorderStyle.SINGLE, size: 4, color: '444444', space: 6 };
     const bc = Object.assign({}, c, { border: { top: box, bottom: box, left: box, right: box }, indent: (c.indent || 0) + 140, right: (c.right || 0) + 140, first: true, noIndent: true });
-    const bold = rs => rs.map(r => Object.assign({}, r, { b: true }));
     if (k === 'note' || k === 'box') {
       // a titled note gets its title on a line of its own
       const head = titleRs ? [() => new D.Paragraph(paraOpts(bc, { keepNext: true, children: mk(bold(titleRs), bc) }))] : [];
@@ -1369,9 +1482,62 @@ async function toDocx(src, R, opts = {}) {
 
   let usesToc = false;
 
+  /** The title block of the document styles, left-aligned as in the proof (core.js styledTitle). Inline text is
+      converted in the proof's order (title, subtitle, then the rest) so footnote numbers match. */
+  function styledFront() {
+    const out = [];
+    const titleRs = runs(inl(meta.title));
+    const sub = typeof meta.subtitle === 'string' ? meta.subtitle.trim() : '';
+    const subRs = sub ? runs(inl(sub)) : null;
+    const dateRs = () => !meta.date ? null : /^(today|\\today)$/i.test(meta.date.trim()) ? [{ text: g.todayStr() }] : runs(inl(meta.date));
+    const P = (rs, c, o) => ({ rs, c, o: o || {} });   // one paragraph: runs, run context, paragraph options
+    const parts = [];
+    const A = g.authorBlock ? g.authorBlock(meta) : { names: g.authorsOf(meta).map(a => ({ n: a.n })), affs: [] };
+    let ruleW = 6, after = em(0.9), tail = null;
+    if (ST === 'report') {
+      const orgs = [...new Set((A.affs || []).map(a => a.text))].map(t => runs(inl(t)));
+      const who = A.names.map(a => runs(inl(a.n)));
+      const date = dateRs();
+      if (orgs.length) parts.push(P([].concat(...orgs.map((o, i) => (i ? [{ text: ' · ' }] : []).concat(o))).map(r => Object.assign({ b: true }, r)), { size: sz(0.92), color: ACC, font: HEAD }, { spacing: { after: em(0.55) } }));
+      parts.push(P(titleRs.map(r => Object.assign({ b: true }, r)), { size: sz(rel(3) * 1.18), font: HEAD, mathScale: 1.6 }, { spacing: { line: 240 } }));
+      if (subRs) parts.push(P(subRs, { size: sz(rel(1)), color: '3A3A3A', font: HEAD, mathScale: 1.1 }, { spacing: { before: em(0.35) } }));
+      if (who.length || date) parts.push(P([].concat(...who.map((w, i) => (i ? [{ text: ', ' }] : []).concat(w))).concat(date ? [{ tab: true }].concat(date) : []), { size: sz(0.92), color: '333333', font: HEAD }, { spacing: { before: em(0.9) }, tabStops: [{ type: D.TabStopType.RIGHT, position: TW }] }));
+      ruleW = 10; after = em(1.6);
+    } else {
+      // résumé and letter: the contact line comes from contact: (items separated by ;), else the authors
+      let items = g.contactItems ? g.contactItems(meta) : [];
+      if (!items.length) items = A.names.map(a => a.n).filter(n => n.trim() !== String(meta.title).trim());
+      const link = x => x.replace(/(^|[\s(:])([\w.+-]+@[\w-]+(?:\.[\w-]+)+)(?=$|[\s),;])/g, '$1<$2>');
+      const contact = [].concat(...items.map((x, i) => (i ? [{ text: '\u2002|\u2002', color: '999999' }] : []).concat(runs(inl(link(x))))));
+      const date = ST === 'letter' ? dateRs() : null;
+      if (ST === 'resume') {
+        parts.push(P(titleRs.map(r => Object.assign({ b: true }, r)), { size: sz(rel(3) * 1.3), mathScale: 1.6 }, { spacing: { line: 240 } }));
+        if (subRs) parts.push(P(subRs, { size: sz(rel(1)), color: ACC }, { spacing: { before: em(0.2) } }));
+        if (contact.length) parts.push(P(contact, { size: sz(0.92), color: '333333' }, { spacing: { before: em(0.45) } }));
+        ruleW = 6; after = em(0.9);
+      } else {
+        parts.push(P(titleRs.map(r => Object.assign({ b: true }, r)), { size: sz(rel(2) * 1.15), color: ACC, mathScale: 1.4 }, { spacing: { line: 240 } }));
+        if (subRs) parts.push(P(subRs, { size: sz(0.95), color: '444444' }, { spacing: { before: em(0.15) } }));
+        if (contact.length) parts.push(P(contact, { size: sz(0.88), color: '333333' }, { spacing: { before: em(0.35) } }));
+        ruleW = 5; after = em(2.2);
+        if (date) tail = P(date, {}, { spacing: { after: em(1.6) } });
+      }
+    }
+    // the rule in the accent colour is the last line's bottom border, .55em below it
+    parts.forEach((p, i) => {
+      const last = i === parts.length - 1;
+      const o = Object.assign({ alignment: D.AlignmentType.LEFT, keepNext: true }, p.o);
+      if (last) { o.border = { bottom: { style: D.BorderStyle.SINGLE, size: ruleW, color: ACC, space: Math.max(1, Math.round(em(0.55) / 20)) } }; o.spacing = Object.assign({}, o.spacing, { after }); }
+      out.push(() => new D.Paragraph(Object.assign(o, { children: mk(p.rs, p.c) })));
+    });
+    if (tail) out.push(() => new D.Paragraph(Object.assign({ alignment: D.AlignmentType.LEFT }, tail.o, { children: mk(tail.rs, tail.c) })));
+    return out;
+  }
+
   // ── front matter: title block and abstract (same order as Galley.render)
   const front = [];
-  if (meta.title) {
+  if (meta.title && styled) front.push(...styledFront());
+  else if (meta.title) {
     // converted in the proof's order (title, authors, date) so footnote numbers match
     const titleRs = runs(inl(meta.title));
     const au = g.authorsOf(meta).map(a => ({ n: runs(inl(a.n)), a: a.a ? runs(inl(a.a)) : null }));
@@ -1392,7 +1558,18 @@ async function toDocx(src, R, opts = {}) {
     if (date) front.push(() => new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { before: 120 }, children: mk(date, { size: sz(1.05) }) }));
     front.push(() => new D.Paragraph({ spacing: { after: 360 }, children: [] }));
   }
-  if (meta.abstract || doc.abstract) {
+  if ((meta.abstract || doc.abstract) && styled) {
+    // the Summary: report, a bar in the accent colour beside a small capital label; résumé, a section; letter, a bold label
+    const bar = Math.max(1, Math.round(em(1) / 20) - 3);
+    const ac = ST === 'report' ? { border: { left: { style: D.BorderStyle.SINGLE, size: 20, color: ACC, space: bar } }, indent: em(1), noIndent: true, first: true, psp: em(0.4) } : { noIndent: true, first: true };
+    const label = ST === 'report' ? { text: 'SUMMARY', b: true } : { text: 'Summary', b: true };
+    if (ST === 'resume') front.push(() => new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, keepNext: true, border: { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: 'B5B5B5', space: 2 } }, children: [new D.TextRun('Summary')] }));
+    else front.push(() => new D.Paragraph(paraOpts(ac, { keepNext: true, spacing: { after: em(0.35) }, children: mk([label], { size: sz(ST === 'report' ? 0.8 : 0.92), color: ACC, font: HEAD, spacing: ST === 'report' ? 16 : 0 }) })));
+    if (doc.abstract) front.push(...blocks(doc.abstract.blocks, ac));
+    else { const rs = runs(inl(meta.abstract)); front.push(() => new D.Paragraph(paraOpts(ac, { alignment: ALIGN, spacing: { after: PSP }, children: mk(rs, ac) }))); }
+    if (meta.keywords) { const kw = String(meta.keywords).split(/\s*[,;]\s*/).filter(Boolean); const rs = [{ text: 'Keywords: ', b: true }].concat(...kw.map((k, i) => (i ? [{ text: ' · ' }] : []).concat(runs(inl(k))))); front.push(() => new D.Paragraph(paraOpts(ac, { alignment: D.AlignmentType.LEFT, children: mk(rs, Object.assign({}, ac, { size: sz(0.92) })) }))); }
+    front.push(() => new D.Paragraph({ spacing: { after: ST === 'report' ? em(1.4) - PSP : 0 }, children: [] }));
+  } else if (meta.abstract || doc.abstract) {
     const ac = { indent: 792, right: 792, size: sz(0.92), mathScale: 0.92, noIndent: true, first: true };
     front.push(() => new D.Paragraph({ alignment: D.AlignmentType.CENTER, keepNext: true, spacing: { after: 80 }, children: [new D.TextRun({ text: 'Abstract', bold: true, size: sz(0.92) })] }));
     if (doc.abstract) front.push(...blocks(doc.abstract.blocks, ac));
@@ -1429,16 +1606,23 @@ async function toDocx(src, R, opts = {}) {
     noteRuns.forEach(({ n, rs }) => { footnotes[n] = { children: [new D.Paragraph({ children: mk(rs, { size: sz(0.82), mathScale: 0.82 }) })] }; });
     const run = arr => { const out = []; arr.forEach(f => { const x = f(); if (x) out.push(x); }); return out; };
     const frontKids = run(front), bodyKids = run(body);
-    const footer = S.pagenumbers === 'none' ? undefined : {
+    // report: a running footer, the title left (shortened to fit) and the page number right, over a grey hairline
+    const ft = { size: sz(0.82), color: '555555', font: HEAD };
+    const fTitle = (() => { const t = runsText(runsOf(g.inl(meta.title || '', freshCx(R)))); const n = Math.floor(TW * 0.8 / (sz(0.82) * 5)); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; })();
+    const rFoot = t => new D.Footer({ children: [new D.Paragraph({ border: { top: { style: D.BorderStyle.SINGLE, size: 4, color: 'BBBBBB', space: 4 } }, tabStops: [{ type: D.TabStopType.RIGHT, position: TW }], children: [...(t ? [new D.TextRun(Object.assign({ text: t }, ft))] : []), new D.TextRun(Object.assign({ children: [new D.Tab(), D.PageNumber.CURRENT] }, ft))] })] });
+    // page 1 opens with the title, so its footer is the folio alone (a title page footer: titlePage on the first section)
+    const firstPlain = ST === 'report' && S.pagenumbers !== 'none' && !!meta.title;
+    const footer = S.pagenumbers === 'none' ? undefined : ST === 'report' ? Object.assign({ default: rFoot(fTitle) }, firstPlain ? { first: rFoot('') } : {}) : {
       default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ children: [D.PageNumber.CURRENT], size: sz(0.95) })] })] })
     };
-    const page = { size: { width: PAPER.w, height: PAPER.h }, margin: { top: MARGIN, right: MARGIN, bottom: MARGIN, left: MARGIN, header: 708, footer: 708 } };
+    const page = { size: { width: PAPER.w, height: PAPER.h }, margin: { top: MT, right: MX, bottom: MB, left: MX, header: 708, footer: styled ? Math.min(708, Math.round(MB / 2)) : 708 } };
     const sections = [];
     if (S.cols === 2 && frontKids.length) {
-      sections.push({ properties: { page }, footers: footer, children: frontKids });
+      sections.push({ properties: { page, titlePage: firstPlain || undefined }, footers: footer, children: frontKids });
       sections.push({ properties: { page, type: D.SectionType.CONTINUOUS, column: { count: 2, space: COLGAP, equalWidth: true } }, footers: footer, children: bodyKids.length ? bodyKids : [new D.Paragraph('')] });
     } else {
       const props = { page };
+      if (firstPlain) props.titlePage = true;
       if (S.cols === 2) props.column = { count: 2, space: COLGAP, equalWidth: true };
       const kids = frontKids.concat(bodyKids);
       sections.push({ properties: props, footers: footer, children: kids.length ? kids : [new D.Paragraph('')] });
@@ -1451,10 +1635,27 @@ async function toDocx(src, R, opts = {}) {
       styles: {
         default: {
           document: { run: { font: FONT, size: HP }, paragraph: { spacing: { line: LINE, before: 0, after: 0 } } },
-          heading1: heading(1.2, 1.3, 0.6),
-          heading2: heading(1.07, 1.2, 0.5),
-          heading3: heading(1, 1.1, 0.4),
-          heading4: heading(1, 1, 0.3, { italics: true }),
+          ...(ST === 'report' ? {
+            heading1: heading(rel(2) * 0.92, 1.5, 0.45, { font: HEAD, color: ACC }),
+            heading2: heading(rel(1), 1.1, 0.3, { font: HEAD }),
+            heading3: heading(1, 0.9, 0.2, { font: HEAD }),
+            heading4: heading(1, 0.9, 0.2, { font: HEAD })
+          } : ST === 'resume' ? {
+            heading1: heading(1.06, 1.05, 0.5, { color: ACC, smallCaps: true, characterSpacing: 12 }),
+            heading2: heading(1, 0.7, 0.1),
+            heading3: heading(1, 0.4, 0.1, { bold: false, italics: true }),
+            heading4: heading(1, 0.4, 0.1, { bold: false, italics: true })
+          } : ST === 'letter' ? {
+            heading1: heading(1, 1.2, 0.4, { color: ACC }),
+            heading2: heading(1, 1.2, 0.4, { color: ACC }),
+            heading3: heading(1, 1.2, 0.4, { color: ACC }),
+            heading4: heading(1, 1.2, 0.4, { color: ACC })
+          } : {
+            heading1: heading(1.2, 1.3, 0.6),
+            heading2: heading(1.07, 1.2, 0.5),
+            heading3: heading(1, 1.1, 0.4),
+            heading4: heading(1, 1, 0.3, { italics: true })
+          }),
           hyperlink: { run: { color: '14518A', underline: {} } }
         }
       },

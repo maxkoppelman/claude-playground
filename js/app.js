@@ -102,15 +102,23 @@ function showLibrary() {
   // back from a form: keyboard focus lands on its card
   if (leftForm && !$('libQ').value) { const c = document.querySelector(`[data-open="${CSS.escape(leftForm)}"]`); if (c) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'nearest' }); } }
 }
-function miniSheet(title, preview, cls = '') {
-  return `<span class="mini ${cls}"><span class="mt">${esc(title)}</span>${preview != null ? `<span class="pv">${esc(preview)}</span>` : '<span class="ln"></span><span class="ln"></span><span class="ln s"></span><span class="ln h"></span><span class="ln"></span><span class="ln"></span><span class="ln s"></span>'}</span>`;
+/* A card thumbnail follows the document's look (Lib's "style|accent|font"): report, résumé and letter set
+   their title left-aligned in their own way, in the accent colour, and Source Sans documents in a sans face. */
+function miniLook(look) {
+  const [style = '', accent = '', font = ''] = String(look || '').split('|');
+  const S = settings({ style, accent, font });
+  // h-sans: a report in Source Serif sets its title in Source Sans (the proof's --head)
+  return { cls: 'st-' + S.style + (S.font === 'sans' ? ' f-sans' : S.style === 'report' && S.font === 'serif' ? ' h-sans' : ''), css: S.style === 'article' ? '' : `--acc:${S.accent}` };
+}
+function miniSheet(title, preview, cls = '', css = '') {
+  return `<span class="mini ${cls}"${css ? ` style="${css}"` : ''}><span class="mt">${esc(title)}</span>${preview != null ? `<span class="pv">${esc(preview)}</span>` : '<span class="ln"></span><span class="ln"></span><span class="ln s"></span><span class="ln h"></span><span class="ln"></span><span class="ln"></span><span class="ln s"></span>'}</span>`;
 }
 const PDF_CARD = Forms ? `<button class="tcard" data-act="pdf" title="Add a PDF that already has fields to fill in, like a tax or application form."><span class="mini newpdf" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg><b>PDF</b></span><span class="lb">Fill a PDF form</span></button>` : '';
 function drawTemplates() {
   $('tplRow').innerHTML = TEMPLATES.map((t, k) => {
     const m = Lib.metaOf(t.src || '');
-    const blank = t.id === 'blank';
-    return `<button class="tcard" data-t="${k}" title="${esc(t.blurb || '')}">${blank ? '<span class="mini blank" aria-hidden="true">+</span>' : miniSheet(m.title, null)}<span class="lb">${esc(t.name)}</span></button>` + (blank ? PDF_CARD : '');
+    const blank = t.id === 'blank', L = miniLook(m.look);
+    return `<button class="tcard" data-t="${k}" title="${esc(t.blurb || '')}">${blank ? '<span class="mini blank" aria-hidden="true">+</span>' : miniSheet(m.title, null, L.cls, L.css)}<span class="lb">${esc(t.name)}</span></button>` + (blank ? PDF_CARD : '');
   }).join('');
   if (PDF_CARD && !TEMPLATES.some(t => t.id === 'blank')) $('tplRow').insertAdjacentHTML('afterbegin', PDF_CARD);
 }
@@ -162,7 +170,7 @@ function drawLibrary() {
   }
   grid.innerHTML = (trash ? `<div style="grid-column:1/-1"><button class="tb" data-act="empty">Empty trash</button></div>` : '') + list.map(e => e.kind === 'form'
     ? `<div class="dcard" data-id="${esc(e.id)}" data-kind="form">${e.pinned && !trash ? '<span class="pin">Pinned</span>' : ''}<button class="open" data-open="${esc(e.id)}" aria-label="Open ${esc(e.title)}, PDF form, ${esc(filledText(e))}">${formMini(e)}<span class="nm">${esc(e.title)}</span><span class="meta">${trash ? 'Deleted ' + ago(e.updated) : `Edited ${ago(e.updated)}, ${e.fields ? `${(e.filled || 0).toLocaleString()} of ${e.fields.toLocaleString()} filled` : 'no fields'}`}</span></button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(e.title)}">⋯</button></div>`
-    : `<div class="dcard" data-id="${esc(e.id)}">${e.pinned && !trash ? '<span class="pin">Pinned</span>' : ''}<button class="open" data-open="${esc(e.id)}" aria-label="Open ${esc(e.title)}">${miniSheet(e.title, e.preview || '')}<span class="nm">${esc(e.title)}</span><span class="meta">${trash ? 'Deleted ' + ago(e.updated) : 'Edited ' + ago(e.updated)}${e.words ? `, ${e.words.toLocaleString()} words` : ''}</span></button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(e.title)}">⋯</button></div>`).join('');
+    : `<div class="dcard" data-id="${esc(e.id)}">${e.pinned && !trash ? '<span class="pin">Pinned</span>' : ''}<button class="open" data-open="${esc(e.id)}" aria-label="Open ${esc(e.title)}">${(L => miniSheet(e.title, e.preview || '', L.cls, L.css))(miniLook(e.look))}<span class="nm">${esc(e.title)}</span><span class="meta">${trash ? 'Deleted ' + ago(e.updated) : 'Edited ' + ago(e.updated)}${e.words ? `, ${e.words.toLocaleString()} words` : ''}</span></button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(e.title)}">⋯</button></div>`).join('');
   watchThumbs();
 }
 
@@ -1224,18 +1232,27 @@ function setMeta(key, val) {
   for (let k = 1; k < end; k++) if (new RegExp('^' + key + ':', 'i').test(lines[k])) { const a = posOfLine(k); editQuietly(a, a + lines[k].length, `${key}: ${val}`); return; }
   const a = posOfLine(end); editQuietly(a, a, `${key}: ${val}\n`);
 }
+/* [label, front-matter key, options(S) [[value, label HTML]], current value from settings()]. A key the
+   document leaves out shows its style's default (a résumé with no margins: line shows Tight). */
 const SETUP = [
+  ['Style', 'style', () => Object.entries(G.STYLES).map(([k, st]) => [k, esc(st.label)]), S => S.style],
+  // a custom accent: #RRGGBB (settings() has checked it, so it is safe in the attribute) gets a pressed button of its own
+  ['Accent', 'accent', S => Object.entries(G.ACCENTS).map(([k, c]) => [k, `<span class="sw" style="background:${c}"></span>${esc(k[0].toUpperCase() + k.slice(1))}`])
+    .concat(S.accentName === 'custom' ? [[S.accent, `<span class="sw" style="background:${S.accent}"></span>Custom`]] : []), S => S.accentName === 'custom' ? S.accent : S.accentName],
   ['Typeface', 'font', () => Object.entries(FONTS).map(([k, f]) => [k, f.label]), S => S.font],
   ['Paper', 'paper', () => Object.entries(PAPER).map(([k, p]) => [k, p.label]), S => S.paper],
   ['Columns', 'columns', () => [[1, 'One'], [2, 'Two']], S => S.cols],
   ['Type size', 'fontsize', () => Object.keys(SIZES).map(k => [k, k]), S => S.size],
-  ['Margins', 'margins', () => [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']], S => S.margins || 'normal'],
+  ['Margins', 'margins', () => [['tight', 'Tight'], ['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']], S => S.margins || 'normal'],
   ['Line spacing', 'spacing', () => [['single', 'Single'], ['1.5', '1.5'], ['double', 'Double']], S => S.spacing || 'single'],
   ['Page numbers', 'pagenumbers', () => [['bottom', 'Bottom'], ['none', 'None']], S => S.pagenumbers || 'bottom'],
 ];
 function drawSetup() {
   const S = R ? settings(R.doc.meta) : settings({});
-  $('setForm').innerHTML = SETUP.map(([label, key, opts, cur]) => `<label>${label}</label><div class="seg" role="group" aria-label="${label}">${opts().map(([v, t]) => `<button data-k="${key}" data-v="${v}" aria-pressed="${String(v) === String(cur(S))}">${t}</button>`).join('')}</div>`).join('')
+  // the accent colours headings and rules only in the modern styles: say so under it in an article
+  const hinted = key => key === 'accent' && S.style === 'article';
+  const hint = key => hinted(key) ? '<p class="sethint" id="setHint">The accent shows in the Report, Résumé and Letter styles.</p>' : '';
+  $('setForm').innerHTML = SETUP.map(([label, key, opts, cur]) => `<label>${label}</label><div class="seg" role="group" aria-label="${label}"${hinted(key) ? ' aria-describedby="setHint"' : ''}>${opts(S).map(([v, t]) => `<button data-k="${key}" data-v="${v}" aria-pressed="${String(v) === String(cur(S))}">${t}</button>`).join('')}</div>${hint(key)}`).join('')
     + `<label>Appearance</label><div class="seg" role="group" aria-label="Appearance">${[['', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, t]) => `<button data-theme="${v}" aria-pressed="${(store.get('galley.theme') || '') === v}">${t}</button>`).join('')}</div>`;
 }
 $('setForm').addEventListener('click', e => {

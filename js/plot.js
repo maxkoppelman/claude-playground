@@ -522,10 +522,10 @@ const DASH = ['', '4.5 3.5', '1.2 2.6', '6 2.6 1.2 2.6']; // solid, dashed, dott
 const PGF_STYLE = ['solid', 'dashed', 'dotted', 'dashdotted'];
 const MARK = ['*', 'square*', 'triangle*', 'o'];
 let uid = 0;
-function markSVG(k, x, y) {
+function markSVG(k, x, y, ink) {
   const s = 2.4;
   switch (k % 4) {
-    case 0: return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${s}" fill="#111"/>`;
+    case 0: return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${s}" fill="${ink || '#111'}"/>`;
     case 1: return `<rect x="${(x - s).toFixed(2)}" y="${(y - s).toFixed(2)}" width="${2 * s}" height="${2 * s}" fill="#111"/>`;
     case 2: return `<path d="M${x.toFixed(2)} ${(y - s * 1.25).toFixed(2)}l${s * 1.15} ${s * 2}h${-s * 2.3}z" fill="#111"/>`;
     default: return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${s}" fill="#fff" stroke="#111" stroke-width=".8"/>`;
@@ -566,6 +566,8 @@ function plotSVG(b, cx) {
   const mb = 22 + (P.xl ? 16 : 0) + (rows.length ? 6 + rows.length * 15 : 0), H = mt + ph + mb;
   const X = x => ml + (x - x0) / (x1 - x0) * pw, Y = y => mt + (1 - (y - lo) / (hi - lo)) * ph;
   const clip = `gp${++uid}`;
+  // the first curve and the first point series in the document's accent (report, résumé, letter: cx.plotAccent)
+  const ink = k => (k === 0 && cx && cx.plotAccent) || '#111';
 
   const desc = P.title || 'Plot of ' + (P.curves.map(c => (c.name ? c.name + '(x) = ' : 'y = ') + c.src).join('; ') || 'nothing');
   let g = `<svg viewBox="0 0 ${W} ${H.toFixed(1)}" width="${W}" role="img" aria-label="${esc(desc)}" style="width:min(100%,4.6in)" font-size="11">`;
@@ -574,8 +576,8 @@ function plotSVG(b, cx) {
   if (x0 < 0 && x1 > 0) g += `<line x1="${X(0)}" x2="${X(0)}" y1="${mt}" y2="${mt + ph}" stroke="#bbb" stroke-width=".5"/>`;
   if (lo < 0 && hi > 0) g += `<line x1="${ml}" x2="${ml + pw}" y1="${Y(0)}" y2="${Y(0)}" stroke="#bbb" stroke-width=".5"/>`;
   g += `<clipPath id="${clip}"><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}"/></clipPath><g clip-path="url(#${clip})">`;
-  F.series.forEach((s, k) => { const d = curvePath(s, F, X, Y); if (d) g += `<path d="${d}" fill="none" stroke="#111" stroke-width="1.2" stroke-linejoin="round" stroke-dasharray="${DASH[k % 4]}"/>`; });
-  P.points.forEach((s, k) => s.pts.forEach(([x, y]) => { if (isFinite(x) && isFinite(y) && x >= x0 && x <= x1 && y >= lo && y <= hi) g += markSVG(k, X(x), Y(y)); }));
+  F.series.forEach((s, k) => { const d = curvePath(s, F, X, Y); if (d) g += `<path d="${d}" fill="none" stroke="${ink(k)}" stroke-width="1.2" stroke-linejoin="round" stroke-dasharray="${DASH[k % 4]}"/>`; });
+  P.points.forEach((s, k) => s.pts.forEach(([x, y]) => { if (isFinite(x) && isFinite(y) && x >= x0 && x <= x1 && y >= lo && y <= hi) g += markSVG(k, X(x), Y(y), k === 0 ? ink(0) : ''); }));
   g += '</g>';
   g += `<rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="none" stroke="#111" stroke-width=".7"/>`;
   xt.forEach(v => { const x = X(v); g += `<line x1="${x}" x2="${x}" y1="${mt + ph}" y2="${mt + ph - 4}" stroke="#111" stroke-width=".6"/><text x="${x}" y="${mt + ph + 14}" text-anchor="middle">${tickLabel(v, xs)}</text>`; });
@@ -586,8 +588,8 @@ function plotSVG(b, cx) {
   rows.forEach(([row, w]) => {
     let lx = ml + pw / 2 - (w - 8) / 2;
     row.forEach(([e, ew]) => {
-      g += e.mark ? markSVG(e.k, lx + 9, ly - 3.5)
-                  : `<line x1="${lx}" x2="${lx + 18}" y1="${ly - 3.5}" y2="${ly - 3.5}" stroke="#111" stroke-width="1.2" stroke-dasharray="${DASH[e.k % 4]}"/>`;
+      g += e.mark ? markSVG(e.k, lx + 9, ly - 3.5, e.k === 0 ? ink(0) : '')
+                  : `<line x1="${lx}" x2="${lx + 18}" y1="${ly - 3.5}" y2="${ly - 3.5}" stroke="${ink(e.k)}" stroke-width="1.2" stroke-dasharray="${DASH[e.k % 4]}"/>`;
       g += `<text x="${lx + 23}" y="${ly}">${svgText(e.name)}</text>`; lx += ew;
     });
     ly += 15;
@@ -694,7 +696,7 @@ function toPgfplots(b, o) {
   if (x0 < 0 && x1 > 0) body.push(`\\draw[black!30, very thin] (axis cs:0,${axNum(lo)}) -- (axis cs:0,${axNum(hi)});`);
   if (lo < 0 && hi > 0) body.push(`\\draw[black!30, very thin] (axis cs:${axNum(x0)},0) -- (axis cs:${axNum(x1)},0);`);
   P.curves.forEach((c, k) => {
-    const s = F.series[k], st = ['black', 'thick', 'mark=none', PGF_STYLE[k % 4]];
+    const s = F.series[k], st = [k === 0 && o.accent || 'black', 'thick', 'mark=none', PGF_STYLE[k % 4]];
     // Drop samples far outside the view so poles break the line instead of joining
     // +∞ to −∞ (and so huge values never reach TeX's dimension arithmetic).
     if (s.singular) st.push(`restrict y to domain=${axNum(lo - span)}:${axNum(hi + span)}`);
@@ -703,7 +705,7 @@ function toPgfplots(b, o) {
     body.push(`\\addplot[${st.join(', ')}] {${c.pgf}};` + (c.name ? `\n\\addlegendentry{${lab(c.name)}}` : ''));
   });
   P.points.forEach((s, k) => {
-    const st = ['black', 'only marks', `mark=${MARK[k % 4]}`, 'mark size=1.6pt'];
+    const st = [k === 0 && o.accent || 'black', 'only marks', `mark=${MARK[k % 4]}`, 'mark size=1.6pt'];
     if (MARK[k % 4] === 'o') st.push('mark options={fill=white}');
     if (named && !s.name) st.push('forget plot');
     body.push(`\\addplot[${st.join(', ')}] coordinates {${s.pts.map(([x, y]) => `(${axNum(x)},${axNum(y)})`).join(' ')}};` + (s.name ? `\n\\addlegendentry{${lab(s.name)}}` : ''));

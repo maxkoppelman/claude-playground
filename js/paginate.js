@@ -17,6 +17,11 @@
    - Footnote n is placed on the page where its <sup data-fn="n"> lands; a note too long
      for the room left is cut between lines and continues in the next page's notes.
    - Display maths, tables and inline maths wider than the measure are scaled to fit.
+   - Every .page gets class st-<style> (article, report, resume, letter), plus f-sans in a styled
+     document set in Source Sans, and the CSS vars
+     --accent and --head; a report's folio is a running footer:
+     <div class="pfoot"><span class="pf-title">Title</span><span class="pf-num">3</span></div>
+     (the title is left out on page 1, which opens with it).
 
    Exposes Galley.paginate(R, host) -> page count (synchronous),
            Galley.pageGeometry(S)   -> page metrics in CSS px,
@@ -41,8 +46,8 @@ const SIZE = {
 };
 // Text faces differ in x-height from Computer Modern, which KaTeX uses for maths;
 // these factors make inline maths sit at the same visual size as the text.
-const MATHSCALE = { classic:1, garamond:1.04, serif:1.1 };
-const CODESCALE = { classic:1, garamond:.86, serif:.86 };
+const MATHSCALE = { classic:1, garamond:1.04, serif:1.1, sans:1.08 };
+const CODESCALE = { classic:1, garamond:.86, serif:.86, sans:.86 };
 
 /** Page metrics in CSS px for settings S (see core's settings()). */
 function pageGeometry(S) {
@@ -55,6 +60,8 @@ function pageGeometry(S) {
     // core's toLatex writes \usepackage[hmargin=x,top=t,bottom=b]{geometry} from these same numbers
     // (inches), so the proof uses them too and both break pages alike
     side = M.x * 72; top = M.top * 72; tw = pwPt - 2 * side; th = phPt - top - M.bottom * 72;
+  } else if (S.margins === 'tight') {    // \usepackage[margin=0.75in]{geometry}
+    side = 54; top = 54; tw = pwPt - 108; th = phPt - 108;
   } else if (S.margins === 'narrow') {   // \usepackage[margin=1in]{geometry}
     side = 72; top = 72; tw = pwPt - 144; th = phPt - 144;
   } else if (S.margins === 'wide') {     // \usepackage[hmargin=2in,vmargin=1.75in]{geometry}
@@ -85,6 +92,7 @@ function pageLatex(S) {
   const M = typeof window.Galley.pageMargins === 'function' ? window.Galley.pageMargins(S) : null;
   const f = v => +(+v).toFixed(4);
   if (M) pre.push(`\\usepackage{geometry}\n\\geometry{hmargin=${f(M.x)}in,top=${f(M.top)}in,bottom=${f(M.bottom)}in}`);
+  else if (S.margins === 'tight') pre.push('\\usepackage{geometry}\n\\geometry{margin=0.75in}');
   else if (S.margins === 'narrow') pre.push('\\usepackage{geometry}\n\\geometry{margin=1in}');
   else if (S.margins === 'wide') pre.push('\\usepackage{geometry}\n\\geometry{hmargin=2in,vmargin=1.75in}');
   if (S.spacing === '1.5') pre.push('\\usepackage{setspace}\n\\onehalfspacing');
@@ -166,8 +174,9 @@ function lineBoxes(el, lh, fs) {
   return lines;
 }
 
-/** First offset in text node `node` whose next visible character lies after line L. */
-function firstAfter(node, L, lh) {
+/** First offset in text node `node` whose next visible character lies after line L. yOnly (code): below it
+ *  only, since a code line can be shorter than the one before it, and "right of L" would then match there too. */
+function firstAfter(node, L, lh, yOnly) {
   const t = node.data;
   const after = i => {
     let j = i; while (j < t.length && /\s/.test(t[j])) j++;
@@ -175,7 +184,7 @@ function firstAfter(node, L, lh) {
     const hi = t.charCodeAt(j); const len = hi >= 0xD800 && hi < 0xDC00 ? 2 : 1;
     rng.setStart(node, j); rng.setEnd(node, Math.min(t.length, j + len));
     const r = rng.getBoundingClientRect();
-    return (r.top + r.bottom) / 2 > L.cy + lh / 2 || r.left > L.right + 1;
+    return (r.top + r.bottom) / 2 > L.cy + lh / 2 || (!yOnly && r.left > L.right + 1);
   };
   let lo = 0, hi = t.length;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (after(mid)) hi = mid; else lo = mid + 1; }
@@ -200,6 +209,28 @@ function dedupeIds(first, rest) {
   rest.querySelectorAll('[id]').forEach(e => { if (first.querySelector(`[id="${CSS.escape(e.id)}"]`)) e.removeAttribute('id'); });
 }
 
+/** Code is cut between source lines only, so the widow and orphan rules count source lines: a source line
+ *  that wraps is merged into one line box (else a cut inside it, moved back to its start, could leave
+ *  a single line behind). */
+function srcLines(el, lines, lh) {
+  const out = [];
+  lines.forEach((l, i) => {
+    let src = !i;
+    if (i) {
+      const { node, idx } = l.first;
+      const off = node.nodeType === 3 && idx > 0 ? firstAfter(node, lines[i - 1], lh, true) : -1;   // (it uses rng too)
+      rng.setStart(el, 0);
+      if (off >= 0) rng.setEnd(node, off); else rng.setEndBefore(node);
+      const before = rng.toString();
+      rng.setStart(rng.endContainer, rng.endOffset); rng.setEnd(el, el.childNodes.length);
+      src = /\n[ \t]*$/.test(before) || /^[ \t]*\n/.test(rng.toString().slice(0, 200));
+    }
+    if (src) out.push({ ...l });
+    else { const m = out[out.length - 1]; m.bottom = Math.max(m.bottom, l.bottom); m.right = Math.max(m.right, l.right); m.cy = l.cy; }
+  });
+  return out;
+}
+
 /** Cut a block of running text at the start of its first line that ends below B (or right of R).
  *  Leaves the first part in place and returns the continuation, or null if it can't be cut
  *  with at least two lines on each side. */
@@ -207,7 +238,7 @@ function splitText(el, B, R) {
   const cs = getComputedStyle(el), fs = parseFloat(cs.fontSize) || 16;
   const lh = parseFloat(cs.lineHeight) || fs * 1.25;
   const pre = /^pre/.test(cs.whiteSpace) || cs.whiteSpace === 'break-spaces';
-  const lines = lineBoxes(el, lh, fs), n = lines.length;
+  const lines = pre ? srcLines(el, lineBoxes(el, lh, fs), lh) : lineBoxes(el, lh, fs), n = lines.length;
   // glyph rects can be shorter than the line box (half-leading), so test the line box's foot
   let k = lines.findIndex(l => Math.max(l.bottom, l.cy + lh / 2) > B + SLOP || l.right > R + SLOP);
   if (k < 0) return null;
@@ -215,7 +246,7 @@ function splitText(el, B, R) {
   if (k < 2) return null;        // no orphan: leave at least two lines here
   const L = lines[k - 1], start = lines[k].first;
   let node = start.node, off = 0;
-  if (node.nodeType === 3 && start.idx > 0) off = firstAfter(node, L, lh);
+  if (node.nodeType === 3 && start.idx > 0) off = firstAfter(node, L, lh, pre);
   if (pre && node.nodeType === 3 && off > 0) off = node.data.lastIndexOf('\n', off - 1) + 1;   // code: cut whole source lines
   if (node.nodeType === 3) rng.setStart(node, off); else rng.setStartBefore(node);
   // something visible must stay behind
@@ -329,8 +360,11 @@ function paginate(R, host) {
     '--fs': g.fs + 'px', '--lh': g.lh.toFixed(4), '--fnfs': g.fnfs.toFixed(4), '--fnlh': g.fnlh.toFixed(4),
     '--small': g.small.toFixed(4), '--large': g.large.toFixed(4), '--Large': g.Large.toFixed(4), '--LARGE': g.LARGE.toFixed(4),
     '--mathscale': String(F.math || MATHSCALE[S.font] || 1), '--codescale': String(F.codescale || CODESCALE[S.font] || 1),
-    '--doc': F.doc, '--code': F.code
+    '--doc': F.doc, '--code': F.code,
+    // document style: accent colour, and the face of report headings (sans beside Source Serif)
+    '--accent': S.accent || '#000000', '--head': S.style === 'report' && S.font === 'serif' ? (window.Galley.HEADSANS || F.doc) : F.doc
   };
+  const style = S.style || 'article';
   // on #pages for anyone who reads them there, and on every page so a page is self-contained (export)
   const varCss = Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';');
   for (const k in vars) host.style.setProperty(k, vars[k]);
@@ -362,6 +396,14 @@ function paginate(R, host) {
     // reference labels are as wide as the widest one ([9] or [99])
     flow.querySelectorAll('section.refs').forEach(s => { const n = s.querySelectorAll('li').length; s.classList.toggle('wide', n > 9); s.classList.toggle('wider', n > 99); });
 
+    // the folio; a report's running footer is the title on the left and the page number on the right
+    const tEl = style === 'report' && flow.querySelector(':scope > .titleblock h1');
+    let runTitle = '';
+    if (tEl) { const c = tEl.cloneNode(true); c.querySelectorAll('.fnref,sup[data-fn]').forEach(x => x.remove()); runTitle = c.textContent.replace(/\s+/g, ' ').trim(); }
+    const esc = t => t.replace(/[&<>"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[ch]));
+    // (not on page 1, which opens with the title itself: only the folio there, as LaTeX's \thispagestyle{plain})
+    const foot = n => style === 'report' ? `<span class="pf-title">${n === 1 ? '' : esc(runTitle)}</span><span class="pf-num">${n}</span>` : String(n);
+
     const pages = [], floats = [];
     let pg = null;
     // Footnotes may fill the page except for a few lines of text (at least 40% of it stays for
@@ -386,9 +428,10 @@ function paginate(R, host) {
     };
     const newPage = () => {
       const el = document.createElement('div');
-      el.className = 'page' + (S.cols === 2 ? ' twocol' : '');
+      // f-sans: a report set in Source Sans is ragged right (page.css)
+      el.className = 'page st-' + style + (style !== 'article' && S.font === 'sans' ? ' f-sans' : '') + (S.cols === 2 ? ' twocol' : '');
       el.style.cssText = varCss;
-      el.innerHTML = `<div class="pbody${S.cols === 2 ? ' two' : ''}"></div><div class="pnotes"></div><div class="pfoot">${S.pagenumbers === 'none' ? '' : pages.length + 1}</div>`;
+      el.innerHTML = `<div class="pbody${S.cols === 2 ? ' two' : ''}"></div><div class="pnotes"></div><div class="pfoot">${S.pagenumbers === 'none' ? '' : foot(pages.length + 1)}</div>`;
       // finished pages leave the stage so each measurement only lays out the current page
       if (pg) { finishNotes(pg); pg.el.remove(); }
       stage.appendChild(el);

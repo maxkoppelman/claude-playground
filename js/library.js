@@ -94,7 +94,9 @@ function metaOf(src) {
   const seen = new Set();
   const tags = (m.tags || m.keywords || '').replace(/^\[|\]$/g, '').split(/[,;]/).map(t => t.trim().replace(/^["'#]+|["']+$/g, '').trim())
     .filter(t => t && !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, 8);
-  return { title: title || 'Untitled', words, preview, tags };
+  // the settings a card thumbnail draws (document style, accent, typeface): "style|accent|font", '' when none is set
+  const look = ['style', 'accent', 'font'].map(k => String(m[k] || '').trim().toLowerCase()).join('|').replace(/^\|+$/, '');
+  return { title: title || 'Untitled', words, preview, tags, look };
 }
 /** Where the library takes a title from when the front matter has none: {text, line} or null. A \title{…}
     line in the body is the document's title, as the typesetter reads it; otherwise the first heading. */
@@ -198,7 +200,7 @@ function mergeRemote(snap, definitive) {
       writeLocal(id, { src: r.src || '', images: imgs, updated: r.updated || 0 });
       if (kept && assets) setTimeout(() => queueRemote(id, 0), 0);   // send them up, so the other devices get them
       const m = metaOf(r.src || '');
-      upsert({ id, title: m.title, words: m.words, preview: m.preview, tags: m.tags, created: r.created || r.updated || 0, updated: r.updated || 0, trashed: !!r.trashed, pinned: !!r.pinned, synced: true });
+      upsert({ id, title: m.title, words: m.words, preview: m.preview, tags: m.tags, look: m.look, created: r.created || r.updated || 0, updated: r.updated || 0, trashed: !!r.trashed, pinned: !!r.pinned, synced: true });
       changed = true; emit({ remoteDoc: id });
     } else if (loc && (loc.trashed !== !!r.trashed || loc.pinned !== !!r.pinned) && (r.updated || 0) >= (loc.updated || 0)) {
       upsert({ id, trashed: !!r.trashed, pinned: !!r.pinned, synced: true }); changed = true;
@@ -298,7 +300,7 @@ const Lib = {
   onChange(f) { listeners.add(f); return () => listeners.delete(f); },
   init() {
     // refresh titles and previews made by older versions of the preview generator
-    try { const list = (typeof readIndex === 'function' ? readIndex() : index); list.forEach(e => { const d = readLocal(e.id); if (!d || typeof d.src !== 'string') return; const m = metaOf(d.src); if (m.preview !== e.preview || m.title !== e.title || m.words !== e.words) upsert({ id: e.id, title: m.title, preview: m.preview, words: m.words, tags: m.tags }); }); } catch (err) {}
+    try { const list = (typeof readIndex === 'function' ? readIndex() : index); list.forEach(e => { const d = readLocal(e.id); if (!d || typeof d.src !== 'string') return; const m = metaOf(d.src); if (m.preview !== e.preview || m.title !== e.title || m.words !== e.words || m.look !== (e.look || '')) upsert({ id: e.id, title: m.title, preview: m.preview, words: m.words, tags: m.tags, look: m.look }); }); } catch (err) {}
     connect(); return Lib;
   },
 
@@ -336,7 +338,7 @@ const Lib = {
     const when = t => (+t > 0 && +t <= now + 864e5 ? +t : 0);   // dates from a backup file: ignore nonsense
     updated = when(updated) || now; created = Math.min(when(created) || updated, updated);
     if (!writeLocal(id, { src, images, updated })) { LS.del(K.doc(id)); throw new Error('This browser is out of storage, so the document couldn’t be made. Back up your documents, then empty the trash or remove images.'); }
-    if (!upsert({ id, title: m.title, words: m.words, preview: m.preview, tags: m.tags, created, updated, trashed: !!trashed, pinned: !!pinned, synced: false })) {
+    if (!upsert({ id, title: m.title, words: m.words, preview: m.preview, tags: m.tags, look: m.look, created, updated, trashed: !!trashed, pinned: !!pinned, synced: false })) {
       index = index.filter(e => e.id !== id); LS.del(K.doc(id));
       throw new Error('This browser is out of storage, so the document couldn’t be made. Back up your documents, then empty the trash or remove images.');
     }
@@ -349,7 +351,7 @@ const Lib = {
     const d = readLocal(id) || { images: {} }; if (d.src === src) return true;
     const now = Date.now(); d.src = src; d.updated = now;
     const ok = writeLocal(id, d); const m = metaOf(src);
-    upsert({ id, title: m.title, words: m.words, preview: m.preview, tags: m.tags, updated: now, synced: false });
+    upsert({ id, title: m.title, words: m.words, preview: m.preview, tags: m.tags, look: m.look, updated: now, synced: false });
     if (!lastVersionAt[id]) lastVersionAt[id] = (localVersions(id)[0] || {}).at || 0;
     if (now - lastVersionAt[id] > VERSION_EVERY) { lastVersionAt[id] = now; addVersion(id, src, '', true); }
     queueRemote(id); emit('list');
