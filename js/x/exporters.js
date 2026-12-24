@@ -858,6 +858,8 @@ async function toRTF(R, opts = {}) {
         const cls = b.cls || '';
         if (c.group === 'titleblock') { para(`\\qc\\sa${cls === 'author' ? 0 : 40}${cls === 'author' ? `\\sb${Math.round(SL * 0.6)}` : ''}`, `{\\fs${cls === 'subtitle' ? Math.round(FS * 1.2) : cls === 'author' ? Math.round(FS * 1.1) : FS} ${runsRTF(b.runs)}}`); return; }
         if (cls === 'abs-h') { para('\\qc\\sa80', runsRTF(b.runs)); afterHead = true; return; }
+        // an author-date or MLA reference list entry: a hanging indent of half an inch, as on the page
+        if (c.refs) { para(`\\ql\\li${(c.li || 0) + 720}\\ri${c.ri || 0}\\fi-720\\sa${Math.round(SL * 0.2)}`, bk(b.id) + '{' + runsRTF(b.runs) + '}'); afterHead = false; return; }
         const first = afterHead || c.noIndent || styled || /\b(ni|toc-h|ct|ph)\b/.test(cls);
         const align = b.align === 'center' ? '\\qc' : b.align === 'right' ? '\\qr' : cls === 'ph' ? '\\qc' : al;
         para(`${align}${ind(c)}${first ? '' : '\\fi360'}${styled ? `\\sa${Math.round(SL * 0.5)}` : ''}`, bk(b.id) + (c.italic ? '{\\i ' : '{') + runsRTF(b.runs) + '}');
@@ -1042,6 +1044,8 @@ async function toODT(R, opts = {}) {
         const cls = b.cls || '';
         if (c.group === 'titleblock') { P_(cls === 'subtitle' ? 'Subtitle' : cls === 'author' ? 'GAuthor' : 'GTitleLine', runsXml(b.runs)); return; }
         if (cls === 'abs-h') { P_('GCenter', runsXml(b.runs)); afterHead = true; return; }
+        // an author-date or MLA reference list entry: a hanging indent of half an inch, as on the page
+        if (c.group === 'refs') { out.push(`<text:p text:style-name="${pStyle('Text_20_body', { 'fo:margin-left': cm((c.li || 0) + 0.5), 'fo:margin-right': cm(c.ri || 0), 'fo:text-indent': cm(-0.5), 'fo:text-align': 'start', 'fo:margin-top': '0cm', 'fo:margin-bottom': '0.1cm' })}">${bm(b.id)}${runsXml(b.runs)}</text:p>`); afterHead = false; return; }
         const first = afterHead || c.noIndent || styled || /\b(ni|toc-h|ct)\b/.test(cls);
         const align = b.align === 'center' || cls === 'ph' || c.align === 'center' ? 'center' : b.align === 'right' ? 'end' : '';
         const base = first ? 'First_20_paragraph' : 'Text_20_body';

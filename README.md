@@ -8,6 +8,7 @@ Galley is plain HTML, CSS and JavaScript. There is no build step and nothing to 
 
 - Numbered sections, equations, theorems, figures, tables, footnotes, citations and cross-references.
 - Math set by KaTeX, and plots drawn from a formula or data.
+- A citation machine: find a source by DOI, ISBN, URL, arXiv or PubMed ID, or title; paste BibTeX, RIS or a formatted reference; or fill it in. Galley adds it to the document and cites it, and sets citations and the reference list in APA, MLA, Chicago (author-date), Harvard, IEEE, Vancouver or numbered style (`citestyle:`). The Sources panel lists, edits and removes a document's sources. On claude.ai, when a lookup service can't be reached, Galley asks Claude to find the source with web search and shows the pages it used so you can check them.
 - Page setup: document style (article, report, résumé, letter), accent colour, paper size, margins, columns, typeface and language.
 - Templates that give you the headings and layout of a report, paper, problem set, lecture notes, lab report, résumé, letter, memo, meeting notes or essay, ready to fill in. Save any document as your own template.
 - A library of documents with search, tags, pins, trash and version history. Select several documents to pin, tag, export or trash them together.
@@ -126,6 +127,8 @@ js/x/lang.js      Document language picker
 js/x/exporters.js EPUB, Rich Text, OpenDocument, page images, formatted copy, export all
 js/x/importers.js Word, OpenDocument, Rich Text, Jupyter, CSV, BibTeX and zip imports
 js/x/mytemplates.js  Your own templates and selecting several documents
+js/x/citedata.js  Citation lookups, parsing and BibTeX writing (window.GalleyCite)
+js/x/cite.js      Cite a source and the Sources panel
 js/x/pwa.js       Install and offline support outside claude.ai
 sw.js             Service worker for offline use
 manifest.webmanifest, icons/  App install details and icons
@@ -152,6 +155,8 @@ Galley loads these from public CDNs (cdnjs, jsDelivr and Google Fonts). Nothing 
 | mammoth.js | Word (.docx) import | BSD-2-Clause |
 | Latin Modern fonts | Page typeface | GUST Font Licence |
 | Instrument Sans, JetBrains Mono, EB Garamond, Source Serif 4, Source Sans 3, Atkinson Hyperlegible | Interface, editor and page typefaces | SIL Open Font Licence |
+
+Source lookups use the public Crossref, DOI.org, Open Library, Google Books and PubMed services, so finding a source needs a connection; nothing is sent until you press Find.
 
 The heavier libraries load only when you first use the feature that needs them, so Galley needs a connection for those features.
 

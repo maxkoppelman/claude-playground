@@ -64,6 +64,14 @@ function freshCx(R) {
   return cx;
 }
 
+/** The reference list of a document with a citestyle: other than numeric (Galley.refList), or null. */
+function styledRefs(R) {
+  const g = G();
+  if (!R || !R.cx || !R.cx.cstyle || R.cx.cstyle === 'numeric' || !g.refList) return null;
+  const RL = g.refList(R.doc, R.cx);
+  return RL.items.length ? RL : null;
+}
+
 /** Copy the CSS custom properties (and only those) from an element's inline style. */
 function customProps(el) {
   const out = [];
@@ -380,7 +388,7 @@ function toMarkdown(src, R) {
   }
   // the document style's own keys and the page setup pass through as written, so the file opens in Galley
   // looking the same (Pandoc reads fontsize too, and leaves the others alone)
-  ['lang', 'dir', 'style', 'accent', 'contact', 'font', 'fontsize', 'margins', 'pagenumbers'].forEach(k => { if (typeof meta[k] === 'string' && meta[k].trim()) fm.push(k + ': ' + yq(meta[k].trim())); });
+  ['lang', 'dir', 'style', 'accent', 'contact', 'font', 'fontsize', 'margins', 'pagenumbers', 'citestyle'].forEach(k => { if (typeof meta[k] === 'string' && meta[k].trim()) fm.push(k + ': ' + yq(meta[k].trim())); });
 
   const media = mediaOf(doc);
   const pathOf = b => { const m = media.find(x => x.b === b); return m ? mdPath(m.path) : mdPath(b.src || ''); };
@@ -508,7 +516,12 @@ function toMarkdown(src, R) {
   const body = blocks(doc.blocks);
   if (body) out.push(body);
 
-  if (cx.citeOrder.length) {
+  const RL = styledRefs(R);
+  if (RL) {
+    // citestyle: the style's heading and entries; author-date and MLA entries are paragraphs, sorted by author
+    out.push(`${'#'.repeat(top)} ${RL.head}`);
+    out.push(RL.numbered ? RL.items.map(it => `${it.n}. ${md(it.text)}`).join('\n') : RL.items.map(it => md(it.text)).join('\n\n'));
+  } else if (cx.citeOrder.length) {
     const keys = cx.citeOrder.slice();
     out.push(`${'#'.repeat(top)} ${W('References')}`);
     out.push(keys.map((k, i) => `${i + 1}. ${doc.bib[k] ? md(doc.bib[k].text) : k}`).join('\n'));
@@ -587,7 +600,8 @@ function prepareForText(c) {
   // References: the [n] labels are CSS counters, which innerText cannot see.
   c.querySelectorAll('.refs ol').forEach(ol => {
     const off = parseInt((ol.style.counterReset || '').replace(/^\D+/, ''), 10) || 0;
-    [...ol.children].forEach((li, i) => li.prepend(txt(`[${off + i + 1}] `)));
+    const van = !!ol.closest('.cs-vancouver');   // Vancouver numbers its entries "1."
+    [...ol.children].forEach((li, i) => li.prepend(txt(van ? `${off + i + 1}. ` : `[${off + i + 1}] `)));
   });
   // Ordinary lists: add bullets and numbers, indented by depth.
   c.querySelectorAll('ul, ol').forEach(l => {
@@ -1640,7 +1654,18 @@ async function toDocx(src, R, opts = {}) {
 
   // ── body, references, footnotes
   const body = blocks(doc.blocks, { first: true });
-  if (cx.citeOrder.length) {
+  const RL = styledRefs(R);
+  if (RL) {
+    // citestyle: the style's heading; numbered styles keep their labels ([1] or 1.), the others hang their entries
+    body.push(() => new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, keepNext: true, children: [new D.TextRun(RL.head)] }));
+    RL.items.forEach(it => {
+      const rs = runs(inl(it.text));
+      const lab = RL.style === 'vancouver' ? `${it.n}.` : `[${it.n}]`;
+      body.push(() => RL.numbered
+        ? new D.Paragraph({ indent: { left: 560, hanging: 560 }, spacing: { after: 60 }, children: [new D.TextRun({ text: lab, size: sz(0.95) }), new D.TextRun({ children: [new D.Tab()] }), ...mk(rs, { size: sz(0.95), mathScale: 0.95 })] })
+        : new D.Paragraph({ indent: { left: 560, hanging: 560 }, spacing: { after: 60 }, children: mk(rs, { size: sz(0.95), mathScale: 0.95 }) }));
+    });
+  } else if (cx.citeOrder.length) {
     const keys = cx.citeOrder.slice();
     body.push(() => new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, keepNext: true, children: [new D.TextRun('References')] }));
     keys.forEach((k, i) => {

@@ -511,6 +511,8 @@ function parseDoc(src) {
   const LG = langOf(doc.meta);
   if (LG && LG.bad) doc.issues.push({ line: doc.metaLine.lang ?? 0, msg: `“${LG.bad}” isn’t a language code: write it like fr, de, pt-BR or ja` });
   if (LG && LG.badDir) doc.issues.push({ line: doc.metaLine.dir ?? 0, msg: `Unknown direction “${fm('dir')}”: use rtl or ltr` });
+  if (fm('citestyle') && !citeStyleOf(fm('citestyle')))
+    doc.issues.push({ line: doc.metaLine.citestyle ?? 0, msg: `Unknown citation style “${fm('citestyle')}”, so citations are numbered: use ${Object.keys(CITESTYLES).join(', ').replace(/, (\w+)$/, ' or $1')}` });
   return doc;
 }
 
@@ -680,15 +682,23 @@ function bibFields(s, strings) {
 }
 /** BibTeX field text → Galley inline text: accents decoded, protective braces removed, Markdown specials escaped. */
 function bibText(v) {
-  v = accentsToUnicode(v).replace(/\\&/g, '&').replace(/~/g, '\u00a0');
-  for (let k = 0; k < 6; k++) { const w = v.replace(/(^|[^\\a-zA-Z])\{([^{}]*)\}/g, '$1$2'); if (w === v) break; v = w; }
-  return v.replace(/([*_])/g, '\\$1');
+  // $…$ math is passed through as typed: its braces and underscores belong to it
+  return String(v).split(/(\$\$[^$]*\$\$|(?<!\\)\$[^$]*(?<!\\)\$)/).map((s, i) => {
+    if (i % 2) return s;
+    s = accentsToUnicode(s).replace(/\\&/g, '&').replace(/~/g, '\u00a0');
+    // a command in its own braces keeps apart from the next letter: {\TeX}book → \TeX{}book, {\o}rsted → \o{}rsted
+    s = s.replace(/\{(\\[a-zA-Z]+)\s*\}/g, '$1{}');
+    for (let k = 0; k < 6; k++) { const w = s.replace(/(^|[^\\a-zA-Z])\{([^{}]*)\}/g, '$1$2'); if (w === s) break; s = w; }
+    return s.replace(/([*_])/g, '\\$1');
+  }).join('');
 }
 function bibNames(s) {
   if (!s) return [];
-  return s.split(/\s+and\s+/i).map(x => x.trim()).filter(Boolean).map(x => {
+  return splitTop(String(s), 'and').map(x => {   // " and " inside braces ({Food and Agriculture Organization}) doesn't split
     if (/^others$/i.test(x)) return { full:'others', last:'others' };
     const t = bibText(x);
+    // a whole name in braces is an organisation: {World Health Organization} is cited by its full name
+    if (x[0] === '{' && matchBrace(x, 0) === x.length - 1 && !/^\{\\/.test(x)) return { full: t, last: t };
     if (t.includes(',')) { const [last, first] = t.split(/,\s*/); return { full: (first ? first + ' ' : '') + last, last }; }
     const parts = t.split(/\s+/); const last = parts.pop();
     return { full: t, last };
@@ -704,7 +714,7 @@ function bibFormat(type, f) {
   const names = bibNames(f.author), eds = bibNames(f.editor);
   const who = names.length ? joinNames(names) : eds.length ? joinNames(eds) + (eds.length > 1 ? ', editors' : ', editor') : '';
   const year = T('year') || (T('date') || '').slice(0, 4);
-  const month = f.month ? (MONTHS[f.month.toLowerCase().slice(0, 3)] || T('month')) + ' ' : '';
+  const month = f.month ? (MONTHS[f.month.toLowerCase().slice(0, 3)] || (/^\d{1,2}$/.test(f.month.trim()) && Object.values(MONTHS)[+f.month - 1]) || T('month')) + ' ' : '';
   const when = year ? month + year : '';
   const vol = T('volume') ? T('volume') + (T('number') ? `(${T('number')})` : '') : '';
   const pages = T('pages').replace(/\s*-+\s*/g, '--');
@@ -720,13 +730,17 @@ function bibFormat(type, f) {
       segs.push([type === 'phdthesis' ? 'PhD thesis' : type === 'mastersthesis' ? 'Master’s thesis' : (T('type') || 'Thesis'), T('school') || T('institution'), when].filter(Boolean).join(', ')); break;
     case 'techreport': case 'report':
       segs.push([(T('type') || 'Technical report') + (T('number') ? ' ' + T('number') : ''), T('institution'), when].filter(Boolean).join(', ')); break;
-    default:
-      segs.push([T('howpublished') || T('publisher') || T('journal') || T('organization'), when].filter(Boolean).join(', '));
+    default: {
+      // a preprint names its arXiv number (arXiv:1706.03762) unless howpublished already says where it is
+      const ep = T('eprint').replace(/^arxiv:\s*/i, ''), ax = ep && (/arxiv/i.test(f.eprinttype || f.archiveprefix || '') || /^\d{4}\.\d{4,5}(v\d+)?$/.test(ep)) && !/arxiv/i.test(T('howpublished')) ? 'arXiv:' + ep : '';
+      segs.push([T('howpublished') || T('publisher') || T('journal') || T('organization'), ax, when].filter(Boolean).join(', '));
+    }
   }
   if (f.note) segs.push(T('note'));
-  let s = segs.filter(Boolean).map(x => x.replace(/[.\s]+$/, '')).join('. ') + '.';
-  if (f.doi) s += ` <https://doi.org/${f.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//, '')}>`;
-  else if (f.url) s += ` <${f.url}>`;
+  let s = segs.filter(Boolean).map(x => x.replace(/[.\s]+$/, '')).filter(Boolean).join('. ');
+  if (s) s += '.';
+  if (f.doi) s += `${s ? ' ' : ''}<https://doi.org/${f.doi.replace(/^https?:\/\/(dx\.)?doi\.org\//, '')}>`;
+  else if (f.url) s += `${s ? ' ' : ''}<${f.url}>`;
   return s;
 }
 /** Short author text and year for \citet and author-year forms. BibTeX entries use their fields; plain
@@ -747,6 +761,659 @@ function bibShort(e) {
   const au = names.length === 0 ? '?' : names.length === 1 ? last(names[0]) : names.length === 2 ? `${last(names[0])} and ${last(names[1])}` : `${last(names[0])} et al.`;
   const y = txt.match(/\b(1[5-9]\d\d|20\d\d)[a-z]?\b(?!.*\b(1[5-9]\d\d|20\d\d)\b)/);
   return { au, year: y ? y[0] : '' };
+}
+
+/* ───────────── citation styles ─────────────
+   citestyle: in the front matter picks how citations and the reference list are written. numeric (the
+   default) is Galley's own: [1] in the text and bibFormat()'s entries, in citation order. The others follow
+   their manuals: APA 7th, MLA 9th, Chicago 17th (author-date), Harvard (Cite Them Right), IEEE and
+   Vancouver (ICMJE/NLM). Only BibTeX entries can be restyled: a "[@k]: text" line prints as written, and
+   its author and year for author-date citations are guessed by bibShort(). Titles keep the capitals they
+   were typed with. kind: 'num' styles number the list in citation order, 'ad' styles sort it by author. */
+const CITESTYLES = {
+  numeric:   { label:'Numbered [1]', short:'Numbered', kind:'num' },
+  apa:       { label:'APA 7', short:'APA', kind:'ad' },
+  mla:       { label:'MLA 9', short:'MLA', kind:'ad' },
+  chicago:   { label:'Chicago (author-date)', short:'Chicago', kind:'ad' },
+  harvard:   { label:'Harvard', short:'Harvard', kind:'ad' },
+  ieee:      { label:'IEEE', short:'IEEE', kind:'num' },
+  vancouver: { label:'Vancouver', short:'Vancouver', kind:'num' }
+};
+/** citestyle: value → a CITESTYLES key ('' when unknown). Case doesn't matter; "numbered" is numeric. */
+const citeStyleOf = v => { const s = String(v ?? '').trim().toLowerCase(); return s === 'numbered' ? 'numeric' : own(CITESTYLES, s) ? s : ''; };
+const MON_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MON_MLA = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'];
+const MON_IEEE = ['Jan.', 'Feb.', 'Mar.', 'Apr.', 'May', 'Jun.', 'Jul.', 'Aug.', 'Sep.', 'Oct.', 'Nov.', 'Dec.'];
+const MON_NLM = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Splits a BibTeX name list at top-level " and " (not inside {…}, so {Food and Agriculture Organization} stays whole). */
+function splitTop(s, sep) {
+  const out = []; let d = 0, from = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\\') { i++; continue; }
+    if (c === '{') d++; else if (c === '}') d--;
+    else if (!d) {
+      if (sep === ',' && c === ',') { out.push(s.slice(from, i)); from = i + 1; }
+      else if (sep === ' ' && /\s/.test(c)) { out.push(s.slice(from, i)); from = i + 1; }
+      else if (sep === 'and' && /\s/.test(c)) { const m = /^\s+and\s+/i.exec(s.slice(i, i + 12)); if (m) { out.push(s.slice(from, i)); i += m[0].length - 1; from = i + 1; } }
+    }
+  }
+  out.push(s.slice(from));
+  return out.map(x => x.trim()).filter(Boolean);
+}
+/** BibTeX names → [{family, given, suffix, corp, others}]: "Last, First", "Last, Jr, First", "First von Last",
+    a whole name in braces ({World Health Organization}) is an organisation, "others" stands for et al. */
+function csNames(raw) {
+  if (!raw) return [];
+  return splitTop(String(raw), 'and').map(x => {
+    if (/^others$/i.test(x)) return { others:true, family:'', given:'', suffix:'' };
+    if (x[0] === '{' && matchBrace(x, 0) === x.length - 1 && !/^\{\\/.test(x)) return { corp:true, family: bibText(x.slice(1, -1)).trim(), given:'', suffix:'' };
+    const p = splitTop(x, ',');
+    let family, given = '', suffix = '';
+    if (p.length >= 3) { family = p[0]; suffix = p[1]; given = p.slice(2).join(' '); }
+    else if (p.length === 2) { family = p[0]; given = p[1]; }
+    else {
+      const w = splitTop(x, ' ');
+      if (w.length < 2) family = w[0] || x;
+      else {   // First von Last: the family name starts at the first lower-case word before the last ("Ludwig van Beethoven")
+        let j = w.length - 1;
+        for (let k = 1; k < w.length - 1; k++) if (/^\p{Ll}/u.test(bibText(w[k]))) { j = k; break; }
+        family = w.slice(j).join(' '); given = w.slice(0, j).join(' ');
+      }
+    }
+    return { family: bibText(family).trim(), given: bibText(given).trim(), suffix: bibText(suffix).trim() };
+  });
+}
+/** "John Ronald" → "J. R." (sep between initials, dot after each); "Jean-Paul" → "J.-P."; "J.R.R." → "J. R. R.". */
+function initials(given, sep = ' ', dot = '.', hy = '-') {
+  return given.replace(/\./g, '. ').split(/\s+/).filter(Boolean).map(tok => tok.split('-').map(p => {
+    const m = p.match(/\p{L}/u); return m ? m[0].toUpperCase() + dot : '';
+  }).filter(Boolean).join(hy)).filter(Boolean).join(sep);
+}
+/** "12--19" → "12–19" (or a hyphen for Vancouver); {first, last, text, range}. */
+function csPages(v, dash = '–', abbr = '') {
+  const s = String(v || '').trim(); if (!s) return null;
+  return { text: s.replace(/\s*(?:-{1,3}|–|—)\s*/g, dash).replace(new RegExp(`\\b(\\d+)${dash}(\\d+)\\b`, 'g'), (m, a, b) => a + dash + csRangeEnd(a, b, abbr)) };
+}
+/** The second number of a range as a style shortens it. mla (MLA 9, 2.137): in full up to 99, then the last two
+    digits, or more when needed (101–20, 395–401, 1608–774). chicago (CMOS 17, 9.64): in full below 100 and from
+    multiples of 100; 101–8, 1103–4; 321–28, 1087–89; all four digits when three of four change (1496–1504).
+    nlm (Citing Medicine): repeated leading digits dropped (123–9, 1023–37). '' keeps the number whole. */
+function csRangeEnd(a, b, abbr) {
+  if (!abbr || a.length !== b.length || +b <= +a || a[0] === '0') return b;
+  const n = +a, L = a.length;
+  if (abbr !== 'nlm' && n < 100) return b;
+  if (abbr === 'chicago' && n % 100 === 0) return b;
+  const min = abbr === 'nlm' ? 1 : abbr === 'chicago' && n % 100 < 10 ? 1 : 2;
+  let k = min; while (k < L && a.slice(0, L - k) !== b.slice(0, L - k)) k++;
+  if (abbr === 'chicago' && L === 4 && k >= 3) return b;
+  return b.slice(L - k).replace(abbr === 'chicago' && n % 100 < 10 ? /^0+(?=\d)/ : /^$/, '');
+}
+const ordinal = n => { const k = +n; if (!k) return String(n); const s = k % 100 >= 11 && k % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] || 'th'; return k + s; };
+/** Edition field → "2nd", "Revised", …: a bare number becomes an ordinal, "2nd edition" loses its word. */
+const csEdition = v => { const s = String(v || '').trim().replace(/\s*(ed\.?|edn\.?|edition)$/i, ''); return /^\d+$/.test(s) ? ordinal(s) : s; };
+const csDOI = v => String(v || '').trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '');
+/* An address inside <…> or (…): spaces and the brackets that would end it are percent-encoded. */
+const csURL = u => String(u || '').trim().replace(/\s/g, '%20').replace(/[<>]/g, c => c === '<' ? '%3C' : '%3E');
+const csLink = u => u ? `<${csURL(u)}>` : '';
+/* Markup characters in a DOI shown as text ([, ], *, _ would start links or emphasis). */
+const csDOIText = d => d.replace(/([\\[\]*_`$<>])/g, '\\$1');
+const csDOILink = d => `[${csDOIText(d)}](https://doi.org/${csURL(d).replace(/[()]/g, c => c === '(' ? '%28' : '%29')})`;
+/** Parses a date field: "2023-05-04", "2023-05", "2023". */
+const csDate = s => { const m = String(s || '').trim().match(/^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?/); return m ? { y: m[1], m: m[2] ? +m[2] : 0, d: m[3] ? +m[3] : 0 } : null; };
+/** month field: "mar", "March", "3" → 1–12 (0 if none). */
+const csMonth = v => { const s = String(v || '').trim().toLowerCase(); if (!s) return 0; if (/^\d{1,2}$/.test(s)) return +s >= 1 && +s <= 12 ? +s : 0; const k = MON_FULL.findIndex(x => x.toLowerCase().startsWith(s.slice(0, 3))); return k + 1; };
+/** Entry type → the kind of work the styles know. */
+function csKind(type, f) {
+  const t = String(type || 'misc').toLowerCase();
+  if (t === 'conference') return 'inproceedings';
+  if (t === 'electronic' || t === 'www' || t === 'webpage') return 'online';
+  if (t === 'report') return 'techreport';
+  if (t === 'thesis') return /master|m\.?a\b|m\.?s\b|msc/i.test(f.type || '') ? 'mastersthesis' : 'phdthesis';
+  if (t === 'booklet' || t === 'manual' || t === 'proceedings') return 'book';
+  if (t === 'unpublished' || t === 'patent') return 'misc';
+  return /^(article|book|incollection|inbook|inproceedings|online|techreport|phdthesis|mastersthesis|misc|dataset|software)$/.test(t) ? t : 'misc';
+}
+/** Everything a style needs from one entry, as Galley inline text. */
+function csData(type, f) {
+  f = f || {};
+  const T = k => f[k] ? bibText(String(f[k])).trim() : '';
+  const kind = csKind(type, f);
+  const dt = csDate(f.date), ud = csDate(f.urldate);
+  const year = T('year').match(/\d{4}/)?.[0] || (dt ? dt.y : '') || T('year');
+  const month = csMonth(f.month) || (dt && dt.y === year ? dt.m : 0);
+  const day = (dt && dt.y === year && dt.m === month ? dt.d : 0) || (/^\d{1,2}$/.test(String(f.day || '').trim()) ? +f.day : 0);
+  const eprint = T('eprint'), arxiv = eprint && (/arxiv/i.test(f.eprinttype || f.archiveprefix || '') || /^\d{4}\.\d{4,5}(v\d+)?$/.test(eprint)) ? eprint.replace(/^arxiv:/i, '') : '';
+  let doi = csDOI(f.doi);
+  return {
+    kind, T, year, month, day, access: ud,
+    authors: csNames(f.author), editors: csNames(f.editor),
+    title: T('title'), container: T('journal') || T('journaltitle'), booktitle: T('booktitle'),
+    volume: T('volume'), number: T('number') || T('issue'), pages: T('pages'), edition: csEdition(T('edition')),
+    publisher: T('publisher'), address: T('address') || T('location'), institution: T('institution') || T('organization'), school: T('school') || T('institution'),
+    site: T('howpublished') || T('journal') || T('journaltitle') || T('publisher') || T('organization'),
+    howpublished: T('howpublished'), note: T('note'), rtype: T('type'), pmid: T('pmid'), version: /^(software|dataset|misc)$/.test(kind) ? T('version') : '',
+    doi, url: String(f.url || '').trim() || (arxiv && !doi ? `https://arxiv.org/abs/${arxiv}` : ''), arxiv,
+    arxivDOI: arxiv ? `10.48550/arXiv.${arxiv.replace(/v\d+$/, '')}` : ''
+  };
+}
+/* punctuation helpers: a sentence ends once (no "?." or ".."), quoted titles take the comma or period inside */
+const csBare = s => String(s).replace(/[*”’"']+$/, '');
+const csEnd = (s, p = '.') => !s ? '' : /[.?!]$/.test(csBare(s)) && (p === '.' || p === ',') ? s : s + p;
+const csQ = (t, p = '', q = ['“', '”']) => t ? q[0] + t + (p && !/[.?!]$/.test(t) ? p : '') + q[1] : '';
+const csI = t => t ? `*${t}*` : '';
+const csJoin = parts => parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+/** Joins names: list "A, B, and C" with the style's word and serial comma. */
+const csList = (a, and, serial) => a.length < 2 ? (a[0] || '') : a.length === 2 ? `${a[0]}${serial === 'always' ? ',' : ''} ${and} ${a[1]}` : a.slice(0, -1).join(', ') + (serial ? ', ' : ' ') + and + ' ' + a[a.length - 1];
+const hasOthers = ns => ns.some(n => n.others);
+const real = ns => ns.filter(n => !n.others);
+/* one name, in each style's form */
+const nmInv = n => n.corp || !n.given ? n.family : `${n.family}, ${n.given}${n.suffix ? ', ' + n.suffix : ''}`;          // Smith, John A.
+const nmDir = n => n.corp || !n.given ? n.family : `${n.given} ${n.family}${n.suffix ? ', ' + n.suffix : ''}`;            // John A. Smith
+const nmAPA = n => n.corp || !n.given ? n.family : `${n.family}, ${initials(n.given)}${n.suffix ? ', ' + n.suffix : ''}`;  // Smith, J. A.
+const nmIni = n => n.corp || !n.given ? n.family : `${initials(n.given)} ${n.family}${n.suffix ? ', ' + n.suffix : ''}`;   // J. A. Smith
+const nmCTR = n => n.corp || !n.given ? n.family : `${n.family}, ${initials(n.given, '')}${n.suffix ? ' ' + n.suffix : ''}`; // Smith, J.A.
+const nmNLM = n => n.corp || !n.given ? n.family : `${n.family} ${initials(n.given, '', '', '')}${n.suffix ? ' ' + n.suffix.replace(/\./g, '') : ''}`; // Smith JA
+/** The authors at the head of an entry, in a style ('' when there are none). */
+function csAuthors(ns, style) {
+  const a = real(ns), more = hasOthers(ns);
+  if (!a.length) return '';
+  switch (style) {
+    case 'apa': {   // up to 20; 21 or more: the first 19, an ellipsis, the last
+      const L = a.map(nmAPA);
+      if (L.length >= 21) return L.slice(0, 19).join(', ') + ', . . . ' + L[L.length - 1];
+      if (more) return L.join(', ') + ', et al.';
+      return L.length === 1 ? L[0] : L.slice(0, -1).join(', ') + ', & ' + L[L.length - 1];
+    }
+    case 'mla':     // one, two, or the first and et al.
+      if (a.length >= 3 || more) return nmInv(a[0]) + ', et al.';
+      return a.length === 1 ? nmInv(a[0]) : `${nmInv(a[0])}, and ${nmDir(a[1])}`;
+    case 'chicago': { // up to 10; 11 or more: the first 7 and et al.
+      if (a.length >= 11 || more) return [nmInv(a[0]), ...a.slice(1, a.length >= 11 ? 7 : a.length).map(nmDir)].join(', ') + ', et al.';
+      const L = [nmInv(a[0]), ...a.slice(1).map(nmDir)];
+      return L.length === 1 ? L[0] : L.length === 2 ? `${L[0]}, and ${L[1]}` : csList(L, 'and', true);
+    }
+    case 'harvard': { const L = a.map(nmCTR); return more ? L.join(', ') + ' et al.' : csList(L, 'and', false); }
+    case 'ieee':    // up to 6; 7 or more: the first and et al.
+      if (a.length > 6 || more) return nmIni(a[0]) + ' et al.';
+      return csList(a.map(nmIni), 'and', true);
+    case 'vancouver': // up to 6; more: the first 6 and et al.
+      return a.slice(0, 6).map(nmNLM).join(', ') + (a.length > 6 || more ? ', et al.' : '');
+  }
+  return '';
+}
+/** Editors inside an entry ("In E. Editor (Ed.)", "edited by …", "In: Editor E, editor."). */
+function csEditorsIn(ns, style) {
+  const a = real(ns), more = hasOthers(ns), n = a.length + (more ? 1 : 0);
+  if (!a.length) return '';
+  switch (style) {
+    case 'apa': return (a.length > 2 ? csList(a.map(nmIni), '&', true) : a.map(nmIni).join(' & ')) + (more ? ' et al.' : '') + (n > 1 ? ' (Eds.)' : ' (Ed.)');
+    case 'mla': return 'edited by ' + (a.length >= 3 || more ? nmDir(a[0]) + ' et al.' : csList(a.map(nmDir), 'and', false));
+    case 'chicago': return 'edited by ' + csList(a.map(nmDir), 'and', true) + (more ? ' et al.' : '');
+    case 'harvard': return csList(a.map(nmCTR), 'and', false) + (more ? ' et al.' : '') + (n > 1 ? ' (eds)' : ' (ed.)');
+    case 'ieee': return (a.length > 6 || more ? nmIni(a[0]) + ' et al.' : csList(a.map(nmIni), 'and', true)) + (n > 1 ? ', Eds.' : ', Ed.');
+    case 'vancouver': return a.slice(0, 6).map(nmNLM).join(', ') + (a.length > 6 || more ? ', et al.' : '') + (n > 1 ? ', editors' : ', editor');
+  }
+  return '';
+}
+/** Editors standing in for missing authors, at the head of the entry. */
+function csEditorsHead(ns, style) {
+  const n = ns.length, s = csAuthors(ns, style); if (!s) return '';
+  switch (style) {
+    case 'apa': return s + (n > 1 ? ' (Eds.)' : ' (Ed.)');
+    case 'mla': return s + (n > 1 ? ', editors' : ', editor');
+    case 'chicago': return s + (n > 1 ? ', eds' : ', ed');
+    case 'harvard': return s + (n > 1 ? ' (eds)' : ' (ed.)');
+    case 'ieee': return s + (n > 1 ? ', Eds.' : ', Ed.');
+    case 'vancouver': return s + (n > 1 ? ', editors' : ', editor');
+  }
+  return s;
+}
+/* Kinds of work whose title is set in italics (a whole publication), as opposed to a part of one in quotes. */
+/* MLA: a work whose author is also its publisher (or the website it is on) begins with its title; the organisation is named as publisher only. */
+const mlaOrgOnly = d => d.authors.length === 1 && d.authors[0].corp && [d.publisher, d.institution, d.howpublished].includes(d.authors[0].family);
+const csWhole = k => /^(book|techreport|phdthesis|mastersthesis|online|misc|dataset|software)$/.test(k);
+/* The website a web page belongs to. */
+const csSite = d => d.howpublished || d.container || d.publisher || d.institution;
+/** True when a style sets this work's title in italics (in the list and in author-less citations), false for quotes.
+    MLA quotes a page that is part of a website; Chicago quotes theses, preprints and web pages. */
+function csWholeIn(style, d) {
+  const k = d.kind, pre = !!(d.arxiv && !d.container);
+  if (style === 'mla') return csWhole(k) && !pre && !(k === 'online' && csSite(d));
+  if (style === 'chicago') return csWhole(k) && !/thesis$/.test(k) && !pre && k !== 'online';
+  if (style === 'ieee') return k === 'book';
+  return csWhole(k);
+}
+/** One reference-list entry in a style, as Galley inline markup. opts.suffix: the year's letter (2020a). */
+function formatRef(type, fields, style, opts = {}) {
+  style = citeStyleOf(style) || 'numeric';
+  const f = fields || {};
+  if (style === 'numeric') return bibFormat(String(type || 'misc').toLowerCase(), f);
+  const d = csData(type, f), k = d.kind, sx = opts.suffix || '';
+  const chap = k === 'incollection' || k === 'inbook' || k === 'inproceedings';
+  const head = style === 'mla' && mlaOrgOnly(d) ? '' : d.authors.length ? csAuthors(d.authors, style) : !chap && d.editors.length ? csEditorsHead(d.editors, style) : '';
+  const fn = FORMATS_CS[style];
+  let s = fn(d, head, sx, chap);
+  s = s.replace(/\s+/g, ' ').replace(/([.?!])(\**[”’]?)\.(?![\s.]*\.)/g, '$1$2').replace(/,\./g, '.').trim();
+  return s;
+}
+const csPg = (d, dash, abbr) => csPages(d.pages, dash, abbr);
+/* a no-break space keeps "pp." with its number at a line end */
+const pp = (p, one = 'p.\u00a0', many = 'pp.\u00a0') => p ? (/[–\-,]/.test(p.text) ? many : one) + p.text : '';
+/* the address of a work: its DOI as a link, else its URL */
+const csWhere = d => d.doi ? `<https://doi.org/${csURL(d.doi)}>` : d.arxivDOI && !f0(d.url) ? `<https://doi.org/${d.arxivDOI}>` : csLink(d.url);
+const f0 = u => u && !/arxiv\.org\/abs\//.test(u);
+const FORMATS_CS = {
+  /* APA 7: Author, A. A., & Author, B. (2020). Title. *Journal, 12*(3), 45–67. https://doi.org/… */
+  apa(d, head, sx, chap) {
+    const k = d.kind, p = csPg(d);
+    const yr = (d.year || 'n.d.') + (sx ? (d.year ? sx : '-' + sx) : '');
+    // web pages, and magazine or newspaper articles (dated to the day), give the month and day: (2021, June 12)
+    const date = `(${yr}${d.year && d.month && (/^(online|misc)$/.test(k) || (k === 'article' && d.day)) ? `, ${MON_FULL[d.month - 1]}${d.day ? ' ' + d.day : ''}` : ''}).`;
+    const whole = csWhole(k) || (k === 'book');
+    const extra = [];
+    if (d.edition && k === 'book') extra.push(`${d.edition} ed.`);
+    if (k === 'techreport' && d.number) extra.push(`${d.rtype || 'Report'} No. ${d.number}`);
+    if (d.version) extra.push(`Version ${d.version}`);
+    if (d.arxiv && !d.container) extra.push(`arXiv:${d.arxiv}`);
+    const desc = k === 'phdthesis' || k === 'mastersthesis' ? `[${k === 'phdthesis' ? 'Doctoral dissertation' : 'Master’s thesis'}${d.school ? ', ' + d.school : ''}]`
+      : k === 'dataset' ? '[Data set]' : k === 'software' ? '[Computer software]' : '';
+    const t = d.title ? (whole ? csI(d.title) : d.title) : '';
+    const title = t ? csEnd(t + (extra.length ? ` (${extra.join(', ')})` : '') + (desc ? ' ' + desc : '')) : '';
+    const sameAsAuthor = x => x && d.authors.length === 1 && d.authors[0].corp && d.authors[0].family === x;
+    let src = '';
+    if (k === 'article') {
+      const vol = d.volume ? `, ${d.volume}` : '';
+      src = d.container ? csI(d.container + vol) + (d.number ? `(${d.number})` : '') + (p ? ', ' + p.text : '') + '.' : '';
+    } else if (chap) {
+      const eds = csEditorsIn(d.editors, 'apa');
+      const bt = d.booktitle ? csI(d.booktitle) + (d.edition ? ` (${d.edition} ed.${p ? ', ' + pp(p) : ''})` : p ? ` (${pp(p)})` : '') : '';
+      src = bt || eds ? csEnd(`In ${eds ? eds + (bt ? ', ' : '') : ''}${bt}`) : '';
+      if (d.publisher) src += ' ' + csEnd(d.publisher);
+    } else if (k === 'techreport') {
+      const pub = d.institution || d.publisher; src = pub && !sameAsAuthor(pub) ? csEnd(pub) : '';
+    } else if (k === 'phdthesis' || k === 'mastersthesis') {
+      src = d.publisher ? csEnd(d.publisher) : '';
+    } else if (k === 'online') {
+      const site = d.howpublished || d.publisher || d.institution || d.container; src = site && !sameAsAuthor(site) ? csEnd(site) : '';
+    } else {
+      const pub = d.arxiv && !d.publisher ? 'arXiv' : d.publisher || d.howpublished || d.institution;
+      src = pub && !sameAsAuthor(pub) ? csEnd(pub) : '';
+    }
+    let where = csWhere(d);
+    // a page without a date that may change: "Retrieved May 4, 2024, from https://…"
+    if (where && !d.year && !d.doi && d.access && d.access.m && k === 'online') where = `Retrieved ${MON_FULL[d.access.m - 1]} ${d.access.d ? d.access.d + ', ' : ''}${d.access.y}, from ${where}`;
+    const lead = head ? [csEnd(head), date, title] : [title, date];
+    return csJoin([...lead, src, d.note ? csEnd(d.note) : '', where]);
+  },
+  /* MLA 9: Author. “Title.” *Container*, vol. 12, no. 3, 2020, pp. 45–67, https://doi.org/…. */
+  mla(d, head, sx, chap) {
+    const k = d.kind, p = csPg(d, '–', 'mla');
+    const when = d.year ? (d.day && d.month ? `${d.day} ${MON_MLA[d.month - 1]} ${d.year}` : d.month ? `${MON_MLA[d.month - 1]} ${d.year}` : d.year) : '';
+    const whole = csWholeIn('mla', d);
+    const title = d.title ? (whole ? csEnd(csI(d.title)) : csQ(d.title, '.')) : '';
+    const sameAsAuthor = () => false;   // the organisation then stays as publisher (mlaOrgOnly)
+    const where = d.doi ? `<https://doi.org/${csURL(d.doi)}>` : d.arxivDOI && !f0(d.url) ? `<https://doi.org/${d.arxivDOI}>` : csLink(d.url);
+    const acc = d.access && (k === 'online' || (!d.doi && d.url && /^(misc|dataset|software)$/.test(k))) ? `Accessed ${d.access.d ? d.access.d + ' ' : ''}${d.access.m ? MON_MLA[d.access.m - 1] + ' ' : ''}${d.access.y}.` : '';
+    let c = [];
+    if (k === 'article') c = [d.container ? csI(d.container) : '', d.volume ? 'vol. ' + d.volume : '', d.number ? 'no. ' + d.number : '', when, pp(p)];
+    else if (chap) c = [d.booktitle ? csI(d.booktitle) : '', d.edition ? d.edition + ' ed.' : '', csEditorsIn(d.editors, 'mla'), d.publisher, when, pp(p)];
+    else if (k === 'book') c = [d.edition ? d.edition + ' ed.' : '', sameAsAuthor(d.publisher) ? '' : d.publisher, when];
+    else if (k === 'phdthesis' || k === 'mastersthesis') c = [when];
+    else if (k === 'techreport') c = [d.number ? `${d.rtype || 'Report'} no. ${d.number}` : '', sameAsAuthor(d.institution || d.publisher) ? '' : (d.institution || d.publisher), when];
+    else if (k === 'online') { const site = d.howpublished || d.container || d.publisher || d.institution; c = [site && !sameAsAuthor(site) ? csI(site) : '', when]; }
+    else if (d.arxiv && !d.container) c = [csI('arXiv'), when];
+    else c = [d.version ? 'Version ' + d.version : '', d.publisher || d.howpublished || d.institution, when];
+    c = c.filter(Boolean);
+    if (where) c.push(where);
+    let body = c.length ? csEnd(c.join(', ')) : '';
+    if (k === 'phdthesis' || k === 'mastersthesis') body += ' ' + csEnd([d.school, k === 'phdthesis' ? 'PhD dissertation' : 'Master’s thesis'].filter(Boolean).join(', '));
+    return csJoin([head ? csEnd(head) : '', title, body, d.note ? csEnd(d.note) : '', acc]);
+  },
+  /* Chicago 17 author-date: Author. 2020. “Title.” *Journal* 12 (3): 45–67. https://doi.org/…. */
+  chicago(d, head, sx, chap) {
+    const k = d.kind, p = csPg(d, '–', 'chicago');
+    const yr = (d.year || 'n.d.') + (sx ? (d.year ? sx : '-' + sx) : '');
+    const whole = csWholeIn('chicago', d);
+    const title = d.title ? (whole ? csEnd(csI(d.title)) : csQ(d.title, '.')) : '';
+    const place = (pub) => pub ? csEnd((d.address ? d.address + ': ' : '') + pub) : '';
+    let src = '';
+    if (k === 'article' && d.day && !d.volume) src = d.container ? csEnd([csI(d.container), `${MON_FULL[d.month - 1]} ${d.day}, ${d.year}`, p ? p.text : ''].join(', ')) : '';   // a magazine or newspaper (CMOS 15.49)
+    else if (k === 'article') src = d.container ? csEnd(csI(d.container) + (d.volume ? ' ' + d.volume : '') + (d.number ? ` (${d.number})` : '') + (p ? (d.volume ? ': ' : ', ') + p.text : '')) : '';
+    else if (chap) {
+      const bits = [d.booktitle ? 'In ' + csI(d.booktitle) : '', d.edition ? d.edition + ' ed.' : '', csEditorsIn(d.editors, 'chicago'), p ? p.text : ''].filter(Boolean);
+      src = (bits.length ? csEnd(bits.join(', ')) : '') + ' ' + place(d.publisher);
+    } else if (k === 'book') src = (d.edition ? d.edition + ' ed. ' : '') + place(d.publisher);
+    else if (k === 'phdthesis' || k === 'mastersthesis') src = csEnd([k === 'phdthesis' ? 'PhD diss.' : 'Master’s thesis', d.school].filter(Boolean).join(', '));
+    else if (k === 'techreport') src = (d.number ? csEnd(`${d.rtype || 'Report'} ${d.number}`) + ' ' : '') + place(d.institution || d.publisher);
+    else if (k === 'online') {
+      const site = d.howpublished || d.container || d.publisher || d.institution;
+      src = [site ? csEnd(site) : '', d.year && d.month ? csEnd(`${MON_FULL[d.month - 1]}${d.day ? ' ' + d.day + ',' : ''} ${d.year}`) : ''].filter(Boolean).join(' ');
+    } else if (d.arxiv && !d.container) src = 'arXiv.';
+    else src = (d.version ? `Version ${d.version}. ` : '') + place(d.publisher || d.howpublished || d.institution);
+    const acc = d.access && !d.year && !d.doi && d.url ? `Accessed ${MON_FULL[d.access.m - 1] || ''} ${d.access.d ? d.access.d + ', ' : ''}${d.access.y}.`.replace(/ +/g, ' ') : '';
+    const where = csWhere(d);
+    const lead = head ? [csEnd(head), csEnd(yr), title] : [title, csEnd(yr)];
+    return csJoin([...lead, src, d.note ? csEnd(d.note) : '', acc, where ? where + '.' : '']);
+  },
+  /* Harvard (Cite Them Right): Author, A.A. (2020) ‘Title’, *Journal*, 12(3), pp. 45–67. Available at: https://doi.org/…. */
+  harvard(d, head, sx, chap) {
+    const k = d.kind, p = csPg(d);
+    const yr = `(${(d.year || 'no date') + (sx ? (d.year ? sx : ' ' + sx) : '')})`;
+    const whole = csWhole(k);
+    const sq = ['‘', '’'];
+    const desc = (d.version ? ` (Version ${d.version})` : '') + (k === 'software' ? ' [Computer program]' : k === 'dataset' ? ' [Dataset]' : '');
+    const title = d.title ? (whole ? csI(d.title) : csQ(d.title, '', sq)) + desc : '';
+    const place = pub => pub ? (d.address ? d.address + ': ' : '') + pub : '';
+    let tail = '';
+    if (k === 'article') tail = ', ' + [d.container ? csI(d.container) : '', d.volume ? d.volume + (d.number ? `(${d.number})` : '') : d.number ? `(${d.number})` : '', pp(p)].filter(Boolean).join(', ') + '.';
+    else if (chap) {
+      const eds = csEditorsIn(d.editors, 'harvard');
+      tail = `, in ${eds ? eds + ' ' : ''}${d.booktitle ? csI(d.booktitle) : ''}.` + (d.edition ? ` ${d.edition} edn.` : '') + ' ' + [place(d.publisher), pp(p)].filter(Boolean).join(', ') + '.';
+    }
+    else if (k === 'book') tail = '. ' + (d.edition ? d.edition + ' edn. ' : '') + csEnd(place(d.publisher));
+    else if (k === 'phdthesis' || k === 'mastersthesis') tail = '. ' + (k === 'phdthesis' ? 'PhD thesis. ' : 'Master’s thesis. ') + csEnd(d.school);
+    else if (k === 'techreport') tail = '. ' + (d.number ? csEnd(`${d.rtype || 'Report'} ${d.number}`) + ' ' : '') + csEnd(place(d.institution || d.publisher));
+    else if (k === 'online') tail = '.';
+    else if (d.arxiv && !d.container) tail = `. arXiv:${d.arxiv}.`;
+    else tail = '. ' + csEnd(place(d.publisher || d.howpublished || d.institution));
+    const link = d.doi ? `https://doi.org/${csURL(d.doi)}` : d.arxivDOI && !f0(d.url) ? `https://doi.org/${d.arxivDOI}` : csURL(d.url);
+    const acc = link && !d.doi && d.access ? ` (Accessed: ${d.access.d ? d.access.d + ' ' : ''}${d.access.m ? MON_FULL[d.access.m - 1] + ' ' : ''}${d.access.y})` : '';
+    const lead = head ? `${head} ${yr} ${title}` : `${title} ${yr}`;
+    return csJoin([lead + tail, d.note ? csEnd(d.note) : '', link ? `Available at: <${link}>${acc}.` : '']);
+  },
+  /* IEEE: J. A. Smith and K. Lee, “Title,” *Journal*, vol. 12, no. 3, pp. 45–67, Mar. 2020, doi: 10…. */
+  ieee(d, head, sx, chap) {
+    const k = d.kind, p = csPg(d);
+    const when = d.year ? (d.month ? MON_IEEE[d.month - 1] + ' ' + (d.day && k === 'online' ? d.day + ', ' : '') : '') + d.year : '';
+    const doi = d.doi ? 'doi: ' + csDOILink(d.doi) : '';
+    const whole = k === 'book';
+    const q = d.title ? (whole ? csI(d.title) : csQ(d.title, ',')) : '';
+    const sep = whole ? ',' : '';
+    const ad = (pub) => pub ? (d.address ? d.address + ': ' : '') + pub : '';
+    const online = d.url && !d.doi && !(k === 'article') ? `[Online]. Available: ${csLink(d.url)}` + (d.access ? ` (accessed ${d.access.m ? MON_IEEE[d.access.m - 1] + ' ' : ''}${d.access.d ? d.access.d + ', ' : ''}${d.access.y}).` : '') : '';
+    let parts;
+    if (k === 'article') parts = [d.container ? csI(d.container) : '', d.volume ? 'vol. ' + d.volume : '', d.number ? 'no. ' + d.number : '', pp(p), when, doi];
+    else if (chap) {
+      const eds = csEditorsIn(d.editors, 'ieee');
+      const inb = (d.booktitle ? 'in ' + csI(d.booktitle) : '') + (d.edition ? `, ${d.edition} ed.` : '');
+      if (k === 'inproceedings') parts = [inb, eds, d.address, when, pp(p), doi];
+      else { const bits = [inb, eds].filter(Boolean).join(', '); return ieeeOut(head, q, [csEnd(bits) + ' ' + [ad(d.publisher), when, pp(p), doi].filter(Boolean).join(', ')], online); }
+    } else if (k === 'book') {
+      return ieeeOut(head, q + (d.edition ? `, ${d.edition} ed` : '') , [[ad(d.publisher), when].filter(Boolean).join(', '), doi], online, true);
+    }
+    else if (k === 'phdthesis' || k === 'mastersthesis') parts = [k === 'phdthesis' ? 'Ph.D. dissertation' : 'M.S. thesis', d.school, d.address, when];
+    else if (k === 'techreport') parts = [d.institution || d.publisher, d.address, (d.rtype || 'Tech. Rep.') + (d.number ? ' ' + d.number : ''), when];
+    else if (k === 'online') {
+      // IEEE Reference Guide, websites: J. Smith. “Page title.” Website. Accessed: Feb. 1, 2009. [Online]. Available: URL
+      const acc = d.access ? `Accessed: ${d.access.m ? MON_IEEE[d.access.m - 1] + ' ' : ''}${d.access.d ? d.access.d + ', ' : ''}${d.access.y}.` : '';
+      const site = csSite(d);
+      return csJoin([head ? csEnd(head) : '', d.title ? csQ(d.title, '.') : '', site ? csEnd(site) : '', !d.url && when ? csEnd(when) : '', acc, d.url ? `[Online]. Available: ${csLink(d.url)}` : '']);
+    }
+    else if (d.arxiv && !d.container) parts = [when, `arXiv:${d.arxiv}`];
+    else parts = [d.howpublished || d.publisher || d.institution, d.version ? 'Version ' + d.version : '', when, doi];
+    return ieeeOut(head, q + sep, [parts.filter(Boolean).join(', ')], online);
+  },
+  /* Vancouver: Smith JA, Lee K. Title. Journal. 2020 Mar;12(3):45-67. doi:10… */
+  vancouver(d, head, sx, chap) {
+    const k = d.kind, p = csPg(d, '-', 'nlm');
+    const web = !!(d.url && !d.doi && k !== 'article');
+    const pre = d.arxiv && !d.container;
+    const t = d.title ? d.title + (k === 'phdthesis' ? ' [dissertation]' : k === 'mastersthesis' ? ' [master’s thesis]' : pre ? ' [Preprint]' : k === 'software' ? ' [computer program]' : k === 'dataset' ? ' [dataset]' : web ? ' [Internet]' : '') + (d.version ? `. Version ${d.version}` : '') : '';
+    const cited = d.access && web ? ` [cited ${d.access.y}${d.access.m ? ' ' + MON_NLM[d.access.m - 1] : ''}${d.access.d ? ' ' + d.access.d : ''}]` : '';
+    // Citing Medicine places: "New York (NY)", "Reading (MA)"
+    const addr = d.address.replace(/^(.+?),\s*([A-Z]{2})$/, '$1 ($2)');
+    const pub = (who) => who ? (addr ? addr + ': ' : '') + who : addr;
+    const yr = (d.year || '[date unknown]') + (d.year && d.month && k !== 'article' && !chap && !/^(book|techreport|phdthesis|mastersthesis)$/.test(k) ? ' ' + MON_NLM[d.month - 1] + (d.day ? ' ' + d.day : '') : '');
+    const pyr = who => csEnd([pub(who), yr + cited].filter(Boolean).join('; '));
+    let body;
+    if (k === 'article') body = [csEnd(d.container), `${yr}${d.month ? ' ' + MON_NLM[d.month - 1] + (d.day ? ' ' + d.day : '') : ''}${d.volume || d.number ? ';' + d.volume + (d.number ? `(${d.number})` : '') : ''}${p ? ':' + p.text : ''}.`];
+    else if (chap) body = [`In: ${d.editors.length ? csEnd(csEditorsIn(d.editors, 'vancouver')) + ' ' : ''}${csEnd(d.booktitle)}`, d.edition ? d.edition + ' ed.' : '', pyr(d.publisher), p ? `p.\u00a0${p.text}.` : ''];
+    else if (k === 'book') body = [d.edition ? d.edition + ' ed.' : '', pyr(d.publisher)];
+    else if (k === 'phdthesis' || k === 'mastersthesis') body = [pyr(d.school)];
+    else if (k === 'techreport') body = [pyr(d.institution || d.publisher), d.number ? `Report No.: ${d.number}.` : ''];
+    else if (pre) body = [csEnd(`arXiv; ${yr}${cited}`)];
+    else { const who = d.howpublished || d.container || d.publisher || d.institution; body = [pyr(who)]; }
+    const tail = [d.doi ? 'doi:' + csDOILink(d.doi) : '', d.pmid ? `PMID: ${d.pmid}.` : '', web ? 'Available from: ' + csLink(d.url) : ''];
+    return csJoin([head ? csEnd(head) : '', t ? csEnd(t) : '', ...body, d.note ? csEnd(d.note) : '', ...tail]).replace(/;:/g, ':');
+  }
+};
+function ieeeOut(head, title, parts, online, book) {
+  // a book's title ends its sentence; a quoted title carries its comma inside the quotes
+  const p = parts.filter(Boolean).join(book ? ', ' : ', ');
+  if (book) return csJoin([head ? head + ',' : '', csEnd(title), csEnd(p), online]);
+  return csJoin([head ? head + ',' : '', title, csEnd(p), online]);
+}
+
+/* ───────────── in-text citations in a style ───────────── */
+/** A work's short title for an author-date citation without authors: up to its first colon. */
+const csShortTitle = t => t.replace(/[:.?!].*$/, '').trim() || t;
+/** Author text for in-text citations: {p: parenthetical, t: narrative}, '' when the work has no authors. */
+function csCiteAuthor(ns, style) {
+  const a = real(ns), more = hasOthers(ns); if (!a.length) return null;
+  const fam = a.map(n => n.family);
+  const etal = (/^(mla|ieee|vancouver)$/.test(style) && (a.length >= 3 || more)) || (style === 'apa' && (a.length >= 3 || more)) || ((style === 'chicago' || style === 'harvard') && (a.length >= 4 || more));
+  if (etal) { const s = `${fam[0]} et al.`; return { p: s, t: s }; }
+  if (fam.length === 1) return { p: fam[0], t: fam[0] };
+  if (style === 'apa') return { p: fam.length === 2 ? `${fam[0]} & ${fam[1]}` : csList(fam, '&', true), t: csList(fam, 'and', fam.length > 2) };
+  const s = csList(fam, 'and', style === 'chicago' || style === 'mla');
+  return { p: s, t: s };
+}
+/** What an in-text citation needs from one reference entry (BibTeX or a plain "[@k]: text" line). */
+function citeBits(e, style, sx) {
+  if (!e) return { au: '?', an: '?', yr: '', title: '' };
+  if (!e.fields) {   // a plain entry: author and year guessed from its text
+    const sh = bibShort(e);
+    const p = style === 'apa' ? sh.au.replace(/ and /g, ' & ') : sh.au;
+    return { au: p, an: sh.au, yr: (sh.year || 'n.d.') + (sx || ''), year: sh.year, title: '' };
+  }
+  const d = csData(e.type, e.fields);
+  const chap = /^(incollection|inbook|inproceedings)$/.test(d.kind);
+  let A = style === 'mla' && mlaOrgOnly(d) ? null : csCiteAuthor(d.authors, style) || (!chap && csCiteAuthor(d.editors, style));
+  const whole = csWholeIn(style, d);
+  const st = d.title ? csShortTitle(d.title) : '';
+  const tt = st ? (whole ? csI(st) : csQ(st, '', style === 'harvard' ? ['‘', '’'] : ['“', '”'])) : '?';
+  if (!A) A = { p: tt, t: tt };
+  const nd = style === 'harvard' ? 'no date' : 'n.d.';
+  const yr = (d.year || nd) + (sx ? (d.year ? sx : (style === 'harvard' ? ' ' : '-') + sx) : '');
+  return { au: A.p, an: A.t, yr, year: d.year, title: tt };
+}
+/** A locator in a style: "23" → "p. 23" (APA, Harvard, IEEE, Vancouver) or "23" (MLA, Chicago); "23-25" → "pp. 23–25"
+    or "23–25". Anything else ("chap. 2", "para. 4") is kept as written. */
+function csLoc(loc, style) {
+  const s = String(loc || '').trim(); if (!s) return '';
+  const m = s.match(/^(?:(?:p|pp|pg|page|pages)\.?\s*)?(\d+[a-z]?(?:\s*(?:-{1,3}|–|—)\s*\d+[a-z]?)?(?:\s*,\s*\d+[a-z]?(?:\s*(?:-{1,3}|–|—)\s*\d+[a-z]?)?)*)$/i);
+  if (!m) return s;
+  const ab = style === 'mla' ? 'mla' : style === 'chicago' ? 'chicago' : style === 'vancouver' ? 'nlm' : '';
+  const nums = m[1].replace(/\s*(?:-{1,3}|–|—)\s*/g, style === 'vancouver' ? '-' : '–').replace(/\s*,\s*/g, ', ').replace(/(\d+)([–-])(\d+)/g, (x, a, h, b) => a + h + csRangeEnd(a, b, ab));
+  if (style === 'mla' || style === 'chicago') return nums;
+  return (/[–,-]/.test(nums) ? 'pp.\u00a0' : 'p.\u00a0') + nums;
+}
+/** Sort key: names, then year, then title (leading articles ignored). */
+const csFold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[*_\\“”‘’"'{}]/g, '').toLowerCase().trim();
+const csNoArt = s => csFold(s).replace(/^(the|a|an)\s+/, '');
+function csSortKey(e, style) {
+  if (!e.fields) { const sh = bibShort(e); return [csFold(sh.au), sh.year || '9999', csNoArt(e.text)]; }
+  const d = csData(e.type, e.fields);
+  const ns = style === 'mla' && mlaOrgOnly(d) ? [] : real(d.authors.length ? d.authors : d.editors);
+  const who = ns.length ? ns.map(n => csFold(n.family) + ' ' + csFold(n.given)).join('  ') : csNoArt(d.title);
+  // MLA orders one author's works by title; the author-date styles by year
+  return style === 'mla' ? [who, csNoArt(d.title), d.year || '9999'] : [who, d.year || '9999', csNoArt(d.title)];
+}
+const csCmp = (a, b) => { for (let i = 0; i < 3; i++) { const c = a[i] < b[i] ? -1 : a[i] > b[i] ? 1 : 0; if (c) return c; } return 0; };
+/** Keys a document cites anywhere in its text (a quick scan of the source; nocite included), for year letters. */
+function citedKeys(doc) {
+  const keys = Object.keys(doc.bib);
+  if (/^\*$/.test(String(doc.meta.nocite || '').trim()) || doc.nocite.includes('*')) return new Set(keys);
+  const skip = new Set(); Object.values(doc.bib).forEach(e => { for (let l = e.line; l <= (e.end ?? e.line); l++) skip.add(l); });
+  const src = String(doc.src || '').split('\n').map((l, i) => skip.has(i) || i <= doc.fmEnd ? '' : l).join('\n');
+  const out = new Set(doc.nocite.filter(k => own(doc.bib, k)));
+  let m; const re1 = /(^|[^\w\\])-?@([\w:.\/+-]*[\w])/g, re2 = /\\(?:cite|citep|citet|citealp|citealt|citeauthor|citeyear|citeyearpar|parencite|textcite|autocite|footcite|nocite)\*?(?:\[[^\]]*\])?(?:\[[^\]]*\])?\{([^}]*)\}/g;
+  while ((m = re1.exec(src))) if (own(doc.bib, m[2])) out.add(m[2]);
+  while ((m = re2.exec(src))) m[1].split(',').map(x => x.trim()).forEach(k => { if (own(doc.bib, k)) out.add(k); });
+  return out;
+}
+/** Per-document plan for a style: year letters (2020a, 2020b) for works with the same author text and year
+    (APA, Chicago, Harvard), and in MLA the authors cited for more than one work (their citations add a short title). */
+function citePlan(doc, style) {
+  if (doc._cplan && doc._cplan.style === style) return doc._cplan;
+  const plan = { style, sfx: dict(), dupAu: dict() };
+  if (CITESTYLES[style] && CITESTYLES[style].kind === 'ad') {
+    const groups = new Map();
+    [...citedKeys(doc)].forEach(k => {
+      const b = citeBits(doc.bib[k], style, '');
+      const g = style === 'mla' ? b.an : b.an + '\u0000' + (b.year || '');
+      if (!groups.has(g)) groups.set(g, []); groups.get(g).push(k);
+    });
+    groups.forEach(ks => {
+      if (ks.length < 2) return;
+      if (style === 'mla') { ks.forEach(k => { plan.dupAu[k] = true; }); return; }
+      ks.map(k => ({ k, t: doc.bib[k].fields ? csNoArt(bibText(doc.bib[k].fields.title || '')) : csNoArt(doc.bib[k].text) }))
+        .sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : 0)
+        .forEach((x, i) => { plan.sfx[x.k] = i < 26 ? String.fromCharCode(97 + i) : 'z' + (i - 25); });
+    });
+  }
+  return (doc._cplan = plan);
+}
+/** An in-text citation in a non-numeric style, as segments: strings are inline markup, {key, t} is markup
+    linked to the entry, {bad:key} an unknown key. pre is set before the citation, cite inside its span.
+    parts: [{key, loc, n (number in citation order, NaN if unknown), e (the entry or undefined), sup (true for
+    [-@key]: the author is named in the sentence, so an author-date citation gives only the year)}].
+    mode: 'p' (parenthetical), 't' (narrative), 'author', 'year'. */
+function citeSegs(parts, style, mode, plan) {
+  plan = plan || { sfx: dict(), dupAu: dict() };
+  const num = CITESTYLES[style].kind === 'num';
+  const L = p => ({ key: p.key, t: p.txt });
+  const bits = p => p.e ? citeBits(p.e, style, plan.sfx[p.key]) : null;
+  const xs = parts.map(p => Object.assign({}, p, { b: bits(p), l: csLoc(p.loc, style) }));
+  if (mode === 'author' || mode === 'year') {
+    return { pre: [xs.map(x => !x.b ? '?' : mode === 'author' ? x.b.an : style === 'mla' ? (x.b.year || 'n.d.') : x.b.yr).join(', ')], cite: [] };
+  }
+  if (num) {
+    const lab = x => isFinite(x.n) ? String(x.n) : null;
+    if (mode === 't') {
+      const pre = [], cite = [];
+      // "Smith et al. [3]" for each work, joined by "; "
+      xs.forEach((x, i) => {
+        if (i) cite.push('; ');
+        const o = style === 'ieee' ? '[' : '(', c = style === 'ieee' ? ']' : ')';
+        cite.push((x.b ? x.b.an : '?') + ' ' + o, lab(x) ? { key: x.key, t: lab(x) + (x.l ? (style === 'ieee' ? ', ' : ' ') + x.l : '') } : { bad: x.key }, c);
+      });
+      return { pre, cite };
+    }
+    const ok = xs.filter(x => lab(x)), bad = xs.filter(x => !lab(x));
+    const sorted = ok.slice().sort((a, b) => a.n - b.n);
+    const out = [];
+    if (style === 'ieee') {
+      // [1], [3]; three or more in a row without page numbers: [1]–[3]
+      let i = 0;
+      const one = x => ['[', { key: x.key, t: String(x.n) + (x.l ? ', ' + x.l : '') }, ']'];
+      while (i < sorted.length) {
+        let j = i; while (j + 1 < sorted.length && sorted[j + 1].n === sorted[j].n + 1 && !sorted[j + 1].l && !sorted[i].l) j++;
+        if (out.length) out.push(', ');
+        if (j - i >= 2) { out.push(...one(sorted[i]), '–', ...one(sorted[j])); i = j + 1; }
+        else { out.push(...one(sorted[i])); i++; }
+      }
+      bad.forEach(x => { if (out.length) out.push(', '); out.push('[', { bad: x.key }, ']'); });
+      return { pre: [], cite: out };
+    }
+    // Vancouver: (1,3–5), (2, p. 23)
+    const anyLoc = sorted.some(x => x.l); const sep = anyLoc ? ', ' : ',';
+    out.push('(');
+    let i = 0, first = true;
+    while (i < sorted.length) {
+      let j = i; while (!anyLoc && j + 1 < sorted.length && sorted[j + 1].n === sorted[j].n + 1) j++;
+      if (!first) out.push(sep); first = false;
+      if (j - i >= 2) { out.push({ key: sorted[i].key, t: String(sorted[i].n) }, '–', { key: sorted[j].key, t: String(sorted[j].n) }); i = j + 1; }
+      else { out.push({ key: sorted[i].key, t: String(sorted[i].n) + (sorted[i].l ? ' ' + sorted[i].l : '') }); i++; }
+    }
+    bad.forEach(x => { if (!first) out.push(sep); first = false; out.push({ bad: x.key }); });
+    out.push(')');
+    return { pre: [], cite: out };
+  }
+  // author-date and MLA
+  const sep = style === 'chicago' ? ' ' : ', ';
+  if (mode === 't') {
+    const cite = [];
+    xs.forEach((x, i) => {
+      if (i) cite.push('; ');
+      if (!x.b) { cite.push({ bad: x.key }); return; }
+      if (style === 'mla') {
+        const extra = plan.dupAu[x.key] && x.b.title ? ', ' + x.b.title : '';
+        if (x.l || extra) cite.push(x.b.an + ' (', { key: x.key, t: (extra ? extra.slice(2) : '') + (x.l ? (extra ? ' ' : '') + x.l : '') }, ')');
+        else cite.push({ key: x.key, t: x.b.an });
+        return;
+      }
+      cite.push(x.b.an + ' (', { key: x.key, t: x.b.yr + (x.l ? ', ' + x.l : '') }, ')');
+    });
+    return { pre: [], cite };
+  }
+  // parenthetical: APA puts several works in alphabetical order; one author's works share the name: (Lee, 2019, 2020)
+  let list = xs.slice();
+  if (style === 'apa') list.sort((a, b) => !a.b || !b.b ? 0 : csCmp([csFold(a.b.au), a.b.yr, ''], [csFold(b.b.au), b.b.yr, '']));
+  else if (style !== 'mla') {   // Chicago, Harvard: the order is the writer's, but one author's works run by year (Lee 2020a, 2020b)
+    for (let i = 0; i < list.length;) {
+      let j = i; while (j + 1 < list.length && list[i].b && list[j + 1].b && list[j + 1].b.au === list[i].b.au) j++;
+      if (j > i) list.splice(i, j - i + 1, ...list.slice(i, j + 1).sort((a, b) => a.b.yr < b.b.yr ? -1 : a.b.yr > b.b.yr ? 1 : 0));
+      i = j + 1;
+    }
+  }
+  const out = ['('];
+  list.forEach((x, i) => {
+    const prev = list[i - 1];
+    if (!x.b) { if (i) out.push('; '); out.push({ bad: x.key }); return; }
+    if (style === 'mla') {
+      if (i) out.push('; ');
+      const extra = plan.dupAu[x.key] && x.b.title ? ', ' + x.b.title : '';
+      // [-@key, 23]: the author is already named in the sentence, so only the page (or the title) is given
+      out.push({ key: x.key, t: x.sup ? (extra.slice(2) + (x.l ? (extra ? ' ' : '') + x.l : '')) || x.b.au : x.b.au + extra + (x.l ? ' ' + x.l : '') });
+      return;
+    }
+    if (x.sup) { if (i) out.push('; '); out.push({ key: x.key, t: x.b.yr + (x.l ? ', ' + x.l : '') }); return; }
+    if (prev && prev.b && prev.b.au === x.b.au && !prev.l) { out.push(', ', { key: x.key, t: x.b.yr + (x.l ? ', ' + x.l : '') }); return; }
+    if (i) out.push('; ');
+    out.push({ key: x.key, t: x.b.au + sep + x.b.yr + (x.l ? ', ' + x.l : '') });
+  });
+  out.push(')');
+  return { pre: [], cite: out };
+}
+/** The in-text citation of one source in a style, as inline markup: "(Smith & Lee, 2020)", "[3]".
+    opts: {n: its number for numbered styles, page: a locator, suffix: a year letter, mode: 'p'|'t'|'author'|'year'}. */
+function formatCite(type, fields, style, opts = {}) {
+  style = citeStyleOf(style) || 'numeric';
+  const n = opts.n ?? 1, loc = opts.page || opts.loc || '', mode = opts.mode || 'p';
+  const e = { type: String(type || 'misc').toLowerCase(), fields: fields || {}, bibtex: true };
+  if (style === 'numeric') {
+    if (mode === 'author') return bibShort(e).au;
+    if (mode === 'year') return bibShort(e).year;
+    const c = `[${n}${loc ? ', ' + loc : ''}]`;
+    return mode === 't' ? `${bibShort(e).au} ${c}` : c;
+  }
+  const plan = { sfx: dict(), dupAu: dict() }; if (opts.suffix) plan.sfx.k = opts.suffix;
+  const r = citeSegs([{ key: 'k', loc, n, e }], style, mode, plan);
+  return [...r.pre, ...r.cite].map(s => typeof s === 'string' ? s : s.bad ? '?' : s.t).join('');
+}
+/** The reference list as the document's style prints it: {style, head, numbered, items:[{key, n, text}]}.
+    text is inline markup; n the entry's number (citation order). cx: the render's context (R.cx). */
+function refList(doc, cx) {
+  const style = (cx && cx.cstyle) || settings(doc.meta).citestyle;
+  const keys = refKeys(doc, cx), kind = CITESTYLES[style].kind;
+  const plan = citePlan(doc, style);
+  const items = keys.map((k, i) => {
+    const e = doc.bib[k];
+    return { key: k, n: i + 1, text: e.fields && style !== 'numeric' ? formatRef(e.type, e.fields, style, { suffix: plan.sfx[k] }) : e.text };
+  });
+  if (kind === 'ad') {
+    const sk = dict(); keys.forEach(k => { sk[k] = csSortKey(doc.bib[k], style); });
+    items.sort((a, b) => csCmp(sk[a.key], sk[b.key]) || (plan.sfx[a.key] || '').localeCompare(plan.sfx[b.key] || ''));
+  }
+  if (style === 'mla' || style === 'chicago') {   // MLA 9 (5.123) and Chicago 17 (15.17): a further work by the same authors begins with a 3-em dash
+    const au = it => { const e = doc.bib[it.key]; return e.fields && !(style === 'mla' && mlaOrgOnly(csData(e.type, e.fields))) ? csAuthors(csNames(e.fields.author), style) : ''; };
+    for (let i = items.length - 1; i > 0; i--) { const a = au(items[i]); const h = csEnd(a); if (a && a === au(items[i - 1]) && items[i].text.startsWith(h)) items[i].text = '———.' + items[i].text.slice(h.length); }
+  }
+  const en = !cx || !cx.lang || /^en\b/i.test(cx.lang.tag || '');
+  const head = style === 'mla' && en ? 'Works Cited' : tw(cx, 'References');
+  return { style, head, numbered: kind === 'num', items };
 }
 
 /* Labels for \begin{enumerate}[label=(\alph*)] (enumitem) or [(a)] (enumerate package). */
@@ -1294,21 +1961,23 @@ function inl(s, cx, Tin) {
   s = s.replace(/\\([&%#_{}$*<>|[\]])/g, (_, c) => put(esc(c)));
   s = s.replace(/\\([,;:! @\/-])/g, (_, c) => put(SPACING[c]));
   // footnotes, citations and cross-references, in reading order
+  // a styled citation that ends in "et al." takes the sentence's full stop ("… said Nguyen et al." not "et al..")
+  const dots = new Set(), putC = h => { const ph = put(h); if (cx.cstyle && cx.cstyle !== 'numeric' && /\.$/.test(h.replace(/<[^>]*>/g, ''))) dots.add(ph); return ph; };
   s = s.replace(RE_NOTES, (all, f1, f2, f3, bc, cc, o1, o2, ck, rc, rk, ap, ak) => {
     if (f1 !== undefined || f2 !== undefined) { const n = cx.noteOpen(); if (!n) return ''; cx.notes[n-1].html = restoreT(sub(f1 ?? f2), T); return put(cx.fnSup(n)); }
     if (f3 !== undefined) return put(cx.footRef(f3));
     if (bc !== undefined) {
-      const ks = bc.split(';').map(x => { const mm = x.trim().match(/^-?@([\w:.\/+-]*[\w])(?:,\s*(.+))?$/); return mm ? { key:mm[1], loc:mm[2] } : null; }).filter(Boolean);
+      const ks = bc.split(';').map(x => { const mm = x.trim().match(/^-?@([\w:.\/+-]*[\w])(?:,\s*(.+))?$/); return mm ? { key:mm[1], loc:mm[2], sup: x.trim()[0] === '-' } : null; }).filter(Boolean);
       if (!ks.length) return all;
       if (ks.every(k => !own(cx.bib, k.key) && own(cx.labels, k.key))) return put(cx.refs(ks.map(k => k.key), 'full'));
-      return put(cx.cite(ks, 'p'));
+      return putC(cx.cite(ks, 'p'));
     }
     if (cc !== undefined) {
       const keys = ck.split(',').map(x => x.trim()).filter(Boolean); const loc = o2 !== undefined ? o2 : o1;
       if (cc === 'nocite') { cx.nocite(keys); return ''; }
       const list = keys.map(k => ({ key:k })); if (loc && list.length) list[list.length-1].loc = loc;
       const mode = /^(citet|textcite)$/.test(cc) ? 't' : cc === 'citeauthor' ? 'author' : /^citeyear/.test(cc) ? 'year' : 'p';
-      return put(mode === 'year' && cc === 'citeyearpar' ? '(' + cx.cite(list, 'year') + ')' : cx.cite(list, mode));
+      return putC(mode === 'year' && cc === 'citeyearpar' ? '(' + cx.cite(list, 'year') + ')' : cx.cite(list, mode));
     }
     if (rc !== undefined) {
       const keys = rk.split(',').map(x => x.trim()).filter(Boolean);
@@ -1317,10 +1986,11 @@ function inl(s, cx, Tin) {
     }
     // bare @key: a cross-reference (@fig:x) or, for a reference-list key, a textual citation
     if (/^[a-z]+:/.test(ak) && !own(cx.bib, ak)) return ap + put(cx.refs([ak], 'full'));
-    if (own(cx.bib, ak)) return ap + put(cx.cite([{ key:ak }], 't'));
+    if (own(cx.bib, ak)) return ap + putC(cx.cite([{ key:ak }], 't'));
     if (own(cx.labels, ak)) return ap + put(cx.refs([ak], 'full'));
     return all;
   });
+  if (dots.size) s = s.replace(/(\u0001\d+\u0002)\.(?!\.)/g, (m, ph) => dots.has(ph) ? ph : m);
   // links and images
   s = s.replace(/!\[((?:[^\[\]]|\[[^\]]*\])*)\]\(((?:img:|data:image\/)[^)\s]+)\)/g, (_, alt, u) => { const src = u.startsWith('img:') ? imageURL(u.slice(4)) : u; if (!src) cx.issue(`Image “${u}” is missing`); return put(src ? `<img class="inlimg" src="${esc(src)}" alt="${esc(alt)}">` : `<span class="unres">[${esc(alt || u)}]</span>`); });
   const link = (u, inner) => {
@@ -1428,6 +2098,7 @@ function makeCx(doc, num) {
   const issues = [...num.issues, ...(doc.issues || [])]; let curLine = 0;
   const macros = dict(); Object.keys(doc.macros).forEach(k => macros[k] = doc.macros[k]);
   const cx = { labels: num.labels, bib: doc.bib, macros, macroDefs: doc.macroDefs || [], mkey: JSON.stringify(macros), notes: [], fnSeen: dict(), citeOrder: [], citeNum: dict(), issues, heads: num.heads, noNotes:false };
+  cx.cstyle = citeStyleOf(doc.meta && doc.meta.citestyle) || 'numeric';
   cx.issue = (msg, line) => issues.push({ line: line ?? curLine, msg });
   cx.at = l => { curLine = l; };
   cx.noteOpen = () => { if (cx.noNotes) return 0; cx.notes.push({ n: cx.notes.length + 1, html:'' }); return cx.notes.length; };
@@ -1444,11 +2115,17 @@ function makeCx(doc, num) {
   cx.nocite = keys => keys.forEach(k => { if (k === '*') cx.nociteAll = true; else if (own(doc.bib, k)) numOf(k); else cx.issue(`No reference entry for @${k}`); });
   /* mode: 'p' → [1, 2], 't' → Knuth [1], 'author' → Knuth, 'year' → 1984 */
   cx.cite = (list, mode = 'p') => {
-    const parts = list.map(({ key, loc }) => {
-      if (!own(doc.bib, key)) { cx.issue(`No reference entry for @${key}. Add a line [@${key}]: … or a BibTeX entry`); return { h:'<span class="unres">?</span>', n: NaN, loc, key }; }
+    const parts = list.map(({ key, loc, sup }) => {
+      if (!own(doc.bib, key)) { cx.issue(`No reference entry for @${key}. Add a line [@${key}]: … or a BibTeX entry`); return { h:'<span class="unres">?</span>', n: NaN, loc, key, sup }; }
       const n = numOf(key);
-      return { h: `<a data-to="${esc(bibId(key))}">${n}</a>`, n, loc, key };
+      return { h: `<a data-to="${esc(bibId(key))}">${n}</a>`, n, loc, key, sup };
     });
+    if (cx.cstyle !== 'numeric') {
+      // another style (citestyle:): its own text, each work linked to its entry
+      const r = citeSegs(parts.map(p => ({ key:p.key, loc:p.loc, n:p.n, sup:p.sup, e: own(doc.bib, p.key) ? doc.bib[p.key] : undefined })), cx.cstyle, mode, citePlan(doc, cx.cstyle));
+      const H = segs => segs.map(s => typeof s === 'string' ? inl(s, cx) : s.bad ? '<span class="unres">?</span>' : `<a data-to="${esc(bibId(s.key))}">${inl(s.t, cx)}</a>`).join('');
+      return H(r.pre) + (r.cite.length ? `<span class="cite">${H(r.cite)}</span>` : '');
+    }
     if (mode === 'author' || mode === 'year' || mode === 't') {
       return parts.map(p => {
         const sh = bibShort(doc.bib[p.key]);
@@ -1728,7 +2405,16 @@ function render(src) {
   Object.keys(doc.bib).forEach(k => { if (!keys.includes(k) && !doc.bib[k].bibtex) cx.issue(`Reference @${k} is never cited, so it is left out of the list. Cite it, or add nocite: * to the front matter`, doc.bib[k].line); });
   Object.keys(doc.fn).forEach(k => { if (!own(cx.fnSeen, k)) cx.issue(`Footnote [^${k}] is never used`, doc.fn[k].line); });
   if (doc.bibCmd && !Object.values(doc.bib).some(e => e.bibtex)) cx.issue(`Galley can’t read ${doc.bibCmd.name}.bib from disk: paste its entries into a \`\`\`bib block`, doc.bibCmd.line);
-  if (keys.length) {
+  if (keys.length && cx.cstyle !== 'numeric') {
+    // another style: its heading and entries. Numbered styles keep the <ol>; author-date and MLA entries are
+    // sorted by author and set as paragraphs with hanging indents (in a role=list, so they still read as a list),
+    // which every exporter copies without adding numbers or bullets
+    const ls = keys.map(k => doc.bib[k].line), le = keys.map(k => doc.bib[k].end ?? doc.bib[k].line);
+    const RL = refList(doc, cx);
+    const item = (it, tag, role) => { const e = doc.bib[it.key]; cx.at(e.line); return `<${tag}${role} id="${esc(bibId(it.key))}" data-line="${e.line}" data-end="${e.end ?? e.line}">${inl(it.text, cx)}</${tag}>`; };
+    const list = RL.numbered ? `<ol>${RL.items.map(it => item(it, 'li', '')).join('')}</ol>` : `<div class="rl" role="list">${RL.items.map(it => item(it, 'p', ' role="listitem"')).join('')}</div>`;
+    html += `<section class="refs cs-${RL.style}${RL.numbered ? '' : ' cs-ad'}" data-line="${Math.min(...ls)}" data-end="${Math.max(...le)}"><h2 class="hd">${esc(RL.head)}</h2>${list}</section>`;
+  } else if (keys.length) {
     const ls = keys.map(k => doc.bib[k].line), le = keys.map(k => doc.bib[k].end ?? doc.bib[k].line);
     html += `<section class="refs" data-line="${Math.min(...ls)}" data-end="${Math.max(...le)}"><h2 class="hd">${esc(tw(cx, 'References'))}</h2><ol>${keys.map(k => { cx.at(doc.bib[k].line); return `<li id="${esc(bibId(k))}" data-line="${doc.bib[k].line}" data-end="${doc.bib[k].end ?? doc.bib[k].line}">${inl(doc.bib[k].text, cx)}</li>`; }).join('')}</ol></section>`;
   }
@@ -1745,7 +2431,8 @@ function refKeys(doc, cx) {
 /** Settings read from front matter. Contract shared by core, paginate, app and export:
  *  {style:'article'|'report'|'resume'|'letter', accent:'#RRGGBB', accentName:'ink'|'navy'|…|'custom',
  *   font:'classic'|'garamond'|'serif'|'sans', paper, cols, size, margins:'tight'|'narrow'|'normal'|'wide',
- *   spacing:'single'|'1.5'|'double', pagenumbers:'bottom'|'none', lang:'fr'|'pt-BR'|…|'' (lang: as a BCP-47 tag), dir:'ltr'|'rtl'}
+ *   spacing:'single'|'1.5'|'double', pagenumbers:'bottom'|'none', lang:'fr'|'pt-BR'|…|'' (lang: as a BCP-47 tag), dir:'ltr'|'rtl',
+ *   citestyle:'numeric'|'apa'|'mla'|'chicago'|'harvard'|'ieee'|'vancouver'}
  *  A key left out takes the style's default (STYLES): article keeps LaTeX's article layout. */
 function settings(meta) {
   meta = meta || {};
@@ -1766,7 +2453,9 @@ function settings(meta) {
   const accent = hex && accentName === 'custom' ? '#' + hex[1].toUpperCase() : ACCENTS[accentName];
   // language: lang: as a tag ('' when unset), dir: from dir: or the language (rtl for Arabic, Hebrew, Persian, Urdu)
   const LG = langOf(meta);
-  return { style, accent, accentName, font, paper, cols, size, margins, spacing, pagenumbers, lang: LG ? LG.tag : '', dir: LG ? LG.dir : 'ltr' };
+  // citestyle: a CITESTYLES key (numeric when unset or unknown)
+  const citestyle = citeStyleOf(low('citestyle')) || 'numeric';
+  return { style, accent, accentName, font, paper, cols, size, margins, spacing, pagenumbers, lang: LG ? LG.tag : '', dir: LG ? LG.dir : 'ltr', citestyle };
 }
 /** The contact: line as a list of items (separated by ;), for the résumé and letter headers. */
 const contactItems = meta => String((meta && own(meta, 'contact') && meta.contact) || '').split(/\s*;\s*/).map(x => x.trim()).filter(Boolean);
@@ -1872,6 +2561,18 @@ function tinl(s, ctx, Tin) {
     if (keys.every(k => own(ctx.labels, k) && ctx.labels[k].num !== '')) { ctx.needs.add('cleveref'); return `\\cref{${keys.join(',')}}`; }
     return keys.map(refOne).join(', ');
   };
+  /* citestyle: other than numeric: the citation's text as the proof prints it, each work linked to its entry */
+  const cst = cx && cx.cstyle && cx.cstyle !== 'numeric' ? cx.cstyle : '';
+  // a styled citation that ends in "et al." takes the sentence's full stop (see inl)
+  const dots = new Set(); let sdot = false;
+  const putS = h => { const ph = put(h); if (sdot) dots.add(ph); sdot = false; return ph; };
+  const styledCite = (list, mode) => {
+    const r = citeSegs(list.map(p => ({ key:p.key, loc:p.loc, sup:p.sup, n: own(cx.citeNum, p.key) ? cx.citeNum[p.key] : NaN, e: own(doc.bib, p.key) ? doc.bib[p.key] : undefined })), cst, mode, citePlan(doc, cst));
+    const last = [...r.pre, ...r.cite].pop();
+    sdot = !!last && /\.$/.test(typeof last === 'string' ? last : last.t || '');
+    // an abbreviation's full stop is followed by an ordinary space, not a sentence space ("et al.\ (2020)", "p.\ 23")
+    return [...r.pre, ...r.cite].map(x => typeof x === 'string' ? sub(x) : x.bad ? '?' : `\\hyperlink{cite.${x.key}}{${sub(x.t)}}`).join('').replace(/\b(al|pp?|ch|chap|para|sec|vol|no|ed|eds)\. /g, '$1.\\ ');
+  };
   const citeText = (keys, mode) => keys.map(k => { const sh = bibShort(doc.bib[k]); return mode === 'author' ? texEsc(sh.au) : mode === 'year' ? texEsc(sh.year) : `${texEsc(sh.au)}~\\cite{${k}}`; }).join(mode === 't' ? '; ' : ', ');
   s = s.replace(RE_NOTES, (all, f1, f2, f3, bc, cc, o1, o2, ck, rc, rk, ap, ak) => {
     if (f1 !== undefined || f2 !== undefined) return foot(() => sub(f1 ?? f2));
@@ -1887,12 +2588,19 @@ function tinl(s, ctx, Tin) {
       const ks = bc.split(';').map(x => x.trim().match(/^-?@([\w:.\/+-]*[\w])(?:,\s*(.+))?$/)).filter(Boolean);
       if (!ks.length) return all;
       if (ks.every(p => !own(doc.bib, p[1]) && own(ctx.labels, p[1]))) return put(refMany(ks.map(p => p[1])));
+      if (cst) return putS(styledCite(ks.map(p => ({ key:p[1], loc:p[2], sup: p[0][0] === '-' })), 'p'));
       const loc = ks.map(p => p[2]).filter(Boolean).pop();
       return put(`\\cite${loc ? '[' + sub(loc) + ']' : ''}{${ks.map(p => p[1]).join(',')}}`);
     }
     if (cc !== undefined) {
       const keys = ck.split(',').map(x => x.trim()).filter(Boolean); const loc = o2 !== undefined ? o2 : o1;
       if (cc === 'nocite') return put(`\\nocite{${keys.join(',')}}`);
+      if (cst) {
+        const list = keys.map(k => ({ key:k })); if (loc && list.length) list[list.length - 1].loc = loc;
+        const mode = /^(citet|textcite)$/.test(cc) ? 't' : cc === 'citeauthor' ? 'author' : /^citeyear/.test(cc) ? 'year' : 'p';
+        if (cc === 'citeyearpar') { const t = '(' + styledCite(list, 'year') + ')'; sdot = false; return put(t); }
+        return putS(styledCite(list, mode));
+      }
       if (/^(citet|textcite)$/.test(cc)) return put(citeText(keys, 't'));
       if (cc === 'citeauthor') return put(citeText(keys, 'author'));
       if (cc === 'citeyear') return put(citeText(keys, 'year'));
@@ -1909,10 +2617,11 @@ function tinl(s, ctx, Tin) {
       return put(keys.map(k => own(ctx.labels, k) && ctx.labels[k].num === '' ? refOne(k) : `\\${rc}{${k}}`).join(', '));
     }
     if (/^[a-z]+:/.test(ak) && !own(doc.bib, ak)) return ap + put(refOne(ak));
-    if (own(doc.bib, ak)) return ap + put(citeText([ak], 't'));
+    if (own(doc.bib, ak)) return ap + (cst ? putS(styledCite([{ key:ak }], 't')) : put(citeText([ak], 't')));
     if (own(ctx.labels, ak)) return ap + put(refOne(ak));
     return all;
   });
+  if (dots.size) s = s.replace(/(\u0001\d+\u0002)\.(?!\.)/g, (m, ph) => dots.has(ph) ? ph : m);
   s = s.replace(/!\[((?:[^\[\]]|\[[^\]]*\])*)\]\(((?:img:|data:image\/)[^)\s]+)\)/g, (_, alt, u) => put(`\\raisebox{-.15em}{\\includegraphics[height=1em]{${texImage(u, ctx)}}}`));
   const link = (u, inner) => {
     if (u[0] === '#') { const k = u.slice(1); const target = own(ctx.labels, k) ? k : cx.heads.some(h => h.slug === k) ? k : null; return target ? put(`\\hyperref[${target}]{`) + inner + put('}') : inner; }
@@ -1990,7 +2699,7 @@ function tinl(s, ctx, Tin) {
   s = s.replace(/~~(?=\S)([\s\S]*?\S)~~/g, (_, x) => W('sout', x)).replace(/==(?=\S)([\s\S]*?\S)==/g, (_, x) => { ctx.needs.add('soul'); ctx.needs.add('xcolor'); return W('hl', x); });
   s = s.replace(/\^([^\s^\u0001\u0002]+)\^/g, (_, x) => W('textsuperscript', x)).replace(/(?<!~)~([^\s~\u0001\u0002]+)~(?!~)/g, (_, x) => W('textsubscript', x));
   // everything left is literal text: escape it (~ stays a tie, as in the proof's non-breaking space)
-  s = s.replace(/[\\{}$&%#_^]/g, c => TEXESC[c]);
+  s = s.replace(/[\\{}$&%#_^]/g, c => TEXESC[c]).replace(/\u00a0/g, '~');   // a no-break space is a tie
   s = textU(s);
   return Tin ? s : restoreT(s, T);
 }
@@ -2284,7 +2993,15 @@ function toLatex(src, opts) {
   const abstract = doc.abstract ? join(doc.abstract.blocks) : m.abstract ? T(m.abstract) + '\n' : '';
   const kw = m.keywords ? String(m.keywords).split(/\s*[,;]\s*/).filter(Boolean).map(T).join(', ') : '';
   const keys = refKeys(doc, R.cx);
-  const bibl = keys.length ? `\n\\begin{thebibliography}{${'9'.repeat(String(keys.length).length)}}\n` + keys.map(k => `\\bibitem{${k}} ${T(doc.bib[k].text)}`).join('\n') + `\n\\end{thebibliography}\n` : '';
+  let bibl = R.cx.cstyle === 'numeric' ? (keys.length ? `\n\\begin{thebibliography}{${'9'.repeat(String(keys.length).length)}}\n` + keys.map(k => `\\bibitem{${k}} ${T(doc.bib[k].text)}`).join('\n') + `\n\\end{thebibliography}\n` : '') : '';
+  if (keys.length && R.cx.cstyle !== 'numeric') {
+    // citestyle: the entries as the style writes them. Numbered styles keep thebibliography (Vancouver labels "1.");
+    // author-date and MLA lists are sorted paragraphs with hanging indents, each a link target for its citations.
+    const RL = refList(doc, R.cx);
+    // \frenchspacing: the full stops of "pp.", "Ed." and "et al." are not ends of sentences
+    if (RL.numbered) bibl = (RL.style === 'vancouver' ? '\n\\makeatletter\\renewcommand\\@biblabel[1]{#1.}\\makeatother' : '') + `\n{\\frenchspacing\n\\begin{thebibliography}{${'9'.repeat(String(keys.length).length)}}\n` + RL.items.map(it => `\\bibitem{${it.key}} ${T(it.text)}`).join('\n') + `\n\\end{thebibliography}}\n`;
+    else bibl = `\n\\section*{${texEsc(RL.head)}}\n{\\frenchspacing\\setlength{\\parindent}{-2em}\\setlength{\\leftskip}{2em}\\setlength{\\parskip}{0.4\\baselineskip}\\par\n` + RL.items.map(it => `\\hypertarget{cite.${it.key}}{}${T(it.text)}\\par`).join('\n') + `\n}\n`;
+  }
   // theorem declarations: one plain family sharing the theorem counter, one definition family sharing its own,
   // exactly as the proof numbers them (Theorem 1, Lemma 2; Definition 1, Example 2)
   const sub = typeof m.subtitle === 'string' ? m.subtitle.trim() : '';
@@ -2544,6 +3261,7 @@ const GUIDE = [
   ['Citation', '[@knuth1984, p. 3], @knuth1984 says', '\\cite[p. 3]{knuth1984}, \\citet{knuth1984}'],
   ['Reference entry', '[@knuth1984]: D. Knuth. *Literate Programming*. 1984.', ''],
   ['BibTeX', '```bib\n@book{knuth1984, author={Knuth, Donald}, title={…}, year={1984}}\n```', '(paste @article{…} entries anywhere)'],
+  ['Citation style', '---\ncitestyle: apa\n---\n(numeric, apa, mla, chicago, harvard, ieee or vancouver; [-@knuth1984] leaves out the author)', ''],
   ['Lists', '- item\n1. step\n- [ ] task', '\\begin{itemize} \\item … \\end{itemize}'],
   ['Lettered or labelled items', '', '\\begin{enumerate}[(a)] \\item … \\end{enumerate}\n\\item[(ii)] …'],
   ['Description list', 'Term\n: Meaning', '\\begin{description} \\item[Term] Meaning \\end{description}'],
@@ -2555,7 +3273,7 @@ const GUIDE = [
   ['Macro', '', '\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\lVert #1 \\rVert}'],
   ['Comment', '% not printed', '% not printed'],
   ['Authors and affiliations', 'author: A. Author^1; B. Coauthor^1,2\naffiliation: 1=Dept. of Mathematics, MIT; 2=ETH Zürich\nemail: a@mit.edu; b@ethz.ch\nkeywords: catenary, variational calculus', ''],
-  ['Document settings', '---\ntitle: …\nsubtitle: …\nauthor: A; B\nstyle: article | report | resume | letter\naccent: navy | oxblood | forest | slate | plum | ink | #RRGGBB\ncontact: email; phone; city\nfont: classic | garamond | serif | sans\npaper: letter | a4\ncolumns: 1 | 2\nfontsize: 10pt | 11pt | 12pt\nmargins: tight | narrow | normal | wide\nspacing: single | 1.5 | double\npagenumbers: bottom | none\ntocdepth: 1 | 2 | 3\nnocite: *\nlang: en | fr | de | es | ja | ar | …\ndir: rtl | ltr\n---', '\\documentclass[11pt,twocolumn]{article}'],
+  ['Document settings', '---\ntitle: …\nsubtitle: …\nauthor: A; B\nstyle: article | report | resume | letter\naccent: navy | oxblood | forest | slate | plum | ink | #RRGGBB\ncontact: email; phone; city\nfont: classic | garamond | serif | sans\npaper: letter | a4\ncolumns: 1 | 2\nfontsize: 10pt | 11pt | 12pt\nmargins: tight | narrow | normal | wide\nspacing: single | 1.5 | double\npagenumbers: bottom | none\ntocdepth: 1 | 2 | 3\nnocite: *\ncitestyle: numeric | apa | mla | chicago | harvard | ieee | vancouver\nlang: en | fr | de | es | ja | ar | …\ndir: rtl | ltr\n---', '\\documentclass[11pt,twocolumn]{article}'],
   ['Document language', '---\nlang: fr\n---', '\\usepackage[french]{babel}'],
 ];
 
@@ -2563,5 +3281,5 @@ window.Galley = { BLANK, SAMPLE, $, esc, cap, todayStr, LANGS, LWORDS, langOf, l
   setImageResolver: f => { imageURL = f; },
   /* optional: f(stem) → URL for \includegraphics{name} written without an extension */
   setLooseImageResolver: f => { looseImage = f; },
-  domId, bibId };
+  domId, bibId, CITESTYLES, citeStyleOf, formatRef, formatCite, refList, refKeys };
 })();

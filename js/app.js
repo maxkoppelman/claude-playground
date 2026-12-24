@@ -914,8 +914,10 @@ function checkTrigger() {
   const openCite = line.lastIndexOf('[@'); const citeM = openCite >= 0 && !line.slice(openCite).includes(']') ? line.slice(openCite).match(/@([\w:.-]*)$/) : null;
   if ((m = citeM) && R) {
     const keys = Object.keys(R.doc.bib);
-    if (!keys.length) return openPop('bib', pos - m[1].length, [{ label: 'Add a reference entry first', sub: 'Type /Reference entry on its own line, then cite it here.', hint: '', noop: true }]);
-    return openPop('bib', pos - m[1].length, fuzzy(keys, m[1], k => k + ' ' + R.doc.bib[k].text).map(k => ({ label: k, hint: '', ins: k, sub: R.doc.bib[k].text.replace(/[*_]/g, '').slice(0, 70) })));
+    // the citation machine (js/x/cite.js) adds a last row that finds a new source and cites it here
+    const add = window.GalleyApp.addSource ? [{ label: 'Add a source…', sub: 'Find it by DOI, ISBN, URL or title, or fill it in', hint: '', icon: '+', addSource: true }] : [];
+    if (!keys.length) return openPop('bib', pos - m[1].length, add.length ? add : [{ label: 'Add a reference entry first', sub: 'Type /Reference entry on its own line, then cite it here.', hint: '', noop: true }]);
+    return openPop('bib', pos - m[1].length, fuzzy(keys, m[1], k => k + ' ' + R.doc.bib[k].text).map(k => ({ label: k, hint: '', ins: k, sub: R.doc.bib[k].text.replace(/[*_]/g, '').slice(0, 70) })).concat(add));
   }
   if ((m = line.match(/(?:^|[\s(\[~])@([a-z]*:?[\w.-]*)$/)) && R) {
     const labs = Object.entries(R.num.labels);
@@ -960,8 +962,10 @@ function movePop(d) {
 }
 function acceptPop(k = P.idx) {
   const it = P.items[k]; if (!it) return; let end = ta.selectionStart; closePop();
-  if (P.kind !== 'slash') end += (ta.value.slice(end).match(P.kind === 'cmd' ? /^[a-zA-Z]*/ : /^[\w:.-]*/) || [''])[0].length;
+  // the rest of the key under the caret is replaced too, but not a full stop or colon after it ("[@kn|." keeps the ".")
+  if (P.kind !== 'slash') end += (ta.value.slice(end).match(P.kind === 'cmd' ? /^[a-zA-Z]*/ : /^(?:[\w:.-]*\w)?/) || [''])[0].length;
   if (it.noop) return;
+  if (it.addSource) { window.GalleyApp.addSource({ from: P.from, to: end, query: ta.value.slice(P.from, end) }); return; }
   if (it.snip && it.snip.s === null) { replaceRange(P.from, end, ''); $('imgIn').click(); return; }
   // the inserted text fires input, which would reopen the list on the finished word: close it again
   if (it.snip) { insertSnippet(P.from, end, it.snip.s); if (it.snip.s === '@') checkTrigger(); else { closePop(); updateSlip(); } return; }
@@ -1343,6 +1347,8 @@ const SETUP = [
     if (S.lang && !['en', 'fr', 'de', 'es'].includes(S.lang)) rows.push([S.lang, own !== S.lang ? `${nm(own)} (${esc(S.lang)})` : nm(own)]);
     return rows.concat([['more', 'More…']]);
   }, S => S.lang || 'en'],
+  // citestyle: how citations and the reference list are written (core's CITESTYLES); the label names the full style
+  ['Citations', 'citestyle', () => Object.entries(G.CITESTYLES || {}).map(([k, c]) => [k, `<span title="${esc(c.label)}">${esc(c.short || c.label)}</span>`]), S => S.citestyle || 'numeric'],
 ];
 function drawSetup() {
   const S = R ? settings(R.doc.meta) : settings({});
