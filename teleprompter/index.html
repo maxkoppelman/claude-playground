@@ -1651,7 +1651,8 @@ function showTake(blob){
      picture-in-picture video.
    ===================================================================== */
 const pip={active:null,win:null,cv:null,ctx:null,lines:null,stream:null,ready:false,w:960,h:540};
-function pipSupport(){if('documentPictureInPicture' in window)return 'doc';if(isIOS)return null;   // iOS suspends pages in the background, so a floating copy would freezeconst v=$('pipVideo');
+function pipSupport(){if('documentPictureInPicture' in window)return 'doc';if(isIOS)return null;   // iOS suspends pages in the background, so a floating copy would freeze
+const v=$('pipVideo');
   if(document.pictureInPictureEnabled||(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')))return HTMLCanvasElement.prototype.captureStream?'canvas':null;return null}
 function prepPip(){if(pipSupport()!=='canvas'||pip.ready)return;
   pip.cv=document.createElement('canvas');pip.cv.width=pip.w;pip.cv.height=pip.h;pip.ctx=pip.cv.getContext('2d');
