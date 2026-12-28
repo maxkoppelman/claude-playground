@@ -24,23 +24,17 @@ Galley is plain HTML, CSS and JavaScript. There is no build step and nothing to 
 
 ## Run it on your computer
 
-1. Open a terminal in this folder.
+1. Open a terminal in the `galley` folder (or in the repository's root folder).
 2. Run `python3 -m http.server 8000`.
-3. Open http://localhost:8000 in your browser.
+3. Open http://localhost:8000 in your browser (from the root folder, http://localhost:8000/galley/).
 
 Any static web server works. Opening `index.html` straight from the disk also works in most browsers, but a local server is more reliable.
 
-## Host it on GitHub Pages
+## Where it's published
 
-1. Create a repository on GitHub and push this folder to it.
-2. On GitHub, open the repository's Settings, then Pages.
-3. Under Build and deployment, set Source to "Deploy from a branch".
-4. Choose your main branch and the `/ (root)` folder, then select Save.
-5. Wait a minute, then open the address GitHub shows on that page.
+Galley lives in the `galley/` folder of this repository, beside Note and Cue. The repository's GitHub Pages workflow (`.github/workflows/pages.yml`) publishes it with them on every push to `main`, at the repository's Pages address followed by `/galley/`.
 
-The empty `.nojekyll` file tells GitHub Pages to serve the files as they are.
-
-You can host Galley on any other static host the same way: upload the folder as it is.
+All of Galley's paths are relative, so you can also host the `galley` folder on its own on any static host: upload it as it is.
 
 ## Install it and use it offline
 

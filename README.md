@@ -44,3 +44,7 @@ Turn it on in the prompter's Settings → Cadence. After a take, Cue draws what 
 Everything is measured on the device: pitch (McLeod method) and loudness in an AudioWorklet, nothing uploaded. Cadence keeps a 16 kHz copy of the take's audio for playback on the device. Backups include the measurements, not the audio. Word timings come from voice following; in Pace mode Cadence lines the words up with your speech approximately and says so. If you never turn Cadence on, Cue doesn't load any of it.
 
 `teleprompter/cadence/test.html` checks the pitch, pause and pace measurements against generated audio with known values.
+
+## Galley — typeset documents (`galley/`)
+
+A document editor that sets Markdown and LaTeX as LaTeX-quality pages while you type, with a library of documents, templates, citations, version history, export to PDF, Word, LaTeX and more, and PDF form filling. It works offline once installed. See `galley/README.md`.
