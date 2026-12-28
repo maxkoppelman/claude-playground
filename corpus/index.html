@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#E8ECEA">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E1626">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Corpus">
+<meta name="description" content="Corpus draws a map of everything you have read. Drop in PDFs, Markdown, text and Word files; passages that share ideas sit together. Nothing leaves your device.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="modulepreload" href="js/app.js">
+<title>Corpus</title>
+<style>
+/* VOICE: a reading room. Quiet, exact, unhurried. The map is the one bold thing; the rest is library furniture.
+   IDEA: an atlas plate by day, a star chart by night. Passages are points; regions are named like places.
+   COLOUR: cool grey-green chart paper and Prussian ink by day; night sky and starlight after dark.
+           Gilt is the single accent: search hits, the selected passage, focus, the primary action.
+   TYPE: EB Garamond for everything you read (passages, place names, titles, old-style figures);
+         Instrument Sans for the controls around it. Sentence case throughout. */
+:root{color-scheme:light dark;
+  --paper:#E8ECEA;--surface:#F3F5F3;--ink:#1B2A3A;--mute:#5A6670;--rule:#B9C2C0;--faint:#CBD3D1;--edge:#788483;
+  --gilt:#9A6B12;--gilt-ink:#7F5708;--gilt-wash:#9A6B1222;--on-gilt:#FFFDF7;--danger:#8E2F41;--grid:#CFD6D4;
+  --shadow:0 18px 48px rgba(27,42,58,.18),0 2px 6px rgba(27,42,58,.08);
+  --serif:'EB Garamond',Garamond,'Iowan Old Style','Palatino Linotype',Georgia,serif;
+  --sans:'Instrument Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --panelW:min(420px,34vw);
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#0E1626;--surface:#152036;--ink:#E4E1D6;--mute:#97A0AE;--rule:#2B3850;--faint:#223049;--edge:#62728F;
+  --gilt:#E2B45A;--gilt-ink:#E2B45A;--gilt-wash:#E2B45A26;--on-gilt:#0E1626;--danger:#E39AA8;--grid:#1B2740;
+  --shadow:0 18px 48px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.3)}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.5}
+:focus-visible{outline:2px solid var(--gilt);outline-offset:2px}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip{position:fixed;z-index:100;left:12px;top:-60px;background:var(--surface);border:1px solid var(--edge);border-radius:6px;padding:10px 14px;color:var(--ink)}
+.skip:focus{top:calc(12px + var(--sat))}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+svg.i.sm{width:16px;height:16px}
+.num{font-variant-numeric:oldstyle-nums proportional-nums}
+
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid var(--edge);background:var(--surface);color:var(--ink);font:500 14px/1.2 var(--sans);white-space:nowrap;text-decoration:none;transition:background-color .15s,border-color .15s}
+.btn:hover:not(:disabled){background:var(--paper);border-color:var(--ink)}
+.btn.pri{background:var(--gilt);border-color:var(--gilt);color:var(--on-gilt);font-weight:600}
+.btn.pri:hover:not(:disabled){background:var(--gilt-ink);border-color:var(--gilt-ink)}
+.btn.quiet{background:transparent;border-color:transparent}
+.btn.quiet:hover:not(:disabled){background:var(--gilt-wash);border-color:transparent}
+.btn.danger{color:var(--danger);border-color:var(--danger);background:transparent}
+.btn.danger.solid{background:var(--danger);color:var(--surface)}
+.btn.sm{min-height:32px;padding:0 10px;font-size:13px}
+.btn.wide{width:100%}
+.ib{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:6px;border:1px solid transparent;background:transparent;color:inherit;flex:none}
+.ib:hover:not(:disabled){background:var(--gilt-wash)}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:6px;border:1px solid var(--edge);background:var(--surface);flex:none}
+.seg button{min-height:32px;padding:0 11px;border:0;border-radius:4px;background:transparent;color:var(--mute);font:500 13px/1 var(--sans);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.seg svg.i{width:17px;height:17px}
+.bar{height:3px;background:var(--faint);position:relative;overflow:hidden}
+.bar>i{position:absolute;inset:0 auto 0 0;width:0;background:var(--gilt);transition:width .2s}
+.bar.indef>i{width:30%!important;animation:slide 1.4s ease-in-out infinite}
+@keyframes slide{from{left:-30%}to{left:100%}}
+mark{background:var(--gilt-wash);color:inherit;border-bottom:1px solid var(--gilt);padding:0 1px}
+
+/* ---------- stage: map, list, empty ---------- */
+.app{position:fixed;inset:0}
+.stage{position:absolute;inset:0}
+.maphost{position:absolute;inset:0;outline:none}
+.maphost:focus-visible{outline:2px solid var(--gilt);outline-offset:-6px}
+.app.panel-open .maphost,.app.panel-open .listview,.app.panel-open .empty{right:var(--panelW)}
+.plate{position:absolute;inset:12px;border:1px solid var(--rule);pointer-events:none;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:96px 96px;background-position:-1px -1px}
+.plate::after{content:"";position:absolute;inset:4px;border:1px solid var(--rule)}
+.app.panel-open .plate{right:calc(var(--panelW) + 12px)}
+.mapnote{position:absolute;left:50%;bottom:calc(28px + var(--sab));transform:translateX(-50%);max-width:min(520px,calc(100vw - 32px));background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:10px 14px;font:italic 16px/1.4 var(--serif);color:var(--mute);text-align:center}
+
+.empty{position:absolute;inset:0;display:grid;place-items:center;padding:calc(var(--top-h,96px) + 24px) 24px calc(40px + var(--sab));overflow:auto}
+.empty .inner{max-width:540px;text-align:center}
+.empty .mark{width:104px;height:104px;color:var(--ink);opacity:.85;margin:0 auto 18px;display:block}
+.empty h2{margin:0 0 10px;font:500 28px/1.2 var(--serif);text-wrap:balance}
+.empty p{margin:0 auto 22px;font:19px/1.5 var(--serif);color:var(--mute);max-width:46ch;text-wrap:pretty}
+.empty .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.empty .hint{margin:18px 0 0;font:italic 16px/1.4 var(--serif);color:var(--mute)}
+.empty .notes{margin-top:18px;font:italic 16px/1.4 var(--serif);color:var(--mute)}
+
+/* ---------- top bar ---------- */
+/* Keyboard reading crosshair: shows where Enter will read while the map has keyboard focus. */
+.maphost:focus-visible::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:1.5px solid var(--gilt);border-radius:50%;pointer-events:none;
+  background:linear-gradient(var(--gilt),var(--gilt)) center/1.5px 8px no-repeat,linear-gradient(var(--gilt),var(--gilt)) center/8px 1.5px no-repeat}
+.top{position:absolute;z-index:5;top:0;left:0;right:0;display:grid;container-type:inline-size;grid-template-columns:auto minmax(220px,1fr) auto;grid-template-areas:"cart search tools";align-items:start;gap:16px;padding:calc(24px + var(--sat)) calc(26px + var(--sar)) 0 calc(26px + var(--sal));pointer-events:none}
+.top>*{pointer-events:auto}
+.app.panel-open .top{right:var(--panelW)}
+.cartouche{grid-area:cart;justify-self:start;max-width:320px;background:var(--paper);border:1px solid var(--rule);box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px var(--rule);padding:11px 18px 12px}
+.cartouche h1{margin:0;font:500 24px/1.05 var(--serif);font-variant-caps:all-small-caps;letter-spacing:.18em;margin-right:-.18em}
+.cartouche .sum{margin:3px 0 0;font:italic 15px/1.3 var(--serif);color:var(--mute)}
+.status{margin-top:8px;display:grid;gap:5px}
+.status .st{display:flex;gap:8px;align-items:baseline;justify-content:space-between;font:13px/1.35 var(--sans);color:var(--ink)}
+.status .st button{border:0;background:none;padding:2px 0;color:var(--gilt-ink);font:600 13px var(--sans);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.search{grid-area:search;justify-self:center;width:100%;max-width:560px;display:flex;align-items:center;gap:6px;height:46px;padding:0 4px 0 12px;background:var(--surface);border:1px solid var(--edge);border-radius:6px;position:relative}
+.search:focus-within{border-color:var(--gilt);box-shadow:0 0 0 1px var(--gilt)}
+.search>svg.i{color:var(--mute)}
+.search input{flex:1;height:100%;border:0;background:transparent;font:16px var(--sans);outline:none;padding:0 4px}
+.search input::placeholder{color:var(--mute);opacity:1}
+.search input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.search .clr{width:32px;height:32px}
+.search .seg{border-color:transparent;background:var(--paper)}
+.qmeta{position:absolute;left:0;right:0;top:calc(100% + 6px);display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;pointer-events:none}
+.chip{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:32px;padding:0 4px 0 12px;border-radius:16px;background:var(--surface);border:1px solid var(--gilt);font:13px/1.2 var(--sans)}
+.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip button{width:28px;height:28px;border-radius:14px;border:0;background:transparent;display:grid;place-items:center;flex:none}
+.chip button:hover{background:var(--gilt-wash)}
+.chip.plain{border-color:var(--rule);padding-right:12px}
+.tools{grid-area:tools;justify-self:end;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.cartouche .sum{max-width:24ch}
+/* When the bar gets tight (a narrow window, or the margin column open) the tool buttons keep their icons and drop their words;
+   their names stay available as aria-label and tooltip. */
+@media (min-width:900px){
+  @container (max-width:1120px){ .tools .btn .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .tools .btn{padding:0 11px} }
+  @container (max-width:900px){ .tools .seg .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} .tools .seg button{padding:0 10px} }
+  @container (max-width:760px){ .cartouche .sum{display:none} }
+}
+.tools .btn{background:var(--surface)}
+.tools .btn:hover:not(:disabled){background:var(--paper)}
+.tools .ib{background:var(--surface);border-color:var(--edge)}
+
+/* ---------- key ---------- */
+.key{position:absolute;z-index:5;left:calc(26px + var(--sal));bottom:calc(26px + var(--sab));width:272px;max-height:calc(100dvh - 200px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--rule);border-radius:10px;box-shadow:0 1px 2px rgba(27,42,58,.06)}
+.keyhead{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:40px;padding:0 10px 0 14px;border:0;background:transparent;font:500 13px var(--sans);color:var(--ink);border-radius:10px}
+.keyhead svg{transition:transform .2s}
+.keyhead[aria-expanded=false] svg{transform:rotate(180deg)}
+.keybody{padding:0 14px 14px;overflow:auto;display:grid;gap:10px}
+.keybody .lbl{font:12.5px/1.2 var(--sans);color:var(--mute);margin:0}
+.key .seg{width:100%}
+.key .seg button{flex:1;justify-content:center}
+.legend{display:grid;gap:1px;margin:0;padding:0;list-style:none}
+.legend button{display:flex;align-items:center;gap:9px;width:100%;min-height:30px;padding:2px 6px;margin:0 -6px;width:calc(100% + 12px);border:0;border-radius:4px;background:transparent;text-align:left;font:15px/1.2 var(--serif);color:var(--ink)}
+.legend button:hover{background:var(--gilt-wash)}
+.legend .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend .ct{color:var(--mute);font-variant-numeric:oldstyle-nums;font-size:14px}
+.legend .more{font:italic 15px/1.3 var(--serif);color:var(--mute);padding:4px 0 0;display:flex;gap:9px;align-items:center}
+.legend .rg{font-variant-caps:all-small-caps;letter-spacing:.08em;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.ramp{height:8px;border-radius:1px;margin-top:4px}
+.ramp-ticks{display:flex;justify-content:space-between;font:15px/1.2 var(--serif);font-variant-numeric:oldstyle-nums;color:var(--mute);margin-top:4px}
+.ramp-cap{font:italic 15px/1.35 var(--serif);color:var(--mute);margin:6px 0 0}
+
+/* ---------- panel: marginalia column / bottom sheet ---------- */
+.panel{position:absolute;z-index:7;top:0;right:0;bottom:0;width:var(--panelW);background:var(--paper);border-left:1px solid var(--rule);display:flex;flex-direction:column;transform:translateX(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.7,.2,1),visibility 0s linear .28s}
+.panel.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.7,.2,1)}
+.panel .handle{display:none}
+.phead{display:flex;align-items:flex-start;gap:6px;padding:calc(22px + var(--sat)) calc(14px + var(--sar)) 6px 36px}
+.phead h2{flex:1;margin:7px 0 0;font:500 23px/1.2 var(--serif);text-wrap:balance;outline:none}
+.pbody{flex:1;overflow:auto;padding:6px calc(32px + var(--sar)) calc(36px + var(--sab)) 36px;overscroll-behavior:contain;scroll-padding:24px}
+.back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:6px 0;margin:0 0 6px -2px;color:var(--gilt-ink);font:500 13px var(--sans)}
+.back:hover{text-decoration:underline;text-underline-offset:2px}
+.note{font:italic 15.5px/1.45 var(--serif);color:var(--mute);margin:0}
+.note b{font-weight:500;font-style:normal;color:var(--ink)}
+.lede{font:17px/1.5 var(--serif);color:var(--mute);margin:0 0 16px}
+.sec{margin:26px 0 0}
+.sec>h3{font:500 13px/1.3 var(--sans);color:var(--ink);margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--rule)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+
+/* reader */
+.ctx-list{margin:16px 0 0;padding:0;list-style:none}
+.psg{position:relative;display:block;width:100%;text-align:left;border:0;background:transparent;padding:0;margin:0 0 16px;font:400 18.5px/1.56 var(--serif);color:var(--ink);max-width:68ch;hyphens:auto;-webkit-hyphens:auto;font-variant-numeric:oldstyle-nums}
+button.psg{color:var(--mute);border-radius:2px;cursor:pointer}
+button.psg:hover{color:var(--ink)}
+.psg.cur::before{content:"";position:absolute;left:-18px;top:.3em;bottom:.3em;width:2px;background:var(--gilt)}
+.psg .hd{display:block;font:italic 15.5px/1.4 var(--serif);color:var(--mute);margin-bottom:4px}
+.gap{font:italic 15px/1 var(--serif);color:var(--mute);margin:0 0 16px;letter-spacing:.3em}
+.pnav{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;font:15.5px/1.4 var(--serif)}
+.facts dt{color:var(--mute);font-style:italic}
+.facts dd{margin:0;font-variant-numeric:oldstyle-nums;overflow-wrap:anywhere}
+
+/* lists inside the panel */
+.items{list-style:none;margin:0;padding:0}
+.item{border-top:1px solid var(--rule)}
+.item:last-child{border-bottom:1px solid var(--rule)}
+.hit{display:block;width:100%;text-align:left;border:0;background:transparent;padding:12px 0 13px;color:inherit;position:relative}
+.hit:hover .ex{color:var(--ink)}
+.hit .mt{display:flex;gap:10px;align-items:center;justify-content:space-between;font:13px/1.3 var(--sans);color:var(--mute);margin-bottom:4px}
+.hit .mt .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:500}
+.hit .ex{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:16.5px/1.45 var(--serif);color:var(--ink)}
+.score{display:inline-flex;align-items:center;gap:6px;flex:none;font-variant-numeric:oldstyle-nums;font-family:var(--serif);font-size:14px}
+.score i{display:block;width:48px;height:3px;background:var(--faint);position:relative}
+.score i b{position:absolute;inset:0 auto 0 0;background:var(--gilt)}
+.pair{padding:14px 0 16px}
+.pair .who{display:grid;gap:2px;font:17px/1.3 var(--serif)}
+.pair .who span{display:flex;gap:8px;align-items:center}
+.pair .who .dot{margin-top:1px}
+.pair .ov{display:flex;align-items:center;gap:10px;margin:8px 0 6px;font:13px var(--sans);color:var(--mute)}
+.pair .ov i{flex:1;height:3px;background:var(--faint);position:relative;max-width:160px}
+.pair .ov i b{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.pair .eg{display:grid;gap:6px;margin-top:8px}
+.pair .eg button{text-align:left;border:0;border-left:1px solid var(--rule);background:none;padding:2px 0 2px 12px;font:italic 15.5px/1.45 var(--serif);color:var(--mute);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pair .eg button:hover{color:var(--ink);border-left-color:var(--gilt)}
+.doc{padding:13px 0 14px}
+.doc .ttl{font:500 17.5px/1.3 var(--serif);margin:0;display:flex;gap:8px;align-items:center}
+.doc .ttl span{overflow:hidden;text-overflow:ellipsis}
+.doc .sub{margin:3px 0 0}
+.doc .warn{margin:6px 0 0;font:italic 15.5px/1.4 var(--serif);color:var(--danger)}
+.doc .acts{margin-top:8px}
+.files{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--rule)}
+.files li{display:grid;grid-template-columns:20px 1fr auto;gap:4px 10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--rule)}
+.files .fi{align-self:center;color:var(--mute)}
+.files .fn{font:15.5px/1.3 var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files .fs{font:13px var(--sans);color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.files .fs.ok{color:var(--ink)}
+.files .fnote{grid-column:2/4;font:italic 15px/1.4 var(--serif);color:var(--danger)}
+.files li.on .fi{color:var(--gilt)}
+.progress{display:grid;gap:8px;margin:4px 0 0}
+.progress .big{font:19px/1.4 var(--serif);margin:0}
+.progress .small{font:13px/1.4 var(--sans);color:var(--mute);margin:0}
+
+/* ---------- list view ---------- */
+.listview{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:calc(var(--top-h,96px) + 34px);background:var(--paper)}
+.ltool{width:min(780px,100%);margin:0 auto;padding:10px 24px 10px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;justify-content:space-between;border-bottom:1px solid var(--rule)}
+.ltool h2{margin:0;font:500 23px/1.2 var(--serif)}
+.ltool .note{margin-top:2px}
+.ltool label{display:grid;gap:3px;font:12.5px var(--sans);color:var(--mute)}
+.ltool select{min-height:36px;border:1px solid var(--edge);border-radius:6px;background:var(--surface);padding:0 8px;font:14px var(--sans);max-width:240px}
+.lscroll{flex:1;overflow:auto;overscroll-behavior:contain}
+.lspacer{position:relative;width:min(780px,100%);margin:0 auto}
+.lrow{position:absolute;left:0;right:0;padding:0 24px calc(var(--sab) * 0)}
+.lr-region{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid var(--ink)}
+.lr-region h3{margin:0;font:500 21px/1.2 var(--serif);font-variant-caps:all-small-caps;letter-spacing:.12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr-region .ct,.lr-place .ct{font:italic 15px var(--serif);color:var(--mute);white-space:nowrap;font-variant-numeric:oldstyle-nums}
+.lr-place{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:4px}
+.lr-place h4{margin:0;font:italic 500 17.5px/1.2 var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr-note{display:flex;align-items:center;justify-content:space-between;gap:12px;font:italic 17px/1.35 var(--serif);color:var(--mute)}
+.lr-p{border-top:1px solid var(--faint);padding-top:10px}
+.lr-p .lm{display:flex;align-items:center;gap:10px;min-height:32px}
+.lr-p .lt{flex:1;font:13px/1.3 var(--sans);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr-p .lt b{font-weight:500;color:var(--ink)}
+.lr-p .la{display:flex;gap:4px;flex:none}
+.lr-p .lx{margin:2px 0 0;font:16.5px/1.45 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lr-p.sel{box-shadow:inset 2px 0 0 var(--gilt)}
+.lempty{padding:40px 24px;text-align:center;font:italic 18px/1.5 var(--serif);color:var(--mute)}
+
+/* ---------- floating bits ---------- */
+.hover{position:fixed;z-index:20;left:0;top:0;width:max-content;max-width:min(330px,calc(100vw - 24px));background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:10px 13px 11px;box-shadow:var(--shadow);pointer-events:none}
+.hover .ht{font:italic 14.5px/1.3 var(--serif);color:var(--mute);margin:0 0 3px}
+.hover .hx{font:16px/1.42 var(--serif);margin:0}
+.hover .hp{font:12.5px/1.2 var(--sans);color:var(--mute);margin:6px 0 0;display:flex;align-items:center;gap:6px}
+.menu{position:fixed;z-index:30;min-width:260px;background:var(--surface);border:1px solid var(--rule);border-radius:10px;box-shadow:var(--shadow);padding:6px}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 12px;border:0;border-radius:6px;background:transparent;text-align:left;font:14px var(--sans);color:var(--ink)}
+.menu button:hover:not(:disabled),.menu button:focus-visible{background:var(--gilt-wash);outline:none}
+.menu button.danger{color:var(--danger)}
+.menu hr{border:0;border-top:1px solid var(--rule);margin:6px 4px}
+.menu .phone{display:none}
+.drop{position:fixed;inset:10px;z-index:50;display:grid;place-items:center;background:color-mix(in srgb,var(--paper) 88%,transparent);border:1px solid var(--gilt);box-shadow:inset 0 0 0 4px var(--paper),inset 0 0 0 5px var(--gilt);pointer-events:none}
+.drop p{margin:0;font:500 28px/1.3 var(--serif);text-align:center}
+.drop p span{display:block;font:italic 18px/1.4 var(--serif);color:var(--mute);margin-top:6px}
+.toast{position:fixed;left:50%;bottom:calc(26px + var(--sab));z-index:60;transform:translate(-50%,12px);opacity:0;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);background:var(--ink);color:var(--paper);border-radius:6px;padding:10px 12px 10px 16px;font:14px/1.4 var(--sans);box-shadow:var(--shadow);transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{border:0;background:transparent;color:var(--paper);font:600 14px var(--sans);text-decoration:underline;text-underline-offset:2px;padding:6px 4px}
+
+dialog{border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);padding:0;width:min(540px,calc(100vw - 24px));max-height:calc(100dvh - 32px);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(14,22,38,.42)}
+.dlg{padding:26px 28px 22px;display:grid;gap:12px}
+.dlg h2{margin:0;font:500 25px/1.2 var(--serif);text-wrap:balance}
+.dlg p{margin:0;font:17.5px/1.5 var(--serif)}
+.dlg p.note{font-size:15.5px}
+.dlg ul.del{margin:0;padding-left:20px;font:17.5px/1.5 var(--serif)}
+.dlg .acts{justify-content:flex-end;margin-top:10px}
+.choice{display:grid;gap:8px;margin:4px 0 0;border:0;padding:0}
+.choice legend{font:12.5px var(--sans);color:var(--mute);padding:0;margin-bottom:6px}
+.choice label{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:baseline;padding:12px 14px;border:1px solid var(--edge);border-radius:6px;cursor:pointer}
+.choice label:has(input:checked){border-color:var(--gilt);box-shadow:inset 0 0 0 1px var(--gilt)}
+.choice input{accent-color:var(--gilt);margin:0;transform:translateY(2px)}
+.choice .t{font:500 14px var(--sans)}
+.choice .s{font:19px var(--serif);font-variant-numeric:oldstyle-nums}
+.choice .d{grid-column:2/4;font:italic 15px/1.35 var(--serif);color:var(--mute)}
+.dlg .facts{margin-top:4px}
+.dlg a{color:var(--gilt-ink)}
+.kbd{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font:14px var(--sans);margin:0}
+.kbd dt{font-weight:600}
+.kbd dd{margin:0;color:var(--mute)}
+
+/* ---------- phone ---------- */
+@media (max-width:899px){
+  :root{--panelW:100vw}
+  .app.panel-open .maphost,.app.panel-open .listview,.app.panel-open .empty,.app.panel-open .top{right:0}
+  .app.panel-open .plate{right:12px}
+  .top{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"cart tools" "search search";gap:10px 10px;padding:calc(10px + var(--sat)) calc(12px + var(--sar)) 0 calc(12px + var(--sal))}
+  .cartouche{box-shadow:none;border:0;background:transparent;padding:8px 2px 0 12px;max-width:none}
+  .cartouche h1{font-size:23px}
+  .cartouche .sum{display:none}
+  .status{position:fixed;left:calc(12px + var(--sal));right:calc(12px + var(--sar));top:calc(116px + var(--sat));background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:8px 12px;margin:0;z-index:4}
+  .search{height:52px}
+  .search .seg button{padding:0 8px}
+  .tools .wide{display:none}
+  .menu .phone{display:flex}
+  .key{left:calc(12px + var(--sal));bottom:calc(14px + var(--sab));width:auto;max-width:calc(100vw - 24px)}
+  .key:not(.expanded){border-radius:22px}
+  .key:not(.expanded) .keyhead{min-height:44px;padding:0 14px;border-radius:22px}
+  .key.expanded{width:min(300px,calc(100vw - 24px))}
+  .listview{padding-top:calc(var(--top-h,110px) + 30px)}
+  .ltool{padding:8px 14px}
+  .lrow{padding:0 14px}
+  .panel{top:auto;left:0;width:auto;height:var(--sheet-full,85dvh);border-left:0;border-top:1px solid var(--rule);border-radius:10px 10px 0 0;box-shadow:var(--shadow);background:var(--surface);
+    transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.7,.2,1),visibility 0s linear .3s}
+  .panel.open{transform:translateY(calc(var(--sheet-full,85dvh) - var(--sheet-h,50dvh)));transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+  .panel.dragging{transition:none}
+  .panel .handle{display:grid;place-items:center;width:100%;height:44px;border:0;background:transparent;touch-action:none;cursor:grab;flex:none}
+  .panel .handle i{display:block;width:40px;height:4px;border-radius:2px;background:var(--edge)}
+  .phead{padding:0 calc(8px + var(--sar)) 4px calc(22px + var(--sal));touch-action:none}
+  .phead h2{font-size:21px;margin-top:6px}
+  .pbody{padding:4px calc(20px + var(--sar)) calc(28px + var(--sab)) calc(26px + var(--sal))}
+  .psg{font-size:18px}
+  .psg.cur::before{left:-14px}
+  .toast{bottom:calc(76px + var(--sab))}
+  .mapnote{bottom:calc(76px + var(--sab))}
+}
+@media (pointer:coarse){
+  .btn{min-height:44px}.btn.sm{min-height:40px}
+  .ib{width:44px;height:44px}
+  .seg button{min-height:44px}
+  .legend button{min-height:40px}
+  .menu button{min-height:46px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important;scroll-behavior:auto!important}}
+@media (forced-colors:active){.dot,.bar>i,.score i b,.pair .ov i b{forced-color-adjust:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10" r="1"/><circle cx="14.5" cy="8.5" r="1"/><circle cx="15" cy="14.5" r="1"/><circle cx="9.5" cy="15" r="1"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11"/><path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01"/></symbol>
+    <symbol id="i-links" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="9" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.4 7.4l7.2 1.2M7.1 9.3l1.9 6.4M16.4 11l-4.6 5.2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V7.5L14 3z"/><path d="M14 3v4.5h4.5M9 12.5h6M9 16h6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5v-10z"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+    <symbol id="i-remap" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></symbol>
+    <symbol id="i-similar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="9" stroke-dasharray="1.5 2.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3L12 4z"/><path d="M12 10v4.5M12 17h.01"/></symbol>
+    <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-docs" viewBox="0 0 24 24"><path d="M8 3.5h8.5L20 7v12a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5z"/><path d="M16.5 3.5V7H20M3.5 7v13A1.5 1.5 0 0 0 5 21.5"/></symbol>
+    <symbol id="i-mark" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" stroke-width="1"/><circle cx="32" cy="32" r="26" stroke-width=".6"/><path d="M17 38 26 22l12 6 9-9M26 22l3 21 16-3" stroke-width=".8"/><circle cx="17" cy="38" r="1.8" fill="currentColor" stroke="none"/><circle cx="26" cy="22" r="2.4" fill="currentColor" stroke="none"/><circle cx="38" cy="28" r="1.6" fill="currentColor" stroke="none"/><circle cx="47" cy="19" r="2" fill="currentColor" stroke="none"/><circle cx="29" cy="43" r="1.6" fill="currentColor" stroke="none"/><circle cx="45" cy="40" r="2.6" fill="var(--gilt)" stroke="none"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip" href="#q">Skip to search</a>
+
+<div class="app" id="app">
+  <header class="top" id="top">
+    <div class="cartouche" id="cartouche">
+      <h1>Corpus</h1>
+      <p class="sum num" id="summary">A map of what you have read</p>
+      <div class="status" id="status" hidden>
+        <div class="st"><span id="statusText" aria-hidden="true"></span><button type="button" id="statusAct" hidden></button></div>
+        <div class="bar" id="statusBar" hidden><i></i></div>
+      </div>
+    </div>
+
+    <form class="search" id="searchForm" role="search" autocomplete="off">
+      <svg class="i" aria-hidden="true"><use href="#i-search"/></svg>
+      <label class="sr-only" for="q" id="qLabel">Search passages by meaning</label>
+      <input id="q" type="search" enterkeyhint="search" spellcheck="false" placeholder="Search by meaning" aria-describedby="qHelp">
+      <span class="sr-only" id="qHelp">Press Enter to search. Press Escape to clear.</span>
+      <button class="ib clr" id="qClear" type="button" aria-label="Clear search" hidden><svg class="i sm" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <div class="seg" role="group" aria-label="Search by">
+        <button type="button" data-mode="meaning" aria-pressed="true">Meaning</button>
+        <button type="button" data-mode="words" aria-pressed="false">Words</button>
+      </div>
+      <div class="qmeta" id="qMeta"></div>
+    </form>
+
+    <nav class="tools" aria-label="Views and actions">
+      <div class="seg" role="group" aria-label="Show as">
+        <button type="button" data-view="map" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg><span class="lbl">Map</span></button>
+        <button type="button" data-view="list" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg><span class="lbl">List</span></button>
+      </div>
+      <button class="btn wide" id="connBtn" type="button" aria-label="Connections" title="Connections"><svg class="i" aria-hidden="true"><use href="#i-links"/></svg><span class="lbl">Connections</span></button>
+      <button class="btn wide" id="addBtn" type="button" aria-label="Add files" title="Add files"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span class="lbl">Add files</span></button>
+      <button class="ib" id="menuBtn" type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded="false" aria-controls="menu"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>
+    </nav>
+  </header>
+
+  <main class="stage" id="stage">
+    <div class="plate" id="plate" aria-hidden="true"></div>
+    <div class="maphost" id="mapHost" hidden></div>
+    <p class="mapnote" id="mapNote" hidden></p>
+
+    <section class="listview" id="listView" hidden aria-labelledby="listTitle">
+      <div class="ltool">
+        <div>
+          <h2 id="listTitle">Passages</h2>
+          <p class="note num" id="listSummary"></p>
+        </div>
+        <label id="jumpWrap">Go to region
+          <select id="jump"></select>
+        </label>
+      </div>
+      <div class="lscroll" id="listScroll">
+        <div class="lspacer" id="listSpacer" role="list" aria-labelledby="listTitle"></div>
+      </div>
+    </section>
+
+    <section class="empty" id="empty" hidden aria-labelledby="emptyTitle">
+      <div class="inner">
+        <svg class="i mark" aria-hidden="true"><use href="#i-mark"/></svg>
+        <h2 id="emptyTitle">Draw a map of everything you have read</h2>
+        <p>Add your PDFs, Markdown, text and Word files. Corpus splits them into passages and places related ideas side by side. Nothing leaves this device.</p>
+        <div class="acts">
+          <button class="btn pri" id="emptyFiles" type="button"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>Choose files</button>
+          <button class="btn" id="emptyFolder" type="button"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg>Choose a folder</button>
+          <button class="btn" id="emptySample" type="button"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>Try an example</button>
+        </div>
+        <p class="hint">or drop them anywhere on this page</p>
+        <p class="notes" id="emptyNotes" hidden></p>
+      </div>
+    </section>
+  </main>
+
+
+  <aside class="key expanded" id="key" aria-label="Map key" hidden>
+    <button class="keyhead" id="keyToggle" type="button" aria-expanded="true" aria-controls="keyBody"><span>Key</span><svg class="i sm" aria-hidden="true"><use href="#i-chev"/></svg></button>
+    <div class="keybody" id="keyBody">
+      <div class="seg" role="group" aria-label="Colour points by">
+        <button type="button" data-colour="doc" aria-pressed="true">Document</button>
+        <button type="button" data-colour="region" aria-pressed="false">Region</button>
+        <button type="button" data-colour="date" aria-pressed="false">Date</button>
+      </div>
+      <div id="legend"></div>
+    </div>
+  </aside>
+
+  <aside class="panel" id="panel" aria-labelledby="panelTitle">
+    <button class="handle" id="panelHandle" type="button" aria-label="Resize panel"><i></i></button>
+    <div class="phead" id="panelHead">
+      <h2 id="panelTitle" tabindex="-1"></h2>
+      <button class="ib" id="panelClose" type="button" aria-label="Close panel"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="pbody" id="panelBody"></div>
+  </aside>
+</div>
+
+<div class="hover" id="hover" hidden aria-hidden="true">
+  <p class="ht" id="hoverT"></p>
+  <p class="hx" id="hoverX"></p>
+  <p class="hp" id="hoverP"></p>
+</div>
+
+<div class="menu" id="menu" role="menu" aria-labelledby="menuBtn" hidden>
+  <button type="button" role="menuitem" data-act="add"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>Add files</button>
+  <button type="button" role="menuitem" data-act="folder"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg>Add a folder</button>
+  <button type="button" role="menuitem" data-act="connections" class="phone"><svg class="i" aria-hidden="true"><use href="#i-links"/></svg>Connections</button>
+  <button type="button" role="menuitem" data-act="documents"><svg class="i" aria-hidden="true"><use href="#i-docs"/></svg>Documents</button>
+  <button type="button" role="menuitem" data-act="remap"><svg class="i" aria-hidden="true"><use href="#i-remap"/></svg>Re-map</button>
+  <hr>
+  <button type="button" role="menuitem" data-act="export"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Export corpus</button>
+  <button type="button" role="menuitem" data-act="import"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg>Import corpus</button>
+  <button type="button" role="menuitem" data-act="about"><svg class="i" aria-hidden="true"><use href="#i-info"/></svg>About the model</button>
+  <hr>
+  <button type="button" role="menuitem" data-act="delete" class="danger"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Delete everything from this device</button>
+</div>
+
+<div class="drop" id="drop" hidden><p>Drop to add to the map<span>Files and folders of PDF, Markdown, text and Word documents</span></p></div>
+<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastT"></span><button type="button" id="toastB" hidden></button></div>
+<div class="sr-only" id="announce" aria-live="polite" aria-atomic="true"></div>
+<input type="file" id="fileInput" multiple hidden>
+<input type="file" id="folderInput" webkitdirectory multiple hidden>
+<input type="file" id="importInput" accept=".corpus,application/octet-stream" hidden>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

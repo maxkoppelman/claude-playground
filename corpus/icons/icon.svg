@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Corpus</title>
+  <!-- A star-chart mark: a constellation of passages inside a fine double circle, on night-sky ink.
+       Everything sits within the central 80% so the maskable crop keeps it whole. -->
+  <rect width="512" height="512" fill="#0E1626"/>
+  <g fill="none" stroke="#E4E1D6" stroke-linecap="round">
+    <circle cx="256" cy="256" r="178" stroke-width="5"/>
+    <circle cx="256" cy="256" r="162" stroke-width="2.5" opacity=".7"/>
+    <path d="M256 70v14M256 428v14M70 256h14M428 256h14" stroke-width="4" opacity=".8"/>
+    <path d="M168 300 206 186l84 42 66-70M206 186l28 152 114-24" stroke-width="4" opacity=".75"/>
+  </g>
+  <g fill="#E4E1D6">
+    <circle cx="168" cy="300" r="10"/>
+    <circle cx="206" cy="186" r="14"/>
+    <circle cx="290" cy="228" r="9"/>
+    <circle cx="356" cy="158" r="12"/>
+    <circle cx="234" cy="338" r="9"/>
+  </g>
+  <circle cx="348" cy="314" r="16" fill="#E2B45A"/>
+</svg>
