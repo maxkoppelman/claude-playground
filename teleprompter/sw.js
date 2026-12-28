@@ -1,6 +1,6 @@
 // Cue offline support. Pages: network first, but fall back to the cached copy after 3 s so a weak
 // connection never stalls launch. Fonts and vendor files: cache first. Bump CACHE on each release.
-const CACHE='cue-v2';
+const CACHE='cue-v3';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-180.png','./vendor/qrcode.js','./vendor/peerjs.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('cue-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
