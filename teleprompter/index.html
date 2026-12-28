@@ -90,8 +90,9 @@ input.title{flex:1;border:0;background:transparent;font:700 clamp(22px,2.4vw,28p
 input.title:hover{background:var(--s2)}input.title:focus{outline:none;background:var(--s2)}
 .tools{display:flex;gap:2px;padding:0 14px 6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
 .tools::-webkit-scrollbar{display:none}
-@media (max-width:1500px){.tools .btn{padding:0 8px}.tools [data-ins=h] .lbl,.tools #importBtn .lbl{display:none}}
-.tools .btn{min-height:34px;padding:0 10px;font-size:13.5px;gap:6px}
+.tools .btn{min-height:34px;padding:0 10px;font-size:13.5px;gap:6px;flex:none}
+@media (max-width:1500px){.tools{padding-right:44px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+  .tools .btn{padding:0 8px}.tools [data-ins=h] .lbl,.tools #importBtn .lbl{display:none}.tools [data-ins=h],.tools #importBtn{min-width:44px}}
 .tools svg.i{width:17px;height:17px}
 .edwrap{flex:1;position:relative;min-height:0}
 .body,.hl{position:absolute;inset:0;margin:0;width:100%;height:100%;border:0;padding:22px max(22px,calc((100% - 70ch)/2)) 140px;font:19px/1.65 var(--rd);letter-spacing:0;tab-size:2;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;overflow-y:auto}
@@ -156,10 +157,12 @@ input[type=time]{min-height:36px;padding:0 10px;border-radius:10px;border:1px so
   .edbar .back{display:inline-grid}
   .body,.hl{padding:16px 18px 150px;font-size:18px}
   :root.ios .hl{padding-left:21px;padding-right:21px}
-  .tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .tools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:4px 44px 6px 8px;gap:0;
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
   .tools::-webkit-scrollbar{display:none}
-  .tools .lbl{display:none}
-  .tools .btn{min-width:44px;padding:0 8px}
+  .tools .btn{flex-direction:column;gap:3px;min-width:54px;min-height:52px;padding:5px 6px;flex:none}
+  .tools .lbl,.tools [data-ins=h] .lbl,.tools #importBtn .lbl{display:block;font-size:11px;line-height:1;font-weight:500}
+  .tools svg.i{width:19px;height:19px}
   .list{padding:4px 6px}
 }
 .startbar{position:fixed;left:0;right:0;bottom:0;z-index:5;align-items:center;gap:12px;padding:12px max(16px,var(--sar)) calc(12px + var(--sab)) max(16px,var(--sal));background:color-mix(in srgb,var(--s1) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line)}
@@ -218,6 +221,10 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .pair .qr.shqr{width:auto;height:auto;max-width:min(300px,80vw)}
 .pair .qr.shqr svg{display:block;width:100%;height:auto}
 .shprev{margin:0;max-height:24dvh;overflow:auto;white-space:pre-wrap;font:15px/1.55 var(--rd);background:var(--s2);border-radius:12px;padding:12px 14px}
+.tips{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;margin:0;align-items:baseline}
+.tips dt code{font:600 14px var(--rd);background:var(--s2);padding:3px 7px;border-radius:6px;white-space:nowrap}
+.tips dd{margin:0;font-size:14.5px;line-height:1.45;color:var(--ink)}
+@media (max-width:420px){.tips{grid-template-columns:1fr;gap:4px}.tips dd{margin-bottom:8px;color:var(--mute)}}
 .chips2{display:flex;flex-wrap:wrap;gap:6px}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:14px;margin:0}
 .keys dt{display:flex;gap:4px;justify-content:flex-end}
@@ -468,6 +475,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
   <symbol id="i-h" viewBox="0 0 24 24"><path d="M6 5v14M16 5v14M6 12h10M19 14.5l2-1.5v6"/></symbol>
   <symbol id="i-cue" viewBox="0 0 24 24"><path d="M9 4.5H5.5v15H9M15 4.5h3.5v15H15"/></symbol>
   <symbol id="i-pausecue" viewBox="0 0 24 24"><path d="M6 4.5H3.5v15H6M18 4.5h2.5v15H18M10 8.5v7M14 8.5v7"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.5M12 16.6v.1"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
   <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
@@ -511,14 +519,15 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
       <button class="ib" id="edMenuBtn" aria-label="Script options"><svg class="i"><use href="#i-more"/></svg></button>
     </div>
     <div class="tools" role="toolbar" aria-label="Formatting">
-      <button class="btn ghost" data-ins="h" title="Start a new section" aria-label="Section"><svg class="i"><use href="#i-h"/></svg><span class="lbl">Section</span></button>
+      <button class="btn ghost" data-ins="h" title="Start a new section" aria-label="Section (start a new section)"><svg class="i"><use href="#i-h"/></svg><span class="lbl">Section</span></button>
       <button class="btn ghost" data-ins="cue" title="A stage direction you won't read aloud" aria-label="Cue"><svg class="i"><use href="#i-cue"/></svg><span class="lbl">Cue</span></button>
       <button class="btn ghost" data-ins="pause" title="Hold for a beat in Pace mode" aria-label="Pause"><svg class="i"><use href="#i-pausecue"/></svg><span class="lbl">Pause</span></button>
       <button class="btn ghost" data-ins="em" title="Stress these words" aria-label="Stress"><svg class="i"><use href="#i-bold"/></svg><span class="lbl">Stress</span></button>
-      <button class="btn ghost" data-ins="up" title="Voice rises here (↑)" aria-label="Rising tone"><svg class="i"><use href="#i-rise"/></svg><span class="lbl">Rise</span></button>
-      <button class="btn ghost" data-ins="down" title="Voice falls here (↓)" aria-label="Falling tone"><svg class="i"><use href="#i-fall"/></svg><span class="lbl">Fall</span></button>
- <button class="btn ghost" data-ins="say" title="Add a pronunciation for the word at the cursor" aria-label="Pronunciation"><svg class="i"><use href="#i-say"/></svg><span class="lbl">Say</span></button>
-      <button class="btn ghost" data-ins="breath" title="Take a breath here ( / ). Two slashes ( // ) hold a little longer in Pace" aria-label="Breath mark"><svg class="i"><use href="#i-breath"/></svg><span class="lbl">Breath</span></button>
+      <button class="btn ghost" data-ins="up" title="Voice rises here (↑)" aria-label="Rise (rising tone)"><svg class="i"><use href="#i-rise"/></svg><span class="lbl">Rise</span></button>
+      <button class="btn ghost" data-ins="down" title="Voice falls here (↓)" aria-label="Fall (falling tone)"><svg class="i"><use href="#i-fall"/></svg><span class="lbl">Fall</span></button>
+ <button class="btn ghost" data-ins="say" title="Add a pronunciation for the word at the cursor" aria-label="Say (pronunciation)"><svg class="i"><use href="#i-say"/></svg><span class="lbl">Say</span></button>
+      <button class="btn ghost" data-ins="breath" title="Take a breath here ( / ). Two slashes ( // ) hold a little longer in Pace" aria-label="Breath (breath mark)"><svg class="i"><use href="#i-breath"/></svg><span class="lbl">Breath</span></button>
+      <button class="btn ghost" id="tipsBtn" title="How to mark up a script" aria-label="Tips (formatting tips)"><svg class="i"><use href="#i-help"/></svg><span class="lbl">Tips</span></button>
       <button class="btn ghost" id="importBtn" title="Import a .txt, .md or .docx file" aria-label="Import a file"><svg class="i"><use href="#i-import"/></svg><span class="lbl">Import</span></button>
     </div>
     <div class="edwrap"><div class="hl" id="hl" aria-hidden="true"></div><textarea class="body" id="body" spellcheck="true" placeholder="Write or paste your script here.
@@ -795,10 +804,15 @@ With voice tracking on, the script moves when I speak and waits when I stop. If 
 Prefer a steady speed? ↑ Switch to Pace and set your words per minute. / Most people land somewhere around *one hundred and forty* words per minute on camera. ↓
 # Make it yours
 Put directions in square brackets. They show up in amber, and voice tracking skips right past them.
-Start a line with a hash to begin a new section, and wrap words in asterisks when you want to *stress them.* Arrows mark where your voice goes up ↑ or down ↓, and a slash marks a breath.
+Start a line with a hash to begin a new section, and wrap words in asterisks when you want to *stress them.*
+Does your voice go up at the end of a question?↑ Mark it with an up arrow. When it falls at the end of a statement, use a down arrow.↓
+A slash marks where to breathe. / And a hard name like Nguyen{win} can carry a hint for how to say it.
 That's it. Look into the lens, take a breath, and go.`;
 let scripts=store.get('scripts',null);
 if(!Array.isArray(scripts)||!scripts.length){scripts=[{id:uid(),title:'Welcome to Cue',body:SAMPLE,created:Date.now(),updated:Date.now()}];store.set('scripts',scripts)}
+const OLD_SAMPLES=["# Welcome to Cue\nHi. I'm reading this from Cue, a teleprompter that listens as I talk. [smile]\nWith voice tracking on, the script moves when I speak and waits when I stop. If I wander off script for a moment, it holds my place and picks up again when I come back to the words.\n[pause]\n# Pace mode\nPrefer a steady speed? Switch to Pace and set your words per minute. Most people land somewhere around *one hundred and forty* words per minute on camera.\n# Make it yours\nPut directions in square brackets. They show up in amber, and voice tracking skips right past them.\nStart a line with a hash to begin a new section, and wrap words in asterisks when you want to *stress them.*\nThat's it. Look into the lens, take a breath, and go.","# Welcome to Cue\nHi. I'm reading this from Cue, a teleprompter that listens as I talk. [smile]\nWith voice tracking on, the script moves when I speak and waits when I stop. If I wander off script for a moment, it holds my place and picks up again when I come back to the words.\n[pause]\n# Pace mode\nPrefer a steady speed? ↑ Switch to Pace and set your words per minute. / Most people land somewhere around *one hundred and forty* words per minute on camera. ↓\n# Make it yours\nPut directions in square brackets. They show up in amber, and voice tracking skips right past them.\nStart a line with a hash to begin a new section, and wrap words in asterisks when you want to *stress them.* Arrows mark where your voice goes up ↑ or down ↓, and a slash marks a breath.\nThat's it. Look into the lens, take a breath, and go."];
+if(!store.get('sampleV3',false)){store.set('sampleV3',true);let up=false;   // once: refresh unedited copies of the old sample
+  scripts.forEach(s=>{if(s.title==='Welcome to Cue'&&OLD_SAMPLES.includes(s.body)){s.body=SAMPLE;up=true}});if(up)store.set('scripts',scripts)}
 let curId=store.get('current',scripts[0].id);if(!scripts.find(s=>s.id===curId))curId=scripts[0].id;
 const cur=()=>scripts.find(s=>s.id===curId)||scripts[0];
 const saveScripts=()=>store.set('scripts',scripts);
@@ -1128,6 +1142,19 @@ setInterval(airTick,250);
 /* timers in hidden or floating pages are throttled: also tick from the render loop, at air time itself, and on return */
 function airArm(){clearTimeout(AIR.timer);const sc=cur();if(!sc||!sc.airAt)return;const d=sc.airAt-Date.now();if(d>0&&d<2**31-1)AIR.timer=setTimeout(airTick,d+20)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')airTick()});
+function showTips(){const row=(code,what)=>`<dt><code>${code}</code></dt><dd>${what}</dd>`;
+  openDlg(`<h2>Formatting tips</h2><dl class="tips">
+    ${row('# Intro','Starts a section. It shows small and amber, and is never read aloud.')}
+    ${row('[smile]','A direction for you. Amber, never read aloud, and voice tracking skips it.')}
+    ${row('[pause] &nbsp;[pause 3]','Pace mode holds for 1.5 seconds, or as many seconds as you write.')}
+    ${row('*really*','Stress these words: bold and underlined.')}
+    ${row('true?↑','Your voice rises here. Press <b>Rise</b>, or type ↑ or [up].')}
+    ${row('done.↓','Your voice falls here. Press <b>Fall</b>, or type ↓ or [down].')}
+    ${row('/ &nbsp;&nbsp;//','Take a breath. Two slashes also hold for a moment in Pace mode.')}
+    ${row('Nguyen{win}','How to say a hard word, shown above it. Press <b>Say</b> to add one, or save it for every script.')}
+    </dl><p class="meta" style="margin:0">Rise and fall show as small blue arrows next to the word in the prompter. You can hide them in prompter settings.</p>
+    <div class="acts"><button class="btn pri" onclick="this.closest('dialog').close()">Done</button></div>`)}
+$('tipsBtn').onclick=showTips;
 function targetDialog(){const st=quickStats(cur().body,S.wpm),tg=cur().target||0;
   openDlg(`<h2>Target length</h2><p class="meta" style="margin:0">At ${S.wpm} wpm this script runs ${fmtClock(st.secs)}. Set the length you're aiming for and Cue shows whether you're running long or short as you read.</p>
     <input type="text" id="dTarget" placeholder="2:30" value="${tg?fmtClock(tg):''}" style="font-size:20px;font-variant-numeric:tabular-nums">
