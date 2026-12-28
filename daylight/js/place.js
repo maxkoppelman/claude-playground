@@ -23,8 +23,8 @@ export async function geocode(q, signal) {
   const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q=' + encodeURIComponent(q);
   let res;
   try { res = await fetch(url, { signal, headers: { Accept: 'application/json' } }); }
-  catch (e) { if (e.name === 'AbortError') throw e; throw new Error('Address search needs a connection. You can still drop a pin on a saved area or try the example.'); }
-  if (!res.ok) throw new Error(res.status === 429 ? 'Address search is busy. Wait a few seconds and search again.' : `Address search answered ${res.status}.`);
+  catch (e) { if (e.name === 'AbortError') throw e; throw new Error('Searching needs an internet connection. You can still open a saved place or try the example.'); }
+  if (!res.ok) throw new Error(res.status === 429 ? 'Search is busy. Wait a few seconds and try again.' : `Search had a problem (error ${res.status}). Try again in a moment.`);
   const out = (await res.json()).map(r => ({ name: r.display_name, lat: +r.lat, lon: +r.lon, type: r.type }));
   memo.set(key, out);
   pref.set('geocache', [...memo].slice(-40));
@@ -44,10 +44,10 @@ export async function lookupZone(lat, lon, signal) {
 
 export function deviceLocation() {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(new Error('This browser cannot share its location.'));
+    if (!navigator.geolocation) return reject(new Error('This browser can’t share your location. Search for an address instead.'));
     navigator.geolocation.getCurrentPosition(
       p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy }),
-      e => reject(new Error(e.code === 1 ? 'Location permission was declined. Search for an address or drop a pin instead.' : 'Your location is not available right now. Search for an address instead.')),
+      e => reject(new Error(e.code === 1 ? 'Location access is turned off for this site. Search for an address or drop a pin instead.' : 'Your location is not available right now. Search for an address instead.')),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
   });
 }

@@ -31,12 +31,12 @@ export async function fetchOverpass(lat, lon, radius, signal) {
   for (const url of ENDPOINTS) {
     try {
       const res = await fetch(url, { method: 'POST', body, signal, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-      if (res.status === 429 || res.status === 504) { lastErr = new Error('The building server is busy. Try again in a minute.'); continue; }
-      if (!res.ok) { lastErr = new Error(`The building server answered ${res.status}.`); continue; }
+      if (res.status === 429 || res.status === 504) { lastErr = new Error('The map service is busy. Try again in a minute.'); continue; }
+      if (!res.ok) { lastErr = new Error(`The map service had a problem (error ${res.status}). Try again in a minute.`); continue; }
       return await res.json();
     } catch (e) {
       if (e.name === 'AbortError') throw e;
-      lastErr = new Error('Could not reach the building server. Check the connection, or open a saved area.');
+      lastErr = new Error('We couldn’t reach the map service. Check your connection, or open a saved place.');
     }
   }
   throw lastErr;

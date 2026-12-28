@@ -4,13 +4,16 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(unde
 const hourLong = h => new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: 'UTC' }).format(Date.UTC(2026, 0, 1, h));
 const hourLabel = h => new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: 'UTC' }).format(Date.UTC(2026, 0, 1, h)).replace(/\s?([AP])\.?M\.?/i, (m, x) => x.toLowerCase());
 
+// Same wording as the rest of the app: "6 h 20 min", to the nearest 5 minutes.
+const duration = t => { const r = Math.round(t / 5) * 5, h = Math.floor(r / 60), m = r % 60; return t > 0 && t < 5 ? '< 5 min' : !h ? `${m} min` : !m ? `${h} h` : `${h} h ${m} min`; };
+
 export function hourSpan(year) {
   let lo = 23, hi = 0;
   year.sky.forEach(r => r.forEach((v, h) => { if (v > 0) { lo = Math.min(lo, h); hi = Math.max(hi, h); } }));
   return lo > hi ? [6, 18] : [lo, hi];
 }
 
-// Colour for a cell: night is empty, daylight without direct sun is shade blue, direct sun is gold.
+// Colour for a cell: night is empty, shade is lavender, sun is honey, and part-sun hours blend between.
 export function cellColour(lit, sky, css) {
   if (!sky) return null;
   const f = Math.min(1, lit / Math.max(1, sky));
@@ -22,18 +25,18 @@ export function renderTable(table, year, { caption, onCell } = {}) {
   const css = { sun: 'var(--sun)', shade: 'var(--shade-tint)' };
   const head = ['<thead><tr><th scope="col"><span class="vh">Month</span></th>'];
   for (let h = lo; h <= hi; h++) head.push(`<th scope="col">${h % 3 === 0 ? hourLabel(h) : `<span class="vh">${hourLabel(h)}</span>`}</th>`);
-  head.push('<th scope="col" class="tot">Per day</th></tr></thead>');
+  head.push('<th scope="col" class="tot">Daily</th></tr></thead>');
   const body = ['<tbody>'];
   year.grid.forEach((row, m) => {
     body.push(`<tr><th scope="row">${MONTHS[m]}</th>`);
     for (let h = lo; h <= hi; h++) {
       const sky = year.sky[m][h], lit = row[h], bg = cellColour(lit, sky, css);
-      const txt = sky ? `${lit} min` : 'dark';
+      const txt = sky ? (lit ? `${lit} minutes of sun` : 'shade') : 'night';
       const cls = !sky ? 'night' : lit === 0 ? 'shade' : '';
       body.push(`<td${cls ? ` class="${cls}"` : ''}${bg && lit ? ` style="background:${bg}"` : ''} data-m="${m}" data-h="${h}" tabindex="-1"><span class="vh">${MONTHS[m]}, ${hourLong(h)}: ${txt}</span></td>`);
     }
     const t = year.totals[m];
-    body.push(`<td class="tot">${t >= 60 ? (t / 60).toFixed(1) + ' h' : t + ' min'}</td></tr>`);
+    body.push(`<td class="tot">${duration(t)}</td></tr>`);
   });
   body.push('</tbody>');
   table.innerHTML = (caption ? `<caption class="vh">${caption}</caption>` : '') + head.join('') + body.join('');
@@ -83,24 +86,26 @@ export function gridCanvas(entries, { title, subtitle, credit, font, colours }) 
           const f = Math.min(1, lit / Math.max(1, sky));
           g.fillStyle = mix(colours.shade, colours.sun, f);
         }
-        g.fillRect(x + 1, y + 1, cw - 2, ch - 2);
-        if (sky && !lit) hatch(g, x + 1, y + 1, cw - 2, ch - 2, colours.hatch);
+        rr(g, x + 1.5, y + 1.5, cw - 3, ch - 3, 4);
+        if (sky && !lit) hatch(g, x + 1.5, y + 1.5, cw - 3, ch - 3, colours.hatch);
       }
     }
   });
   // legend
   const ly = top + 12 * ch + 26;
-  const sw = (x, col, label, h) => { g.fillStyle = col; g.fillRect(x, ly - 11, 14, 14); if (h) hatch(g, x, ly - 11, 14, 14, colours.hatch); g.fillStyle = colours.mute; g.font = `400 12px ${font}`; g.fillText(label, x + 20, ly); return x + 20 + g.measureText(label).width + 30; };
-  let lx = sw(32, colours.sun, 'Direct sun for the whole hour');
-  lx = sw(lx, mix(colours.shade, colours.sun, 0.5), 'Part of the hour');
-  lx = sw(lx, colours.shade, 'Daylight, no direct sun', true);
-  sw(lx, colours.night, 'Sun below the horizon');
+  const sw = (x, col, label, h) => { g.fillStyle = col; rr(g, x, ly - 11, 14, 14, 4); if (h) hatch(g, x, ly - 11, 14, 14, colours.hatch); g.fillStyle = colours.mute; g.font = `400 12px ${font}`; g.fillText(label, x + 20, ly); return x + 20 + g.measureText(label).width + 30; };
+  let lx = sw(32, colours.sun, 'Sun all hour');
+  lx = sw(lx, mix(colours.shade, colours.sun, 0.5), 'Some sun');
+  lx = sw(lx, colours.shade, 'Shade', true);
+  sw(lx, colours.night, 'Night');
   g.fillStyle = colours.mute; g.font = `400 11px ${font}`; g.fillText(credit, 32, H - 18);
   return c;
 }
 
+function rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); g.fill(); }
+
 function hatch(g, x, y, w, h, col) {
-  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.save(); g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, 4); else g.rect(x, y, w, h); g.clip();
   g.strokeStyle = col; g.lineWidth = 1;
   for (let d = -h; d < w; d += 5) { g.beginPath(); g.moveTo(x + d, y + h); g.lineTo(x + d + h, y); g.stroke(); }
   g.restore();
