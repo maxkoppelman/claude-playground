@@ -2,7 +2,7 @@
 // so a weak connection never stalls launch. Vendored libraries, the example and fonts: cache first.
 // Building data is kept in IndexedDB by the app, not here. Bump CACHE on each release; only
 // daylight-* caches are ever cleared.
-const CACHE='daylight-v1';
+const CACHE='daylight-v2';
 const SHELL=['./','./index.html','./app.css','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-180.png',
   './js/app.js','./js/sun.js','./js/osm.js','./js/shade.js','./js/scene.js','./js/place.js','./js/grid.js','./js/store.js',
   './vendor/three/three.module.js','./vendor/three/three.core.js','./vendor/three/OrbitControls.js','./sample/harvard-square.json'];

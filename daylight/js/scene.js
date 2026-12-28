@@ -1,4 +1,4 @@
-// The 3D study: a white massing model under a real sun, with a sun-path diagram drawn over it.
+// The 3D study: a soft paper model of the street under a real sun, with the sun's path drawn over it.
 // Scene frame: x = east, y = up, z = south (metres). Analysis frame (e, n, u) maps to (x, y, z) = (e, u, -n).
 
 import * as THREE from 'three';
@@ -11,15 +11,16 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // Sky colours by solar altitude: [altitude, zenith, horizon]
+// Soft, slightly hazy skies: indigo night, lavender and peach at dusk, a pale washed blue by day.
 const SKY = [
-  [-18, '#101a2b', '#22324a'],
-  [-8, '#172440', '#33405e'],
-  [-3, '#27324D', '#8A6E77'],
-  [0, '#3D5379', '#E8A77A'],
-  [4, '#5878A6', '#F4C998'],
-  [10, '#6290C6', '#E3E4DC'],
-  [25, '#4F86C6', '#CFE0EE'],
-  [60, '#3F7BC2', '#C8DDEF'],
+  [-18, '#1A1D38', '#2C3157'],
+  [-8, '#252A4D', '#4A4C78'],
+  [-3, '#454C80', '#B08FA6'],
+  [0, '#6C78AE', '#F2B99B'],
+  [4, '#8696C4', '#F7D3B2'],
+  [10, '#8FAAD5', '#EDE8E2'],
+  [25, '#86A9D6', '#E4ECF4'],
+  [60, '#7FA4D4', '#E0EAF4'],
 ];
 const hex = c => new THREE.Color(c);
 export function skyColours(alt) {
@@ -32,7 +33,7 @@ export function skyColours(alt) {
 
 // Approximate colour of sunlight at the ground, warmer as the sun gets lower.
 export function sunWarmth(alt) {
-  const k = alt <= 0 ? 1900 : alt < 4 ? lerp(1900, 2800, alt / 4) : alt < 15 ? lerp(2800, 4300, (alt - 4) / 11) : alt < 40 ? lerp(4300, 5600, (alt - 15) / 25) : 5800;
+  const k = alt <= 0 ? 1900 : alt < 4 ? lerp(1900, 2800, alt / 4) : alt < 15 ? lerp(2800, 4300, (alt - 4) / 11) : alt < 40 ? lerp(4300, 5200, (alt - 15) / 25) : 5300;
   const t = k / 100;
   let r = 255, g = t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * Math.pow(t - 60, -0.0755), b = t >= 66 ? 255 : t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04;
   return new THREE.Color(clamp(r, 0, 255) / 255, clamp(g, 0, 255) / 255, clamp(b, 0, 255) / 255);
@@ -48,17 +49,17 @@ export function createScene(stage, opts = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping; // keeps paper white and colours true; ACES greys them
+  renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xdde6ee, 300, 900);
+  scene.fog = new THREE.Fog(0xe4ecf4, 300, 900);
   const camera = new THREE.PerspectiveCamera(36, 1, 1, 9000);
   camera.position.set(-180, 190, 240);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.09;
+  controls.dampingFactor = 0.07;
   controls.maxPolarAngle = 86 * D;
   controls.minDistance = 25;
   controls.screenSpacePanning = false;
@@ -69,34 +70,34 @@ export function createScene(stage, opts = {}) {
   sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096);
   sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = 0.35;
-  sun.shadow.radius = 2.5;
+  sun.shadow.radius = 4;
   scene.add(sun, sun.target);
-  const hemi = new THREE.HemisphereLight(0xbfd6ee, 0xb7ada0, 0.9);
+  const hemi = new THREE.HemisphereLight(0xc9cdef, 0xd8cbbd, 1.1);
   scene.add(hemi);
 
-  // Materials. The model is white card; shade falls blue from the sky light.
+  // Materials. The model is warm paper; shade picks up a soft lavender from the sky light.
   const M = {
-    ground: new THREE.MeshStandardMaterial({ color: 0xd9dbd3, roughness: 1 }),
-    outer: new THREE.MeshStandardMaterial({ color: 0xcfd2cb, roughness: 1 }),
-    road: new THREE.MeshStandardMaterial({ color: 0xc4c7c1, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
-    path: new THREE.MeshStandardMaterial({ color: 0xcdd0c9, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    building: new THREE.MeshStandardMaterial({ color: 0xf1f1ec, roughness: 0.82 }),
-    estimate: new THREE.MeshStandardMaterial({ color: 0xe9e8e2, roughness: 0.9 }),
-    box: new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.85 }),
-    tree: new THREE.MeshStandardMaterial({ color: 0xa9b59d, roughness: 1 }),
-    edge: new THREE.LineBasicMaterial({ color: 0x3b434c, transparent: true, opacity: 0.32 }),
-    edgeDash: new THREE.LineDashedMaterial({ color: 0x3b434c, transparent: true, opacity: 0.55, dashSize: 1.1, gapSize: 0.9 }),
-    edgeSel: new THREE.LineBasicMaterial({ color: 0xd88a00 }),
-    path0: new THREE.MeshBasicMaterial({ color: 0xf2a818, fog: false }),
-    pathFaint: new THREE.LineBasicMaterial({ color: 0x2c3a4a, transparent: true, opacity: 0.38, fog: false }),
-    hourDot: new THREE.MeshBasicMaterial({ color: 0xf2a818, fog: false }),
-    sunDisk: new THREE.MeshBasicMaterial({ color: 0xfff1c9, fog: false }),
-    ring: new THREE.LineBasicMaterial({ color: 0x2c3a4a, transparent: true, opacity: 0.5 }),
-    boundary: new THREE.LineDashedMaterial({ color: 0x2c3a4a, transparent: true, opacity: 0.45, dashSize: 3, gapSize: 3 }),
-    rayLit: new THREE.LineBasicMaterial({ color: 0xf2a818, fog: false }),
-    rayShade: new THREE.LineDashedMaterial({ color: 0x4e6a8f, dashSize: 1.2, gapSize: 1.2, fog: false }),
-    spotA: new THREE.MeshBasicMaterial({ color: 0x1e2328 }),
-    spotB: new THREE.MeshBasicMaterial({ color: 0x4e6a8f }),
+    ground: new THREE.MeshStandardMaterial({ color: 0xe9e8e3, roughness: 1 }),
+    outer: new THREE.MeshStandardMaterial({ color: 0xe2e2de, roughness: 1 }),
+    road: new THREE.MeshStandardMaterial({ color: 0xdcdcd8, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    path: new THREE.MeshStandardMaterial({ color: 0xe2e1dc, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    building: new THREE.MeshStandardMaterial({ color: 0xf7f4ee, roughness: 0.9 }),
+    estimate: new THREE.MeshStandardMaterial({ color: 0xf2efe9, roughness: 0.92 }),
+    box: new THREE.MeshStandardMaterial({ color: 0xf6efe2, roughness: 0.9 }),
+    tree: new THREE.MeshStandardMaterial({ color: 0xb4c2a6, roughness: 1 }),
+    edge: new THREE.LineBasicMaterial({ color: 0x5a6086, transparent: true, opacity: 0.16 }),
+    edgeDash: new THREE.LineDashedMaterial({ color: 0x5a6086, transparent: true, opacity: 0.34, dashSize: 1.1, gapSize: 0.9 }),
+    edgeSel: new THREE.LineBasicMaterial({ color: 0xe0942a }),
+    path0: new THREE.MeshBasicMaterial({ color: 0xf3b04b, transparent: true, opacity: 0.9, fog: false }),
+    pathFaint: new THREE.LineBasicMaterial({ color: 0x5a6086, transparent: true, opacity: 0.18, fog: false }),
+    hourDot: new THREE.MeshBasicMaterial({ color: 0xf3b04b, fog: false }),
+    sunDisk: new THREE.MeshBasicMaterial({ color: 0xfff4d6, fog: false }),
+    ring: new THREE.LineBasicMaterial({ color: 0x5a6086, transparent: true, opacity: 0.26 }),
+    boundary: new THREE.LineDashedMaterial({ color: 0x5a6086, transparent: true, opacity: 0.28, dashSize: 3, gapSize: 3 }),
+    rayLit: new THREE.LineBasicMaterial({ color: 0xf3b04b, fog: false }),
+    rayShade: new THREE.LineDashedMaterial({ color: 0x7a80c4, dashSize: 1.2, gapSize: 1.2, fog: false }),
+    spotA: new THREE.MeshBasicMaterial({ color: 0x3d4373 }),
+    spotB: new THREE.MeshBasicMaterial({ color: 0x2f837e }),
   };
 
   const skyMat = new THREE.ShaderMaterial({
@@ -222,16 +223,16 @@ export function createScene(stage, opts = {}) {
     sun.position.copy(center).addScaledVector(sunV, R * 3);
     sun.target.position.copy(center);
     sun.color.copy(sunWarmth(alt));
-    sun.intensity = 2.9 * lit;
+    sun.intensity = 2.8 * lit;
     sun.castShadow = lit > 0.01;
     const sky = skyColours(alt);
     const day = smooth(-8, 8, alt);
-    hemi.color.copy(sky.zenith).lerp(new THREE.Color(0xbfd6ee), 0.35 * day).lerp(new THREE.Color(0x7d93bd), 1 - day);
-    hemi.groundColor.set(0x9e968b).lerp(new THREE.Color(0x3a4252), 1 - day);
-    hemi.intensity = lerp(0.75, 1.3, day);
-    M.edge.color.set(day > 0.5 ? 0x3b434c : 0xaab6c4); M.edgeDash.color.copy(M.edge.color);
-    M.edge.opacity = lerp(0.5, 0.32, day);
-    renderer.toneMappingExposure = lerp(0.8, 1.05, day);
+    hemi.color.copy(sky.zenith).lerp(new THREE.Color(0xd3d6f2), 0.6 * day).lerp(new THREE.Color(0x8a8fc8), 1 - day);
+    hemi.groundColor.set(0xcdbfb0).lerp(new THREE.Color(0x3d4166), 1 - day);
+    hemi.intensity = lerp(0.8, 0.95, day);
+    M.edge.color.set(day > 0.5 ? 0x5a6086 : 0xb7bce6); M.edgeDash.color.copy(M.edge.color);
+    M.edge.opacity = lerp(0.42, 0.16, day);
+    renderer.toneMappingExposure = lerp(0.85, 1.12, day);
     scene.fog.color.copy(sky.horizon);
     skyMat.uniforms.zenith.value.copy(sky.zenith); skyMat.uniforms.horizon.value.copy(sky.horizon);
     stage.style.setProperty('--sky-z', '#' + sky.zenith.getHexString());
@@ -245,8 +246,9 @@ export function createScene(stage, opts = {}) {
   // Sun-path diagram: today's arc, the solstice arcs for reference, hour marks, compass ring.
   let domeR = 120, today = [], sunDisk, rayLine;
   sunDisk = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), M.sunDisk);
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd27a, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-  sunDisk.add(glow); glow.scale.set(9, 9, 1);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd99a, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  sunDisk.add(glow); glow.scale.set(11, 11, 1);
+  sunDisk.visible = false; // until a place sets the sun
   scene.add(sunDisk);
 
   function glowTexture() {
@@ -285,9 +287,9 @@ export function createScene(stage, opts = {}) {
     today = path || [];
     if (today.length > 1) {
       const curve = new THREE.CatmullRomCurve3(today.map(v => toV(v, domeR)));
-      diagram.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(400, today.length * 2), domeR / 260, 6, false), M.path0));
+      diagram.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(400, today.length * 2), domeR / 380, 6, false), M.path0));
     }
-    const dotG = new THREE.SphereGeometry(domeR / 110, 12, 8);
+    const dotG = new THREE.SphereGeometry(domeR / 150, 12, 8);
     labelItems = labelItems.filter(l => { if (l.cls === 'hour' || l.cls === 'compass') { l.el.remove(); return false; } return true; });
     for (const h of hours || []) {
       const p = toV(h.v, domeR);
@@ -321,7 +323,7 @@ export function createScene(stage, opts = {}) {
       const ringM = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.9, 40), mat);
       ringM.position.copy(disc.position); ringM.quaternion.copy(disc.quaternion);
       const stemEnd = p.clone().addScaledVector(nrm, 4.5).add(new THREE.Vector3(0, s.normal ? 2 : 3, 0));
-      const stem = new THREE.Line(new THREE.BufferGeometry().setFromPoints([disc.position, stemEnd]), key === 'A' ? new THREE.LineBasicMaterial({ color: 0x1e2328 }) : new THREE.LineBasicMaterial({ color: 0x4e6a8f }));
+      const stem = new THREE.Line(new THREE.BufferGeometry().setFromPoints([disc.position, stemEnd]), new THREE.LineBasicMaterial({ color: key === 'A' ? 0x3d4373 : 0x2f837e }));
       spotsG.add(disc, ringM, stem);
       addLabel(stemEnd, key, 'mk mk' + key);
       const r = rays && rays[key];
@@ -366,6 +368,7 @@ export function createScene(stage, opts = {}) {
 
   /* ---------- keyboard camera ---------- */
   function orbit(dAz, dEl) {
+    glide = null;
     const off = camera.position.clone().sub(controls.target);
     const sph = new THREE.Spherical().setFromVector3(off);
     sph.theta += dAz; sph.phi = clamp(sph.phi + dEl, 0.08, controls.maxPolarAngle);
@@ -373,6 +376,7 @@ export function createScene(stage, opts = {}) {
     camera.lookAt(controls.target); invalidate();
   }
   function pan(dx, dz) {
+    glide = null;
     const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
     const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
     const k = camera.position.distanceTo(controls.target) * 0.06;
@@ -380,26 +384,49 @@ export function createScene(stage, opts = {}) {
     camera.position.add(m); controls.target.add(m); invalidate();
   }
   function dolly(f) {
+    glide = null;
     const off = camera.position.clone().sub(controls.target);
     const len = clamp(off.length() * f, controls.minDistance, controls.maxDistance);
     camera.position.copy(controls.target).add(off.setLength(len)); invalidate();
   }
+  // Camera moves glide (about 0.8 s, eased) rather than jump; instant under reduced motion or when asked.
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let glide = null;
+  function moveTo(pos, target, instant) {
+    if (instant || still.matches) { glide = null; controls.target.copy(target); camera.position.copy(pos); camera.lookAt(target); invalidate(); return; }
+    glide = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos.clone(), t1: target.clone(), start: performance.now(), dur: 800 };
+    invalidate();
+  }
+  function stepGlide(now) {
+    if (!glide) return;
+    const k = clamp((now - glide.start) / glide.dur, 0, 1), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    controls.target.lerpVectors(glide.t0, glide.t1, e);
+    // move around the target on an arc, not through the model: blend the offsets' directions and lengths
+    const o0 = glide.p0.clone().sub(glide.t0), o1 = glide.p1.clone().sub(glide.t1);
+    const len = lerp(o0.length(), o1.length(), e), dir = o0.normalize().lerp(o1.normalize(), e).normalize();
+    camera.position.copy(controls.target).addScaledVector(dir, len);
+    camera.lookAt(controls.target);
+    if (k >= 1) glide = null;
+    needs = true;
+  }
+  controls.addEventListener('start', () => { glide = null; });
   function view(name) {
-    const R = radius * 1.25, t = controls.target;
+    const R = radius * 1.25, t = controls.target.clone();
     const preset = { south: [0, 0.55, 1], north: [0, 0.55, -1], top: [0, 1, 0.02], sun: null }[name];
+    let pos;
     if (name === 'sun') {
       const d = sunV.y > 0.02 ? sunV.clone() : new THREE.Vector3(0, 1, 0.02);
-      camera.position.copy(t).addScaledVector(d.normalize(), R * 4.2);
+      pos = t.clone().addScaledVector(d.normalize(), R * 4.2);
     } else {
-      camera.position.copy(t).add(new THREE.Vector3(...preset).normalize().multiplyScalar(R * 2.2));
+      pos = t.clone().add(new THREE.Vector3(...preset).normalize().multiplyScalar(R * 2.2));
     }
-    camera.lookAt(t); invalidate();
+    moveTo(pos, t);
   }
+  let framed = false;
   function frame(e, n) {
-    const R = radius * 1.25;
-    controls.target.set(e || 0, 0, -(n || 0));
-    camera.position.set(controls.target.x - R * 0.85, R * 0.62, controls.target.z + R * 1.3);
-    camera.lookAt(controls.target); invalidate();
+    const R = radius * 1.25, t = new THREE.Vector3(e || 0, 0, -(n || 0));
+    moveTo(new THREE.Vector3(t.x - R * 0.85, R * 0.62, t.z + R * 1.3), t, !framed);
+    framed = true;
   }
 
   /* ---------- loop ---------- */
@@ -422,12 +449,13 @@ export function createScene(stage, opts = {}) {
   }
   new ResizeObserver(resize).observe(stage);
   controls.addEventListener('change', invalidate);
-  function loop() {
+  function loop(now) {
+    stepGlide(now);
     controls.update();
     if (needs) {
       needs = false;
       const dist = camera.position.distanceTo(controls.target);
-      scene.fog.near = dist * 1.3 + radius * 0.6; scene.fog.far = dist * 3.4 + radius * 3;
+      scene.fog.near = dist * 1.6 + radius * 0.8; scene.fog.far = dist * 4.2 + radius * 3.5;
       skyDome.position.copy(camera.position);
       renderer.render(scene, camera); placeLabels(); opts.onRender && opts.onRender(); }
     requestAnimationFrame(loop);
@@ -450,9 +478,9 @@ export function createScene(stage, opts = {}) {
       if (!l.vis) continue;
       const size = (l.cls.startsWith('mk') ? 15 : l.cls === 'compass' ? 13 : 11) * k;
       g.font = `600 ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'bottom';
-      g.fillStyle = l.cls === 'hour' ? '#6b4a00' : '#1e2328';
+      g.fillStyle = l.cls === 'hour' ? '#7a4a00' : '#3d4373';
       if (l.cls.startsWith('mk')) {
-        g.fillStyle = l.cls === 'mk mkB' ? '#4e6a8f' : '#1e2328';
+        g.fillStyle = l.cls === 'mk mkB' ? '#2f837e' : '#3d4373';
         g.beginPath(); g.arc(l.sx * k, l.sy * k - 12 * k, 11 * k, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(l.text, l.sx * k, l.sy * k - 12 * k);
       } else g.fillText(l.text, l.sx * k, l.sy * k - 3 * k);
