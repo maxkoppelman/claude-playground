@@ -279,6 +279,7 @@ kbd{font:600 12px Inter,sans-serif;padding:2px 6px;border-radius:6px;border:1px 
       <button type="button" class="btn" id="flapSound" aria-pressed="false" aria-label="Flap sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="off" d="m16 9 5 6M21 9l-5 6"/></svg><span>Sound off</span></button>
     </div>
   </div>
+  <div class="card flapmirror" id="flapStart" hidden><div><h3 style="margin-top:0">No board? Use a virtual one</h3><p class="meta" style="margin:0">Everything you send from Note flips on this board, and nothing goes to Vestaboard. You can connect a real board later.</p></div><button type="button" class="btn pri" id="flapStartBtn">Use a virtual board</button></div>
   <div class="card flapmirror" id="flapMirror" hidden><div><h3 style="margin-top:0">Mirror your Note here</h3><p class="meta" style="margin:0">Each time this panel sends to or reads your board, the same message flips here too. Put it on a TV with the display, or record it.</p></div><button type="button" class="btn pri" id="flapMirrorOn">Turn on the mirror</button></div>
   <div id="flapShareWrap"><h2>Show and share</h2>
   <div class="flapshare">
@@ -1433,13 +1434,17 @@ const flapGrid=()=>S.get('vboard',null)||blank();
 const isBlank=g=>g.every(r=>r.every(c=>!c));
 // at: when the message went up. Reading the same board again keeps the time it was sent.
 function toFlap(g,at){if(!flapOn()||!g)return;if(at||JSON.stringify(g)!==JSON.stringify(S.get('vboard',null)))S.set('vboardAt',at||Date.now());S.set('vboard',clone(g));if(cv==='flap')flap.set(g)}
+// fresh: no key and no virtual board yet, e.g. someone arriving at #flap from a link
+const fresh=()=>!key()&&!virtual();
+const FLAP_DEMO=()=>[rainbow(0),textRow('NO BOARD NEEDED'),rainbow(3)];
 function flapStatus(){const g=flap.grid;
-  $('flapStat').textContent=!flapOn()?'The mirror is off, so this board stays blank.':isBlank(g)?'The board is blank. Send something from Home or Board and it flips in here.':(t=>t?`Showing “${t}”, sent ${ago(S.get('vboardAt',Date.now()))}.`:`Showing colour tiles, sent ${ago(S.get('vboardAt',Date.now()))}.`)(g.map(r=>r.map(c=>Flap.CHAR[c]||' ').join('').trim().replace(/\s+/g,' ')).filter(Boolean).join(' / '))}
+  $('flapStat').textContent=fresh()?'This is a preview. Start the virtual board and everything you send from Note flips here.':!flapOn()?'The mirror is off, so this board stays blank.':isBlank(g)?'The board is blank. Send something from Home or Board and it flips in here.':(t=>t?`Showing “${t}”, sent ${ago(S.get('vboardAt',Date.now()))}.`:`Showing colour tiles, sent ${ago(S.get('vboardAt',Date.now()))}.`)(g.map(r=>r.map(c=>Flap.CHAR[c]||' ').join('').trim().replace(/\s+/g,' ')).filter(Boolean).join(' / '))}
 function drawFlapMode(){const on=flapOn();
-  $('flapMirror').hidden=!(key()&&!mirrorOn());$('flapShareWrap').hidden=!on;$('flapReplay').disabled=!on;
-  $('flapLede').textContent=virtual()?'Everything you send lands on this board. Open the display to put it full screen on a TV or tablet.':mirrorOn()?'A live copy of your Note. Whatever this panel sends to or reads from your board flips here too.':'A virtual split-flap board for a TV, a shared link or a video.';
-  flapCv.style.opacity=on?'':'.5'}
-onEnter.flap=()=>{drawFlapMode();flap.set(flapOn()?flapGrid():blank());flapStatus()};
+  $('flapStart').hidden=!fresh();$('flapMirror').hidden=!(key()&&!mirrorOn());$('flapShareWrap').hidden=!on;$('flapReplay').disabled=!on;
+  $('flapLede').textContent=fresh()?'A split-flap board on your screen, for when you don\'t have a Vestaboard. Put it on a TV, share a message as a link, or save the flip as a video.':virtual()?'Everything you send lands on this board. Open the display to put it full screen on a TV or tablet.':mirrorOn()?'A live copy of your Note. Whatever this panel sends to or reads from your board flips here too.':'A virtual split-flap board for a TV, a shared link or a video.';
+  flapCv.style.opacity=on||fresh()?'':'.5'}
+onEnter.flap=()=>{drawFlapMode();flap.set(flapOn()?flapGrid():fresh()?FLAP_DEMO():blank());flapStatus()};
+$('flapStartBtn').onclick=()=>$('useVirtual').click();
 $('flapReplay').onclick=()=>{flap.set(blank(),{instant:true});setTimeout(()=>flap.set(flapGrid()),180)};
 function drawSound(){$('flapSound').setAttribute('aria-pressed',flapSound);$('flapSound').lastChild.textContent=flapSound?'Sound on':'Sound off'}
 $('flapSound').onclick=()=>{flapSound=!flapSound;S.set('flapSound',flapSound);flap.setSound(flapSound);drawSound();if(flapSound&&!reduceMotion){flap.set(blank(),{instant:true});setTimeout(()=>flap.set(flapGrid()),120)}};
