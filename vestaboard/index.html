@@ -964,7 +964,7 @@ async function post(g){if(virtual())return 'virtual';if(!key())throw new Error('
 function send(g,label='Your board',opts={}){pending={g:clone(g),label,quiet:!!opts.quiet};schedule();updSendUI()}
 function schedule(){clearTimeout(qTimer);const wait=Math.max(0,lastSend+GAP()-Date.now());if(pending&&wait>0)$('qStat').textContent=`“${pending.label}” is queued. The board takes one message every 15 seconds.`;qTimer=setTimeout(flush,wait)}
 async function flush(){if(!pending||sending)return;const {g,label,quiet}=pending;pending=null;lastSend=Date.now();sending=true;$('qStat').textContent=`Sending “${label}”…`;
-  try{await post(g);setConn(virtual()?'virt':true);toFlap(g);onBoard=clone(g);onBoardAt=Date.now();addHist(g,label);drawNow();$('qStat').textContent=`“${label}” went up at ${fmtTime(new Date())}.`;if(!quiet)toast(`On the board: ${label}`)}
+  try{await post(g);setConn(virtual()?'virt':true);toFlap(g,Date.now());onBoard=clone(g);onBoardAt=Date.now();addHist(g,label);drawNow();$('qStat').textContent=`“${label}” went up at ${fmtTime(new Date())}.`;if(!quiet)toast(`On the board: ${label}`)}
   catch(e){const m=why(e,'send');setConn(false,m);$('qStat').textContent=m;toast(m,'err')}
   finally{sending=false;if(pending)schedule();updSendUI()}}
 function updSendUI(){const gap=GAP(),wait=Math.max(0,lastSend+gap-Date.now());$('sendLab').textContent=pending?(wait>0?`Queued · ${Math.ceil(wait/1000)}s`:'Sending…'):(sending?'Sending…':'Send to board');$('sendBtn').style.setProperty('--cd',gap?(wait/gap).toFixed(3):'0')}
@@ -974,7 +974,7 @@ async function readBoard(opts={}){
   if(virtual()){const l=S.get('vboard',null)||blank();onBoard=l;onBoardAt=S.get('vboardAt',0)||Date.now();setConn('virt');drawNow();if(opts.load){setDraft(l);if(!opts.silent)toast('Loaded what the virtual board is showing')}return l}
   if(!key()){setConn(false,'No key yet');$('nowMeta').textContent='Not connected yet';return null}
   try{const r=await fetch(API,{headers:{'X-Vestaboard-Read-Write-Key':key()}});if(!r.ok)throw new Error(r.status+'');const j=await r.json();let l=j.currentMessage.layout;if(typeof l==='string')l=JSON.parse(l);
-    onBoard=l;onBoardAt=j.currentMessage.appeared||Date.now();setConn(true);toFlap(l);drawNow();if(opts.load){setDraft(l);if(!opts.silent)toast('Loaded what the board is showing')}return l}
+    onBoard=l;onBoardAt=j.currentMessage.appeared||Date.now();setConn(true);toFlap(l,onBoardAt);drawNow();if(opts.load){setDraft(l);if(!opts.silent)toast('Loaded what the board is showing')}return l}
   catch(e){const m=why(e,'read the board');setConn(false,m);$('nowMeta').textContent='Not connected';if(!opts.silent)toast(m,'err');return null}}
 function drawNow(){if(!onBoard)return;mini($('nowMini'),onBoard);$('nowMeta').textContent=`Updated ${ago(onBoardAt)}`;if(cv==='home')drawHome()}
 $('nowBox').onclick=()=>{if(onBoard){setDraft(onBoard);toast('Loaded the board into the editor')}else readBoard({load:true})};
@@ -1431,7 +1431,8 @@ const flap=new Flap(flapCv,{finish:settings.finish,
 const flapOn=()=>virtual()||mirrorOn();
 const flapGrid=()=>S.get('vboard',null)||blank();
 const isBlank=g=>g.every(r=>r.every(c=>!c));
-function toFlap(g){if(!flapOn()||!g)return;S.set('vboard',clone(g));S.set('vboardAt',Date.now());if(cv==='flap')flap.set(g)}
+// at: when the message went up. Reading the same board again keeps the time it was sent.
+function toFlap(g,at){if(!flapOn()||!g)return;if(at||JSON.stringify(g)!==JSON.stringify(S.get('vboard',null)))S.set('vboardAt',at||Date.now());S.set('vboard',clone(g));if(cv==='flap')flap.set(g)}
 function flapStatus(){const g=flap.grid;
   $('flapStat').textContent=!flapOn()?'The mirror is off, so this board stays blank.':isBlank(g)?'The board is blank. Send something from Home or Board and it flips in here.':(t=>t?`Showing “${t}”, sent ${ago(S.get('vboardAt',Date.now()))}.`:`Showing colour tiles, sent ${ago(S.get('vboardAt',Date.now()))}.`)(g.map(r=>r.map(c=>Flap.CHAR[c]||' ').join('').trim().replace(/\s+/g,' ')).filter(Boolean).join(' / '))}
 function drawFlapMode(){const on=flapOn();
@@ -1460,7 +1461,7 @@ $('flapVideo').onclick=async()=>{const b=$('flapVideo'),lab=b.querySelector('b')
   try{const v=await Flap.record(flapGrid(),{finish:settings.finish,sound:flapSound});download(v,`flap-${dayKey()}.${/mp4/.test(v.type)?'mp4':'webm'}`);toast('Video saved')}
   catch(e){toast("Couldn't record the video: "+(e.message||e),'err')}
   finally{b.disabled=false;lab.textContent='Record a video';flapStatus()}};
-function mirror(on){S.set('mirror',on);if(on&&onBoard)toFlap(onBoard);drawSetup();if(cv==='flap')onEnter.flap()}
+function mirror(on){S.set('mirror',on);if(on&&onBoard)toFlap(onBoard,onBoardAt);drawSetup();if(cv==='flap')onEnter.flap()}
 $('setMirror').onchange=()=>{mirror($('setMirror').checked);toast($('setMirror').checked?'Mirror on. Flap shows what your Note shows.':'Mirror off')};
 $('flapMirrorOn').onclick=()=>{mirror(true);toast('Mirror on. Flap shows what your Note shows.')};
 $('useVirtual').onclick=()=>{S.set('board','virtual');drawSetup();drawTabbar();readBoard({silent:true});go('flap');setTimeout(()=>show([rainbow(0),textRow('HELLO'),rainbow(3)],'Hello'),450)};
