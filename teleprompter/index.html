@@ -579,7 +579,7 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
     <div class="spacer"></div>
     <p class="hint">Write <code>[cue]</code> for directions, <code># Title</code> for sections, <code>*word*</code> for stress, <code>↗</code> <code>↘</code> for rising and falling tone, <code>/</code> for a breath, and <code>word{how to say it}</code> for pronunciation.</p>
     <button class="btn wide" id="cadenceBtn" style="min-height:44px" title="See how you delivered this script, written out like music"><svg class="i"><use href="#i-cadence"/></svg>Open Cadence</button>
-    <button class="btn wide" id="practiceBtn" style="min-height:44px"><svg class="i"><use href="#i-target"/></svg>Practise and get a score</button>
+    <button class="btn wide" id="practiceBtn" style="min-height:44px"><svg class="i"><use href="#i-target"/></svg>Practice and get a score</button>
     <button class="btn go wide" id="startBtn" style="min-height:52px;font-size:17px"><svg class="i"><use href="#i-play"/></svg>Start prompter</button>
   </aside>
 </div>
@@ -725,7 +725,7 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
       </section>
       <section>
         <h3>More</h3>
-        <button class="btn sm" id="practiceBtn2" style="justify-self:start"><svg class="i"><use href="#i-target"/></svg>Practise and get a score</button>
+        <button class="btn sm" id="practiceBtn2" style="justify-self:start"><svg class="i"><use href="#i-target"/></svg>Practice and get a score</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn sm" id="remoteHostBtn"><svg class="i"><use href="#i-remote"/></svg>Phone remote</button>
           <button class="btn sm" id="floatBtn2"><svg class="i"><use href="#i-float"/></svg>Float window</button>
@@ -1043,7 +1043,7 @@ $('edMenuBtn').onclick=e=>popMenu(e.currentTarget,[
   {icon:'target',label:'Target length…',fn:targetDialog},
   {icon:'clock',label:'Air time…',fn:airDialog},
   {icon:'say',label:'Pronunciation guide',fn:showPronGuide},
-  {icon:'mic',label:'Practise and get a score',fn:()=>practiceStart()},
+  {icon:'mic',label:'Practice and get a score',fn:()=>practiceStart()},
   {icon:'share',label:'Share link…',fn:shareDialog},
   {icon:'export',label:'Download as text',fn:()=>download(`${(cur().title||'script').replace(/[^\w\- ]+/g,'')}.txt`,new Blob([cur().body],{type:'text/plain'}))},
   {icon:'copy',label:'Duplicate',fn:()=>{const s=cur(),t=s.target;newScript(s.body,(s.title||'Untitled')+' copy');if(t){cur().target=t;touched();updateStats()}}},
@@ -1692,7 +1692,7 @@ $('wrapClose').onclick=()=>{$('wrapCard').hidden=true;closePrompter()};
 $('wrapStopRec').onclick=()=>{recStop();$('wrapAgain').focus();$('wrapStopRec').hidden=true};
 
 function setMode(m){if(m===S.mode&&!P.forceGate)return;if(m==='voice'&&!SR){toast(voiceUnsupportedMsg());return}
-  if(PR.on&&m!=='voice'){toast('Practice scores what you say, so it needs voice tracking. Press Score to finish practising first.');return}
+  if(PR.on&&m!=='voice'){toast('Practice scores what you say, so it needs voice tracking. Press Score to finish practicing first.');return}
   const was=P.run||!!countTimer;if(was)stopRun();if(P.forceGate){P.forceGate=false;gateStop()}P.fellBack=false;V.fatal=false;$('retryVoice').hidden=true;S.mode=m;saveS();applyStage();syncModeButtons();updateStats();if(P.open&&was)startRun();
   toast(m==='voice'?'Voice tracking: the script follows you as you speak':`Pace: ${S.wpm} words per minute`)}
 document.querySelector('.dseg').addEventListener('click',e=>{const b=e.target.closest('[data-pmode]');if(b)setMode(b.dataset.pmode)});
@@ -2142,7 +2142,7 @@ function showResults(){
   if(!r)return;
   if(r.failed){toast('Couldn\'t score this practice. It may be too long to score on this device.');return}
   if(r.empty){openDlg(`<h2>Not enough to score</h2><p class="meta" style="margin:0">Cue didn't hear enough of the script to score it. Read a few sentences aloud with voice tracking on, then press Score.</p>
-    <div class="acts"><button class="btn" onclick="this.closest('dialog').close()">Close</button><button class="btn pri" id="prAgain">Practise again</button></div>`);$('prAgain').onclick=()=>{$('dlg').close();practiceStart()};return}
+    <div class="acts"><button class="btn" onclick="this.closest('dialog').close()">Close</button><button class="btn pri" id="prAgain">Practice again</button></div>`);$('prAgain').onclick=()=>{$('dlg').close();practiceStart()};return}
   const hist=store.get('practice.'+sid,[]);hist.push({at:Date.now(),score:r.score,dur:Math.round(r.dur),wpm:r.wpm,skip:r.skip,sub:r.sub,added:r.added,fillers:r.fillers,part:(r.end-r.a0)/r.total});
   store.set('practice.'+sid,hist.slice(-30));
   const prev=hist.length>1?hist[hist.length-2].score:null,tg=cur().target;
@@ -2171,7 +2171,7 @@ function showResults(){
     ${r.secs.length>1?`<ul class="rsecs">${r.secs.map(x=>`<li><span>${esc(x.title)}</span><b>${x.acc==null?'–':x.acc+'%'}</b><span class="meta">${x.dur!=null?fmtClock(x.dur):''}</span></li>`).join('')}</ul>`:''}
     <div class="rscript">${body}</div>
     <p class="meta" style="margin:0">Struck-through words were skipped. Words with a wavy underline were said differently (what Cue heard is in brackets beside them), and <span style="color:var(--tone);font-style:italic">+ blue</span> words were added. Faded words weren't heard because speech recognition was restarting; they don't count against you. Speech recognition can mishear, so treat single-word differences as approximate.</p>
-    <div class="acts"><button class="btn" id="prClose">Done</button><button class="btn pri" id="prAgain">${icon('restart')}Practise again</button></div>`,'wide');
+    <div class="acts"><button class="btn" id="prClose">Done</button><button class="btn pri" id="prAgain">${icon('restart')}Practice again</button></div>`,'wide');
   $('prClose').onclick=()=>$('dlg').close();$('prAgain').onclick=()=>{$('dlg').close();practiceStart()};
 }
 
