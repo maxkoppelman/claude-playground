@@ -373,7 +373,7 @@ function introStaff(){return `<svg class="cad-introsvg" viewBox="0 0 320 70" ari
   <path d="M156 32a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0Z M158.8 34 Q162 33.8 164.6 29.4 L160.6 46" style="fill:var(--cad-ink);stroke:var(--cad-ink)" stroke-width="1.4"/>
   <path d="M180 36 C196 28 210 26 226 30 S256 44 270 38 L312 22" style="fill:none;stroke:var(--cad-ink)" stroke-width="2" stroke-linecap="round"/>
   <path d="M60 4 L70 7.5 L60 11" style="fill:none;stroke:var(--cad-cue)" stroke-width="1.7" stroke-linecap="round"/>
-  <path d="M302 9 l8 -8 m-4 0 h4 v4" style="fill:none;stroke:var(--cad-tone)" stroke-width="1.7" stroke-linecap="round"/></svg>`}
+  <path d="M302 9 l8 -8 m-4 0 h4 v4" style="fill:none;stroke:var(--cad-rise)" stroke-width="1.7" stroke-linecap="round"/></svg>`}
 
 /* ---------------- summary in plain sentences ---------------- */
 function quote(ws,n=5){const a=ws.slice(0,n).map(w=>w.text).join(' ').replace(/[,;:]$/,'');return `“${esc(a)}${ws.length>n?'…':''}”`}
@@ -447,7 +447,7 @@ function exportCSV(kind){const csv=kind==='words'?A.wordsCSV(VW.take,VW.d):A.fra
 async function exportPNG(){
   if(document.fonts)await document.fonts.ready;
   const L=layoutFor(1400),cs=getComputedStyle(VW.el),get=k=>cs.getPropertyValue('--cad-'+k).trim();
-  const colors={ink:get('ink'),mute:get('mute'),cue:get('cue'),tone:get('tone'),cmp:get('cmp'),bg:get('bg')};
+  const colors={ink:get('ink'),mute:get('mute'),cue:get('cue'),tone:get('tone'),rise:get('rise'),fall:get('fall'),cmp:get('cmp'),bg:get('bg')};
   const head=84,pad=36,scale=2,W=L.width+pad*2,H=L.height+head+pad;
   const c=document.createElement('canvas');c.width=W*scale;c.height=H*scale;const g=c.getContext('2d');g.scale(scale,scale);
   g.fillStyle=colors.bg;g.fillRect(0,0,W,H);
