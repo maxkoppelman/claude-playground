@@ -25,12 +25,12 @@
    TYPE: Atkinson Hyperlegible Next for the words you read (built for legibility at distance),
          Schibsted Grotesk for the controls around them. */
 :root{color-scheme:light dark;
-  --bg:#EEF0F3;--s1:#FFFFFF;--s2:#E3E6EB;--s3:#D7DBE1;--line:#D5D9E0;--ink:#121418;--mute:#5B6270;--cue:#A35800;--tone:#0A6BC2;
+  --bg:#EEF0F3;--s1:#FFFFFF;--s2:#E3E6EB;--s3:#D7DBE1;--line:#D5D9E0;--field:#7C8491;--ink:#121418;--mute:#5B6270;--cue:#A35800;--tone:#0A6BC2;
   --tally:#FF3B2F;--ok:#30D158;
   --ui:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
   --rd:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
   --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
-@media (prefers-color-scheme:dark){:root{--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA}}
+@media (prefers-color-scheme:dark){:root{--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--field:#68717E;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA}}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -52,7 +52,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .btn.wide{width:100%}
 .ib{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:10px;border:0;background:transparent;color:inherit}
 .ib:hover{background:var(--s2)}
-input[type=search],input[type=text],select{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--s1);width:100%;font-size:16px}
+input[type=search],input[type=text],select{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--field);background:var(--s1);width:100%;font-size:16px}
 input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 .meta{color:var(--mute);font-size:13px}
 .seg{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:var(--s2)}
