@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Cadence measurement tests</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;margin:24px;max-width:900px;background:#131519;color:#ECEEF1}
+h1{font-size:20px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13.5px}
+td,th{padding:5px 8px;border-bottom:1px solid #2C3138;text-align:left;vertical-align:top}
+.pass{color:#30D158;font-weight:700}.fail{color:#FF3B2F;font-weight:700}
+#sum{font-size:17px;font-weight:600;margin:12px 0}
+</style>
+</head>
+<body>
+<h1>Cadence: pitch, pause and pace against generated audio</h1>
+<p>Every signal here is synthesised with known values, then measured by the same code Cadence uses while you read (the AudioWorklet), and when you load a file.</p>
+<div id="sum">Running…</div>
+<table><thead><tr><th>Test</th><th>Expected</th><th>Measured</th><th>Result</th></tr></thead><tbody id="out"></tbody></table>
+<script src="dsp.js"></script>
+<script src="analysis.js"></script>
+<script>
+'use strict';
+const D=CadenceDSP,A=CadenceAnalysis;
+const rows=[];let fails=0;
+function report(name,exp,got,ok){rows.push({name,exp,got,ok});if(!ok)fails++;
+  document.getElementById('out').insertAdjacentHTML('beforeend',`<tr><td>${name}</td><td>${exp}</td><td>${got}</td><td class="${ok?'pass':'fail'}">${ok?'pass':'FAIL'}</td></tr>`)}
+const cents=(a,b)=>1200*Math.log2(a/b);
+const median=a=>{const s=a.slice().sort((x,y)=>x-y);return s[s.length>>1]};
+let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
+const gauss=()=>{let u=0,v=0;while(!u)u=rnd();v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+
+/* A voice-like source: a glottal pulse train (harmonics falling at 12 dB/octave) through two formant resonators.
+   fFn(t) gives the pitch at time t; ampFn(t) the amplitude (0 for silence). */
+function formant(fs,f,bw){const r=Math.exp(-Math.PI*bw/fs),th=2*Math.PI*f/fs;return {a1:-2*r*Math.cos(th),a2:r*r,g:1-r,y1:0,y2:0}}
+function voice(fs,dur,fFn,ampFn,noiseDb=-70){
+  const n=Math.round(fs*dur),x=new Float32Array(n);let ph=0;const F1=formant(fs,650,110),F2=formant(fs,1500,140);
+  const nAmp=Math.pow(10,noiseDb/20);let lp=0;
+  for(let i=0;i<n;i++){const t=i/fs,f=fFn(t);ph+=f/fs;if(ph>=1)ph-=1;
+    // Rosenberg-like pulse: smooth rise and fall over 60% of the period, closed for the rest
+    const o=.6;let g=ph<o*.66?.5*(1-Math.cos(Math.PI*ph/(o*.66))):ph<o?Math.cos(Math.PI/2*(ph-o*.66)/(o*.34)):0;
+    const dg=g-lp;lp=g;   // differentiated glottal flow ≈ radiated pressure
+    let y=dg*40;
+    let y1=y-F1.a1*F1.y1-F1.a2*F1.y2;F1.y2=F1.y1;F1.y1=y1;
+    let y2=y-F2.a1*F2.y1-F2.a2*F2.y2;F2.y2=F2.y1;F2.y1=y2;
+    x[i]=(y1*F1.g+.5*y2*F2.g)*ampFn(t)+nAmp*gauss()}
+  let pk=0;for(const v of x)pk=Math.max(pk,Math.abs(v));const s=.5/pk;for(let i=0;i<n;i++)x[i]*=s;
+  return x}
+function to16k(x,fs){const r=new D.Resampler(fs);const parts=[];for(let i=0;i<x.length;i+=128)parts.push(Float32Array.from(r.process(x.subarray(i,i+128))));
+  const n=parts.reduce((a,p)=>a+p.length,0),o=new Float32Array(n);let k=0;for(const p of parts){o.set(p,k);k+=p.length}return o}
+
+/* ---------- 1. steady pitch across the speaking range ---------- */
+function testPitch(){
+  for(const fs of [48000,44100])for(const f of [75,98,130,175,220,294,392]){
+    const x=voice(fs,1.2,()=>f,()=>1),r=D.analyze(to16k(x,fs));
+    const v=Array.from(r.f0).slice(5,-5).filter(v=>v>0),voicedPct=v.length/(r.f0.length-10)*100;
+    const err=v.length?cents(median(v),f):NaN,worst=v.length?Math.max(...v.map(y=>Math.abs(cents(y,f)))):NaN;
+    report(`Steady ${f} Hz voice at ${fs/1000} kHz`,`${f} Hz; median within 10 cents; every voiced frame within 50 cents`,`${v.length?median(v).toFixed(2):'–'} Hz (${err.toFixed(1)} cents), worst ${worst.toFixed(0)} cents, ${voicedPct.toFixed(0)}% voiced`,Math.abs(err)<10&&worst<50&&voicedPct>95)}
+}
+/* ---------- 2. noise and a glide ---------- */
+function testNoiseAndGlide(){
+  const fs=48000;
+  {const f=150,x=voice(fs,1.5,()=>f,()=>1,-26),r=D.analyze(to16k(x,fs));   // about 20 dB SNR
+    const v=Array.from(r.f0).filter(v=>v>0),err=cents(median(v),f),vp=v.length/r.f0.length*100;
+    report('150 Hz voice with noise about 20 dB down','within 15 cents, mostly voiced',`${median(v).toFixed(2)} Hz (${err.toFixed(1)} cents), ${vp.toFixed(0)}% voiced`,Math.abs(err)<15&&vp>80)}
+  {const x=voice(fs,2,t=>120*Math.pow(2,t/2),()=>1),r=D.analyze(to16k(x,fs));   // one octave in 2 s
+    const errs=[];r.f0.forEach((v,i)=>{const t=D.FRAME_T0+i*D.FRAME_DT;if(v>0&&t>.1&&t<1.9)errs.push(Math.abs(cents(v,120*Math.pow(2,t/2))))});
+    const me=median(errs);report('Glide from 120 to 240 Hz over 2 s','median error under 15 cents',`median ${me.toFixed(1)} cents, worst ${Math.max(...errs).toFixed(0)}`,me<15)}
+  {const x=new Float32Array(48000);for(let i=0;i<x.length;i++)x[i]=.05*gauss();const r=D.analyze(to16k(x,fs));
+    const vp=Array.from(r.f0).filter(v=>v>0).length/r.f0.length*100;report('White noise only','no pitch',`${vp.toFixed(1)}% frames voiced`,vp<3)}
+}
+/* ---------- 3. rests and pace from a synthetic delivery ----------
+   Phrases of words; each word is 1–3 syllables of 0.16 s voiced sound with 0.04 s dips between them.
+   Phrases are separated by silences of known length. */
+function buildDelivery(spec,fs){
+  // spec: [{words:[syllables...], rest:seconds after}]
+  const ev=[],spans=[];let t=.6;const words=[];
+  for(const ph of spec){const p0=t;for(const syl of ph.words){const w0=t;for(let s=0;s<syl;s++){ev.push([t,t+.16]);t+=.2}words.push({t0:w0,t1:t-.04,syl});}
+    t-=.04;spans.push([p0,t]);t+=ph.rest}
+  const dur=t+.4;
+  // inside a phrase the 40 ms dips between syllables and words fall to −22 dB, never to silence
+  const amp=tt=>{for(const [a,b] of ev)if(tt>=a&&tt<b)return Math.max(.08,Math.min(1,(tt-a)/.012,(b-tt)/.012));
+    for(const [a,b] of spans)if(tt>=a&&tt<b)return .08;return 0};
+  const x=voice(fs,dur,tt=>140+25*Math.sin(tt*2.1),amp,-62);
+  return {x,dur,words}}
+function testRestsAndPace(){
+  const fs=48000;
+  const rests=[.3,.5,.8,1.2,2.0,.4,.6];
+  const spec=rests.map((r,i)=>({words:[1,2,1,3,1,2,1,1].slice(0,5+(i%4)),rest:r}));spec[spec.length-1].rest=0;
+  const {x,dur,words}=buildDelivery(spec,fs);
+  const r=D.analyze(to16k(x,fs)),f0=A.cleanPitch(r.f0),sm=A.speechMask(r.db,f0),segs=A.segmentsFrom(sm.mask),found=A.restsFrom(segs);
+  const want=rests.slice(0,-1);
+  report('Number of rests',`${want.length}`,`${found.length}`,found.length===want.length);
+  const errs=want.map((w,i)=>found[i]?found[i].d-w:NaN);
+  report('Rest lengths (0.3 to 2.0 s)','each within 30 ms',`${want.map((w,i)=>`${w.toFixed(1)}→${found[i]?found[i].d.toFixed(3):'–'}`).join(', ')}`,errs.every(e=>Math.abs(e)<.03));
+  const syllableDips=segs.length===want.length+1;
+  report('Short dips inside words are not rests','0 extra rests from 40 ms dips',`${segs.length-(want.length+1)} extra`,syllableDips);
+  // words for alignment: bound=2 at the end of each phrase (like a full stop), none elsewhere
+  let k=0;const W=[];spec.forEach(ph=>ph.words.forEach((s,i)=>{W.push({text:'w'+k,syl:s,bound:i===ph.words.length-1?2:0});k++}));
+  const trueWpm=words.length/(words[words.length-1].t1-words[0].t0)*60;
+  const check=(label,al)=>{const t0=Array.from(al.t0);const placed=t0.filter(Number.isFinite).length;
+    const wpm=placed/(al.t1[al.t1.length-1]-al.t0[0])*60;
+    const on=t0.map((t,i)=>Math.abs(t-words[i].t0));const med=median(on);
+    const segOK=W.every((w,i)=>al.seg[i]===segIndexOf(i));
+    report(`Pace, ${label}`,`${trueWpm.toFixed(1)} wpm (within 3%)`,`${wpm.toFixed(1)} wpm (${((wpm/trueWpm-1)*100).toFixed(1)}%)`,Math.abs(wpm/trueWpm-1)<.03);
+    report(`Word timing, ${label}`,'every word in the right phrase; median onset error under 80 ms',`${segOK?'all phrases right':'phrase errors'}; median ${(med*1000).toFixed(0)} ms, worst ${(Math.max(...on)*1000).toFixed(0)} ms`,segOK&&med<.08)};
+  const segIndexOf=i=>{let c=0;for(let p=0;p<spec.length;p++){c+=spec[p].words.length;if(i<c)return p}return -1};
+  check('no voice timings (approximate)',A.alignWords(W,segs,null));
+  const ends=words.map(w=>w.t1+.7+(rnd()-.5)*.4);   // Cue sees each word 0.5–0.9 s late
+  const al=A.alignWords(W,segs,{ends,kind:'voice'});check('with voice-following timings',al);
+  report('Recognition lag estimate','about 0.7 s',`${al.lag} s`,Math.abs(al.lag-.7)<=.25);
+  // pace curve sanity: steady delivery should sit near the true rate in the middle
+  const d=A.derive({dur,f0:r.f0,db:r.db,words:W.map((w,i)=>({...w,em:false})),wt0:al.t0,wt1:al.t1,marks:[],fillers:[],runTime:dur});
+  const F=A.facts({runTime:dur},d);
+  report('Summary: average pace',`${trueWpm.toFixed(0)} wpm`,`${F.avg.toFixed(1)} wpm`,Math.abs(F.avg/trueWpm-1)<.03);
+  report('Summary: longest rest','2.0 s',`${F.longest.d.toFixed(2)} s`,Math.abs(F.longest.d-2)<.03);
+  const longestRun=Math.max(...spec.map(p=>p.words.reduce((a,s)=>a+s,0)*.2-.04));
+  report('Summary: longest run without a pause',`${longestRun.toFixed(2)} s`,`${F.run.d.toFixed(2)} s`,Math.abs(F.run.d-longestRun)<.04);
+  // live strip pace: syllable nuclei counted in the last 10 s, against the syllables actually there
+  {const n=r.f0.length,m=500,a=n-m,tA=A.ft(a+6),tB=A.ft(n-7);let want=0;
+    for(const w of words)for(let s2=0;s2<w.syl;s2++){const c=w.t0+s2*.2+.08;if(c>=tA&&c<=tB)want++}
+    const lr=A.liveRate(r.f0,r.db,n,m);
+    report('Live strip: syllables in the last 10 s',`${want} (within 10%)`,lr?`${lr.syl}, shown as ≈${Math.round(lr.wpm)} wpm`:'none',!!lr&&Math.abs(lr.syl/want-1)<=.1)}
+  return {x,fs}
+}
+/* ---------- 4. script checks: a stressed word, a rise, a fall, a breath ---------- */
+function testChecks(){
+  const fs=48000;const ev=[];let t=.5;const W=[];
+  // 10 words of one syllable, 0.25 s each; word 3 is stressed (+4 semitones); word 6 ends rising; word 9 ends falling; breath after word 4
+  const pitch=[];for(let i=0;i<10;i++){const a=t;ev.push([a,a+.22]);W.push({text:'w'+i,syl:1,bound:i===9?2:0,em:i===2,t0:a,t1:a+.22});t+=.25;if(i===3)t+=.35}
+  const f=tt=>{for(let i=0;i<10;i++){const w=W[i];if(tt>=w.t0-.01&&tt<w.t1+.02){const u=(tt-w.t0)/(w.t1-w.t0);
+      if(i===2)return 140*Math.pow(2,4/12);if(i===5)return 140*Math.pow(2,(u>.4?(u-.4)/.6*4:0)/12);if(i===8)return 140*Math.pow(2,-(u>.4?(u-.4)/.6*4:0)/12);return 140}}return 140};
+  const amp=tt=>{for(const [a,b] of ev)if(tt>=a&&tt<b)return Math.min(1,(tt-a)/.01,(b-tt)/.01);return 0};
+  const x=voice(fs,t+.5,f,amp,-62),r=D.analyze(to16k(x,fs));
+  const marks=[{after:5,kind:'up'},{after:8,kind:'down'},{after:3,kind:'breath'},{after:6,kind:'breath'}];
+  const d=A.derive({dur:t+.5,f0:r.f0,db:r.db,words:W,wt0:W.map(w=>w.t0),wt1:W.map(w=>w.t1),marks,fillers:[]});
+  const by=(k,kind)=>d.checks.find(c=>c.k===k&&c.kind===kind);
+  report('Stressed word 4 semitones higher','matched',`${by(2,'stress').ok?'matched':'missed'} (${by(2,'stress').how})`,by(2,'stress').ok===true);
+  report('Rise marked and delivered','matched',`${by(5,'up').how}`,by(5,'up').ok===true);
+  report('Fall marked and delivered','matched',`${by(8,'down').how}`,by(8,'down').ok===true);
+  report('Breath marked, 0.38 s pause taken','matched',`${by(3,'breath').how}`,by(3,'breath').ok===true);
+  report('Breath marked, no pause taken','missed',`${by(6,'breath').how}`,by(6,'breath').ok===false);
+}
+/* ---------- 5. the real AudioWorklet, through an OfflineAudioContext ---------- */
+async function testWorklet(x,fs){
+  const ctx=new OfflineAudioContext(1,x.length,fs);
+  await ctx.audioWorklet.addModule('dsp.js');await ctx.audioWorklet.addModule('worklet.js');
+  const buf=ctx.createBuffer(1,x.length,fs);buf.copyToChannel(x,0);
+  const src=ctx.createBufferSource();src.buffer=buf;const node=new AudioWorkletNode(ctx,'cadence-capture');
+  const got=[];let pcmN=0;node.port.onmessage=e=>{if(e.data.done)return;got.push(e.data);pcmN+=e.data.pcm.length};
+  src.connect(node);node.connect(ctx.destination);src.start();
+  await ctx.startRendering();node.port.postMessage('stop');await new Promise(r=>setTimeout(r,400));
+  const fr=[];got.forEach(m=>{for(let i=0;i<m.frames.length;i+=3)fr.push(m.frames[i])});
+  const direct=D.analyze(to16k(x,fs)).f0;
+  const n=Math.min(fr.length,direct.length);let same=0;for(let i=0;i<n;i++)if(Math.abs(fr[i]-direct[i])<.01*(direct[i]||1))same++;
+  report('AudioWorklet gives the same frames as direct analysis',`${direct.length} frames, identical`,`${fr.length} frames, ${(same/n*100).toFixed(1)}% identical`,Math.abs(fr.length-direct.length)<=2&&same/n>.99);
+  report('AudioWorklet keeps 16 kHz audio for playback',`${Math.round(x.length/fs*16000)} samples`,`${pcmN}`,Math.abs(pcmN-x.length/fs*16000)<200);
+  const firstFrame=got.length?got[0].first:NaN;report('Frame numbering starts at 0','0',String(firstFrame),firstFrame===0);
+}
+/* ---------- 6. a loaded audio file (WAV at 44.1 kHz), decoded and resampled the way Cadence does it ---------- */
+function wav(x,fs){const b=new ArrayBuffer(44+x.length*2),v=new DataView(b);const s=(o,str)=>{for(let i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i))};
+  s(0,'RIFF');v.setUint32(4,36+x.length*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,fs,true);v.setUint32(28,fs*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,x.length*2,true);
+  for(let i=0;i<x.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*32767,true);return b}
+async function testFile(){
+  const fs=44100,f=196,x=voice(fs,2,()=>f,t=>t>.5&&t<1.5?1:0,-65);
+  const ac=new (window.AudioContext||window.webkitAudioContext)();
+  const buf=await ac.decodeAudioData(wav(x,fs));ac.close();
+  const off=new OfflineAudioContext(1,Math.ceil(buf.duration*16000),16000);const s=off.createBufferSource();s.buffer=buf;s.connect(off.destination);s.start();
+  const pcm=(await off.startRendering()).getChannelData(0),r=D.analyze(pcm);
+  const v=Array.from(r.f0).filter(v=>v>0);const err=cents(median(v),f);
+  const sm=A.speechMask(r.db,A.cleanPitch(r.f0)),segs=A.segmentsFrom(sm.mask);
+  report('Audio file: 196 Hz tone from 0.5 to 1.5 s','196 Hz; speech 0.50–1.50 s',`${median(v).toFixed(2)} Hz (${err.toFixed(1)} cents); speech ${segs.map(s=>s.t0.toFixed(2)+'–'+s.t1.toFixed(2)).join(', ')}`,Math.abs(err)<10&&segs.length===1&&Math.abs(segs[0].t0-.5)<.03&&Math.abs(segs[0].t1-1.5)<.03)}
+/* ---------- 7. syllable counts ---------- */
+function testSyl(){const cases={hello:2,teleprompter:4,the:1,breathe:1,rehearsal:3,minute:2,words:1,delivery:4,'2024':6};let ok=0;const got=[];
+  for(const [w,n] of Object.entries(cases)){const s=A.syllables(w);got.push(`${w} ${s}`);if(Math.abs(s-n)<=(w==='2024'?2:0))ok++}
+  report('Syllable estimate (spreads words across a phrase)','8 of 9 exact or better',`${ok}/9: ${got.join(', ')}`,ok>=8)}
+
+(async()=>{
+  const t=performance.now();
+  try{testPitch();testNoiseAndGlide();const {x,fs}=testRestsAndPace();testChecks();testSyl();await testWorklet(x,fs);await testFile()}
+  catch(e){report('Test harness','no errors',String(e&&e.stack||e),false)}
+  const s=document.getElementById('sum');s.textContent=`${rows.length-fails} of ${rows.length} passed in ${((performance.now()-t)/1000).toFixed(1)} s`;s.className=fails?'fail':'pass';
+  window.CADENCE_TEST={rows,fails};
+})();
+</script>
+</body>
+</html>
