@@ -28,13 +28,16 @@
 :root{color-scheme:light dark;
   --bg:#EEF0F3;--s1:#FFFFFF;--s2:#E3E6EB;--s3:#D7DBE1;--line:#D5D9E0;--field:#7C8491;--ink:#121418;--mute:#5B6270;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8;
   --tally:#FF3B2F;--tally-fill:#D92D20;--ok:#30D158;
+  /* a11y: --tally-ink is the tally red as text on the workspace surfaces (4.5:1) */
+  --tally-ink:#D0281C;
   --ui:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
   --rd:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
   --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 /* appearance: follows the device unless the person picks Light or Dark (data-ui on <html>) */
-@media (prefers-color-scheme:dark){:root:not([data-ui=light]){--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--field:#68717E;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}}
-:root[data-ui=dark]{color-scheme:dark;--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--field:#68717E;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}
+@media (prefers-color-scheme:dark){:root:not([data-ui=light]){--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--field:#68717E;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF;--tally-ink:#FF3B2F}}
+:root[data-ui=dark]{color-scheme:dark;--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--field:#68717E;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF;--tally-ink:#FF3B2F}
 :root[data-ui=light]{color-scheme:light}
+.sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -61,7 +64,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 .meta{color:var(--mute);font-size:13px}
 .seg{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:var(--s2)}
 .seg button{min-height:34px;padding:0 10px;white-space:nowrap;border:0;border-radius:8px;background:transparent;color:var(--mute);font-weight:500;display:inline-flex;gap:6px;align-items:center;justify-content:center;flex:1}
-.seg button[aria-pressed=true]{background:var(--s1);color:var(--ink);box-shadow:0 1px 2px #0003}
+.seg button[aria-pressed=true]{background:var(--s1);color:var(--ink);box-shadow:0 1px 2px #0003;font-weight:600}
 .seg svg.i{width:17px;height:17px}
 
 /* ---------- workspace ---------- */
@@ -95,6 +98,7 @@ input.title:hover{background:var(--s2)}input.title:focus{background:var(--s2)}
   .tools .btn{padding:0 8px}.tools [data-ins=h] .lbl,.tools #importBtn .lbl{display:none}.tools [data-ins=h],.tools #importBtn{min-width:44px}}
 .tools svg.i{width:17px;height:17px}
 .edwrap{flex:1;position:relative;min-height:0}
+.edwrap:has(.body:focus){box-shadow:inset 3px 0 0 var(--cue)}
 .body,.hl{position:absolute;inset:0;margin:0;width:100%;height:100%;border:0;padding:22px max(22px,calc((100% - 70ch)/2)) 140px;font:19px/1.65 var(--rd);letter-spacing:0;tab-size:2;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;overflow-y:auto}
 .body{resize:none;background:transparent;outline:none;color:transparent;caret-color:var(--ink);z-index:1;scrollbar-width:none}
 .body::-webkit-scrollbar{display:none}
@@ -179,8 +183,7 @@ body[data-view=lib] .startbar{display:none}
 .menu{position:fixed;z-index:60;min-width:220px;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 40px #0005}
 .menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:9px 10px;border-radius:8px;text-align:left}
 .menu button:hover{background:var(--s2)}
-.menu button.danger{color:#D92D20}
-@media (prefers-color-scheme:dark){.menu button.danger{color:var(--tally)}}
+.menu button.danger{color:var(--tally-ink)}
 .menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
 dialog{border:1px solid var(--line);border-radius:18px;background:var(--s1);color:var(--ink);padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 40px);box-shadow:0 30px 80px #0007}
 dialog::backdrop{background:#000a;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
@@ -232,26 +235,27 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .keys dt{display:flex;gap:4px;justify-content:flex-end}
 .keys dd{margin:0;color:var(--mute)}
 kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radius:6px;border:1px solid var(--line);border-bottom-width:2px;display:inline-grid;place-items:center;background:var(--s2)}
-.toast{position:fixed;left:50%;bottom:calc(24px + var(--sab));transform:translate(-50%,20px);opacity:0;z-index:200;background:#23262c;color:#f3f4f6;border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px #0006;transition:.2s;pointer-events:none;max-width:calc(100vw - 24px);font-size:14.5px}
-.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--sab));transform:translate(-50%,20px);opacity:0;visibility:hidden;z-index:200;background:#23262c;color:#f3f4f6;border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px #0006;transition:.2s;pointer-events:none;max-width:calc(100vw - 24px);font-size:14.5px}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}
 .stage:not([hidden])~.toast{bottom:auto;top:calc(64px + var(--sat))}
 .toast button{border:0;background:#ffffff1f;color:#fff;border-radius:8px;padding:6px 10px;font-weight:600}
 
 /* ---------- prompter stage ---------- */
 .stage{color-scheme:dark;--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;
   --tone:#5AC8FA;--pron:#C4A2FF;position:fixed;inset:0;z-index:50;background:#000;color:#F4F2EC;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--ui);
-  --fs:56px;--lh:1.32;--rl:30%;--colw:88%;--txt:#F4F2EC;--dimtxt:#F4F2EC59;--bgc:#000}
-.stage[data-theme=paper]{--txt:#111;--bgc:#fff;--dimtxt:#11111166;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8}
-.stage[data-theme=amber]{--txt:#FFC24A;--bgc:#000;--dimtxt:#FFC24A66;--cue:#F4F2EC}
+  --fs:56px;--lh:1.32;--rl:30%;--colw:88%;--txt:#F4F2EC;--dimtxt:#F4F2EC66;--bgc:#000}   /* faded text keeps 3:1 (large text) */
+.stage[data-theme=paper]{--txt:#111;--bgc:#fff;--dimtxt:#11111180;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8}
+.stage[data-theme=amber]{--txt:#FFC24A;--bgc:#000;--dimtxt:#FFC24A73;--cue:#F4F2EC}
 .stage[data-theme=paper] .hud{background:linear-gradient(#ffffffe6,#fff0);color:#111}
 .stage[data-theme=paper] .dock{background:linear-gradient(#fff0,#ffffffcc 40%,#fff);color:#111}
 .stage[data-theme=paper] .sib,.stage[data-theme=paper] .dseg,.stage[data-theme=paper] .spd,.stage[data-theme=paper] .pill{background:#0000000f;color:#111}
 .stage[data-theme=paper] .spd button,.stage[data-theme=paper] .dseg button{color:#111}
 .stage[data-theme=paper] .dseg button[aria-pressed=true],.stage[data-theme=paper] .sib[aria-pressed=true]{background:#111;color:#fff}
 .stage[data-theme=paper] .prog{background:#0000001a}
-.stage.camon,.stage.bgvon{--txt:#F4F2EC;--dimtxt:#F4F2EC59;--cue:#FFB224;--tone:#5AC8FA}
+.stage.camon,.stage.bgvon{--txt:#F4F2EC;--dimtxt:#F4F2EC66;--cue:#FFB224;--tone:#5AC8FA}
 .stage.camon .vp,.stage.bgvon .vp{background:transparent!important}
 .stage[data-theme=paper] .vp{background:#fff}
+.stage:focus,#ed:focus,h2[tabindex="-1"]:focus{outline:none}   /* focus parked on a container or heading, not a control */
 .stage{background:var(--bgc)}
 #cam,#bgv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}
 .stage.camon #cam,.stage.bgvon #bgv{opacity:1}
@@ -385,7 +389,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 
 /* settings sheet: side panel on wide screens, bottom sheet on phones */
 .sheet{position:absolute;z-index:8;top:0;right:0;bottom:0;width:min(380px,100vw);background:#16181CF2;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-left:1px solid #ffffff14;color:#ECEEF1;display:flex;flex-direction:column;padding-top:var(--sat);touch-action:pan-y;user-select:auto;-webkit-user-select:auto;
-  --s1:#1F2227;--s2:#2A2E35;--line:#343941;--ink:#ECEEF1;--mute:#98A0AB;--cue:#FFB224}
+  --s1:#1F2227;--s2:#2A2E35;--line:#343941;--ink:#ECEEF1;--mute:#98A0AB;--cue:#FFB224;--field:#68717E}   /* the sheet is always dark, whatever the prompter colours */
 .sheet header{display:flex;align-items:center;gap:8px;padding:14px 12px 10px 20px}
 .sheet header h2{flex:1;margin:0;font-size:18px}
 .sheet .sc{overflow:auto;padding:4px 20px calc(24px + var(--sab));display:grid;gap:22px;overscroll-behavior:contain}
@@ -410,6 +414,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 .sheet .secs button:hover{background:#2A2E35}
 .modebtn{display:none}
 @media (pointer:coarse){.btn.sm,.seg button,.tools .btn,.secs button{min-height:44px}.dseg button{height:44px}}
+.toast .x{background:transparent;padding:6px 8px;font-size:16px;line-height:1}
 @media (max-width:640px){
   .dock{flex-wrap:nowrap;justify-content:space-between;gap:4px;padding-left:max(10px,var(--sal));padding-right:max(10px,var(--sar))}
   .dock .dseg{display:none}
@@ -505,7 +510,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 </svg>
 
 <div class="app">
-  <aside class="lib" id="lib">
+  <aside class="lib" id="lib" aria-label="Scripts">
     <div class="brand"><span class="tally" aria-hidden="true"></span><b>Cue</b><span class="sp"></span>
       <button class="ib" id="uiBtn" aria-label="Appearance"><svg class="i"><use href="#i-auto"/></svg></button>
       <button class="ib" id="libMenuBtn" aria-label="More options" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button></div>
@@ -516,7 +521,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
     <ul class="list" id="list"></ul>
   </aside>
 
-  <main class="ed" id="ed">
+  <main class="ed" id="ed" tabindex="-1" aria-label="Editor">
     <div class="edbar">
       <button class="ib back" id="backBtn" aria-label="All scripts"><svg class="i"><use href="#i-back"/></svg></button>
       <input class="title" id="title" type="text" placeholder="Untitled script" aria-label="Script title" autocomplete="off">
@@ -534,7 +539,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
       <button class="btn ghost" id="tipsBtn" title="How to mark up a script" aria-label="Tips (formatting tips)"><svg class="i"><use href="#i-help"/></svg><span class="lbl">Tips</span></button>
       <button class="btn ghost" id="importBtn" title="Import a .txt, .md or .docx file" aria-label="Import a file"><svg class="i"><use href="#i-import"/></svg><span class="lbl">Import</span></button>
     </div>
-    <div class="edwrap"><div class="hl" id="hl" aria-hidden="true"></div><textarea class="body" id="body" spellcheck="true" placeholder="Write or paste your script here.
+    <div class="edwrap"><div class="hl" id="hl" aria-hidden="true"></div><textarea class="body" id="body" spellcheck="true" aria-label="Script" placeholder="Write or paste your script here.
 
 Start a line with # to begin a section.
 Put directions in [square brackets]. They show in amber and are never read aloud.
@@ -543,7 +548,7 @@ Mark tone with ↑ (voice rises) and ↓ (voice falls), and breaths with / or //
 Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
   </main>
 
-  <aside class="run" id="run">
+  <aside class="run" id="run" aria-label="Timing and start">
     <div>
       <div class="dur" id="runDur">0:00</div>
       <div class="facts"><span><b id="runWords">0</b> words</span><span id="runSecs">0 sections</span></div>
@@ -555,7 +560,7 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
       <div class="tgt"><input type="time" id="runAir" aria-label="Air time"><button class="btn sm" id="runAirClear" hidden>Clear</button></div>
       <label class="chk2"><input type="checkbox" id="runAirAuto"> Start scrolling at air time</label></div>
     <div class="field"><span>Target length</span>
-      <div class="tgt"><input type="text" id="runTarget" placeholder="None" aria-label="Target length, minutes and seconds" autocomplete="off">
+      <div class="tgt"><input type="text" id="runTarget" placeholder="None" aria-label="Target length, minutes and seconds" aria-describedby="runTargetNote" autocomplete="off">
         <button class="btn sm" id="runFit" disabled>Fit pace</button></div>
       <small class="meta" id="runTargetNote"></small></div>
     <div class="field"><span>Scrolling</span>
@@ -595,7 +600,7 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
     <div class="vp" id="vp"><div class="track" id="track"><div class="content" id="content"></div></div></div>
     <div class="readline" id="readline"><i></i><i class="r"></i></div>
   </div>
-  <div class="zonebox" id="zoneBox" hidden><span>Keep clear</span><i class="hdl tl" data-h="tl"></i><i class="hdl tr" data-h="tr"></i><i class="hdl bl" data-h="bl"></i><i class="hdl br" data-h="br"></i></div>
+  <div class="zonebox" id="zoneBox" hidden aria-label="Keep-clear zone" aria-describedby="zoneHint"><span>Keep clear</span><i class="hdl tl" data-h="tl"></i><i class="hdl tr" data-h="tr"></i><i class="hdl bl" data-h="bl"></i><i class="hdl br" data-h="br"></i></div>
   <div class="prog"><i id="progBar"></i></div>
   <header class="hud" id="hud">
     <button class="sib" id="closeBtn" aria-label="Close prompter"><svg class="i"><use href="#i-x"/></svg></button>
@@ -627,11 +632,11 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
       <button class="sib" id="setBtn" aria-pressed="false" title="Settings (S)" aria-label="Settings"><svg class="i"><use href="#i-sliders"/></svg></button>
     </div>
   </nav>
-  <div class="zonedone" id="zoneDone" hidden><span>Drag the box over your phone. Pull a corner to resize. Or use the arrow keys, with Shift to resize.</span><button class="btn sm" id="zoneDoneBtn">Done</button></div>
+  <div class="zonedone" id="zoneDone" hidden><span id="zoneHint">Drag the box over your phone. Pull a corner to resize. Or use the arrow keys, with Shift to resize.</span><button class="btn sm" id="zoneDoneBtn">Done</button></div>
   <div class="count" id="count" hidden><b id="countN">3</b></div>
   <div class="aircount" id="airCount" hidden><span id="airCountFrom">On air in</span><b id="airCountN">10</b></div>
   <div class="wrapcard" id="wrapCard" hidden><div>
-    <h2>That's the end of the script</h2>
+    <h2 tabindex="-1" id="wrapTitle">That's the end of the script</h2>
     <p class="meta" id="wrapMeta" style="color:#ffffffa0;margin:0"></p>
     <div class="acts">
       <button class="btn" id="wrapStopRec" hidden><svg class="i"><use href="#i-rec"/></svg>Stop recording</button>
@@ -642,7 +647,7 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
   </div></div>
 
   <aside class="sheet" id="sheet" hidden aria-label="Prompter settings">
-    <header><h2>Prompter settings</h2><button class="ib" id="sheetClose" aria-label="Close settings"><svg class="i"><use href="#i-x"/></svg></button></header>
+    <header><h2 tabindex="-1" id="sheetTitle">Prompter settings</h2><button class="ib" id="sheetClose" aria-label="Close settings"><svg class="i"><use href="#i-x"/></svg></button></header>
     <div class="sc">
       <section>
         <h3>Setups</h3>
@@ -735,7 +740,7 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
 <video id="pipVideo" muted playsinline></video>
 
 <!-- ================= remote control (on the phone) ================= -->
-<section class="remote" id="remote" hidden>
+<section class="remote" id="remote" hidden aria-label="Remote">
   <header><button class="sib" id="rClose" aria-label="Close remote"><svg class="i"><use href="#i-x"/></svg></button><b>Remote</b><span class="pill" id="rConn"><span class="d"></span><span id="rConnT" role="status">Not connected</span></span></header>
   <div id="rPair" class="pair" style="margin-top:12vh">
     <p class="meta" style="color:#ffffffa0;max-width:30ch;margin:0">On the device showing the prompter, open Settings and tap <b>Phone remote</b>. Enter the code it shows.</p>
@@ -755,7 +760,8 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
 </section>
 
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
-<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastT"></span><button id="toastB" hidden></button></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastT"></span><button id="toastB" hidden></button><button class="x" id="toastX" hidden aria-label="Dismiss">✕</button></div>
+<div class="sr" id="announcer" aria-live="polite"></div>
 <input type="file" id="fileIn" accept=".txt,.md,.markdown,.text,.docx,.rtf,text/plain" hidden>
 <input type="file" id="backupIn" accept=".json,application/json" hidden>
 <input type="file" id="bgvIn" accept="video/*" hidden>
@@ -784,9 +790,17 @@ const icon=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 
 /* ---------------- toast ---------------- */
 let toastTimer;
-function toast(msg,action){const t=$('toast');$('toastT').textContent=msg;const b=$('toastB');
-  if(action){b.hidden=false;b.textContent=action.label;b.onclick=()=>{action.fn();t.classList.remove('show')}}else b.hidden=true;
-  t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),action?6000:3200)}
+/* A toast with an action (Undo, Resume…) stays until it's used or dismissed, so there's time to reach it. */
+function toast(msg,action){const t=$('toast');$('toastT').textContent=msg;const b=$('toastB'),x=$('toastX');
+  if(action){b.hidden=false;b.textContent=action.label;b.onclick=()=>{action.fn();hideToast()}}else b.hidden=true;x.hidden=!action;
+  t.classList.add('show');clearTimeout(toastTimer);if(!action)toastTimer=setTimeout(hideToast,3200)}
+function hideToast(){const t=$('toast');if(t.contains(document.activeElement))homeFocus();t.classList.remove('show')}
+/* somewhere sensible to put focus when the control that had it goes away */
+function homeFocus(){const f=P.open?$('stage'):document.body.dataset.view==='lib'&&innerWidth<=760?($('list').querySelector('[aria-current]')||$('q')):$('ed');f&&f.focus({preventScroll:true})}
+$('toastX').onclick=hideToast;
+$('toast').addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();hideToast()}});
+/* say something to screen readers without showing it */
+let annT;function announce(msg){const a=$('announcer');if(!a)return;clearTimeout(annT);a.textContent='';annT=setTimeout(()=>{a.textContent=msg},60)}
 
 /* ---------------- settings ---------------- */
 const coarse=matchMedia('(pointer:coarse)').matches;
@@ -906,13 +920,14 @@ function renderList(){
   const q=$('q').value.trim().toLowerCase(),ul=$('list');
   if(!$('lib').offsetParent&&document.body.dataset.view==='ed'&&innerWidth<=760)return;   // list is hidden on phones while editing
   const items=scripts.slice().sort((a,b)=>b.updated-a.updated).filter(s=>!q||(s.title+'\n'+s.body).toLowerCase().includes(q));
-  if(!items.length){ul.innerHTML=`<li class="empty">${q?'No scripts match that search.':'No scripts yet. Tap + to write one.'}</li>`;return}
-  ul.innerHTML=items.map(s=>{const st=statsFor(s);return `<li class="${s.id===curId?'on':''}"><button class="itm" data-id="${esc(s.id)}">
+  if(!items.length){ul.innerHTML=`<li class="empty">${q?'No scripts match that search.':'No scripts yet. Tap + to write one.'}</li>`;renderList.n=0;return}
+  renderList.n=items.length;
+  ul.innerHTML=items.map(s=>{const st=statsFor(s);return `<li class="${s.id===curId?'on':''}"><button class="itm" data-id="${esc(s.id)}"${s.id===curId?' aria-current="true"':''}>
     <span class="it">${esc(s.title||'Untitled script')}</span><span class="ip">${esc(preview(s.body))}</span>
     <span class="im"><span>${fmtNum(st.words)} words</span><span>${fmtClock(st.secs)}</span><span>${s.airAt&&s.airAt>Date.now()?'Airs '+(new Date(s.airAt).toDateString()===new Date().toDateString()?'':new Date(s.airAt).toLocaleDateString([], {weekday:'short'})+' ')+fmtTimeOfDay(s.airAt):ago(s.updated)}</span></span></button></li>`}).join('');
 }
-$('list').addEventListener('click',e=>{const b=e.target.closest('.itm');if(b)openScript(b.dataset.id)});
-$('q').addEventListener('input',renderList);
+$('list').addEventListener('click',e=>{const b=e.target.closest('.itm');if(!b)return;openScript(b.dataset.id);if(!$('lib').offsetParent)$('ed').focus({preventScroll:true})});
+let qAnnT;$('q').addEventListener('input',()=>{renderList();clearTimeout(qAnnT);const q=$('q').value.trim();if(q)qAnnT=setTimeout(()=>announce(!renderList.n?'No scripts match':renderList.n===1?'1 script':`${renderList.n} scripts`),500)});
 function openScript(id){curId=id;store.set('current',id);AIR.warned=AIR.fired=AIR.rehearsed=false;AIR.before=null;const s=cur();$('title').value=s.title;$('body').value=s.body;$('body').scrollTop=0;paintHL();updateStats();syncAirInputs();airTick();airArm();renderList();document.body.dataset.view='ed'}
 /* syntax colouring: a mirror layer behind a transparent textarea. Colour only, so glyph widths match exactly. */
 function paintHL(){const v=$('body').value;
@@ -925,7 +940,7 @@ function paintHL(){const v=$('body').value;
 $('body').addEventListener('scroll',()=>{$('hl').scrollTop=$('body').scrollTop});
 function newScript(body='',title=''){const s={id:uid(),title,body,created:Date.now(),updated:Date.now()};scripts.push(s);saveScripts();openScript(s.id);if(!title)$('title').focus();else $('body').focus()}
 $('newBtn').onclick=()=>newScript();
-$('backBtn').onclick=()=>{document.body.dataset.view='lib';renderList()};
+$('backBtn').onclick=()=>{document.body.dataset.view='lib';renderList();($('list').querySelector('[aria-current]')||$('q')).focus()};
 let touchTimer;
 function touched(){const s=cur();s.updated=Date.now();clearTimeout(touchTimer);touchTimer=setTimeout(()=>{saveScripts();renderList()},400)}
 $('title').addEventListener('input',()=>{cur().title=$('title').value;touched()});
@@ -972,6 +987,12 @@ function insertText(text,selFrom,selTo){const ta=$('body');ta.focus();
   const ok=document.queryCommandSupported&&document.queryCommandSupported('insertText')&&document.execCommand('insertText',false,text);
   if(!ok){const a=ta.selectionStart,b=ta.selectionEnd;ta.setRangeText(text,a,b,'end');ta.dispatchEvent(new Event('input'))}
   if(selFrom!=null){const end=ta.selectionEnd;ta.setSelectionRange(end-text.length+selFrom,end-text.length+selTo)}}
+/* the formatting toolbar is one Tab stop; arrow keys move between its buttons */
+{const tb=document.querySelector('.tools'),bs=()=>[...tb.querySelectorAll('button')].filter(b=>!b.hidden);
+  bs().forEach((b,i)=>b.tabIndex=i?-1:0);
+  tb.addEventListener('focusin',e=>{if(e.target.tagName==='BUTTON')bs().forEach(b=>b.tabIndex=b===e.target?0:-1)});
+  tb.addEventListener('keydown',e=>{const l=bs(),i=l.indexOf(document.activeElement);if(i<0)return;
+    const j={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:l.length-1}[e.key];if(j==null)return;e.preventDefault();l[(j+l.length)%l.length].focus()})}
 document.querySelector('.tools').addEventListener('click',e=>{const b=e.target.closest('[data-ins]');if(!b)return;const ta=$('body');
   const a=ta.selectionStart,z=ta.selectionEnd,sel=ta.value.slice(a,z);
   switch(b.dataset.ins){
@@ -999,7 +1020,8 @@ function uiMenu(anchor){const opt=(v,label,ic)=>({icon:S.ui===v?'check':ic,label
   popMenu(anchor,[opt('auto','Match my device','auto'),opt('light','Light','sun'),opt('dark','Dark','moon')])}
 function popMenu(anchor,items){closeMenu();const m=document.createElement('div');m.className='menu';m.id='menu';
   m.innerHTML=items.map((it,i)=>it==='-'?'<hr>':`<button data-i="${i}" class="${it.danger?'danger':''}">${icon(it.icon)}${esc(it.label)}</button>`).join('');
-  document.body.appendChild(m);const r=anchor.getBoundingClientRect();const w=m.offsetWidth,h=m.offsetHeight;
+  anchor.after(m);m.style.position='fixed';   // right after its button, so Tab order and screen readers find it there
+  const r=anchor.getBoundingClientRect();const w=m.offsetWidth,h=m.offsetHeight;
   m.style.left=clamp(r.right-w,8,innerWidth-w-8)+'px';m.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px';
   m.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;closeMenu(true);items[+b.dataset.i].fn()});
   m.addEventListener('keydown',e=>{const bs=[...m.querySelectorAll('button')],i=bs.indexOf(document.activeElement);
@@ -1374,6 +1396,8 @@ function closePrompter(fromPop){
   if(op&&op.isConnected&&op.offsetParent)op.focus({preventScroll:true});else{const sb=[$('startBtn'),$('startBtn2')].find(b=>b&&b.offsetParent);if(sb)sb.focus({preventScroll:true})}
   if(!fromPop&&history.state&&history.state.cue==='prompter')history.back();
 }
+/* while the prompter or the remote covers the screen, the editor behind it is inert: no Tab stops, hidden from screen readers */
+function setBehind(on){for(const el of [document.querySelector('.app'),$('startBar')])el.inert=on}
 addEventListener('popstate',()=>{if(P.open&&!/^#s=/.test(location.hash))closePrompter(true)});
 $('closeBtn').onclick=()=>closePrompter();
 $('startBtn').onclick=$('startBtn2').onclick=()=>startPrompter();
@@ -1449,7 +1473,7 @@ function renderContent(){
         else s.textContent=t.text}
       else if(t.k==='c'){s.className='cue';s.textContent=t.text}
       else if(t.k==='h'){s.className='hd';s.textContent=t.text}
-      else if(t.k==='t'){s.className='tone '+t.dir;s.textContent={up:'\u2197',down:'\u2198',breath:'/',pause:'//'}[t.dir];s.setAttribute('aria-label',{up:'voice rises',down:'voice falls',breath:'breath',pause:'pause'}[t.dir])}
+      else if(t.k==='t'){s.className='tone '+t.dir;s.textContent={up:'\u2197',down:'\u2198',breath:'/',pause:'//'}[t.dir];s.setAttribute('role','img');s.setAttribute('aria-label',{up:'voice rises',down:'voice falls',breath:'breath',pause:'pause'}[t.dir])}
       else s.className='hrm';
       t.el=s;d.appendChild(s);d.appendChild(document.createTextNode(gapAfter(toks,i)));
     }
@@ -1653,15 +1677,15 @@ function finish(){P.run=false;P.ended=true;vStop();gateStop();updatePlay();syncB
   if(PR.on){showHud(true);showResults();if(R.rec){$('wrapMeta').textContent='Still recording.';$('wrapStopRec').hidden=false;$('wrapCard').hidden=false}return}
   const spoke=Math.max(1,P.elapsed-(S.mode==='pace'?P.doc.holds:0)),avg=Math.round(P.doc.words/spoke*60),tg=cur().target;
   $('wrapMeta').textContent=`Finished in ${fmtLong(P.elapsed)}, about ${avg} words per minute.`+(tg?` Target ${fmtClock(tg)}: ${Math.abs(P.elapsed-tg)<5?'right on time':fmtLong(Math.abs(P.elapsed-tg))+(P.elapsed>tg?' over':' under')}.`:'')+(R.rec?' Still recording.':'');
-  $('wrapStopRec').hidden=!R.rec;$('wrapCard').hidden=false;showHud(true)}
+  $('wrapStopRec').hidden=!R.rec;$('wrapCard').hidden=false;showHud(true);$('wrapTitle').focus({preventScroll:true})}
 function updatePlay(counting){const b=$('playBtn'),on=P.run||counting;b.classList.toggle('on',!!on);
   b.innerHTML=icon(on?'pause':'play');b.setAttribute('aria-label',on?'Pause':'Start');
   $('stage').classList.toggle('running',!!P.run)}
 $('playBtn').onclick=()=>toggleRun();
 $('wrapScore').onclick=()=>openCadence(curId,window.Cadence&&Cadence.lastId());
-$('wrapAgain').onclick=()=>{$('wrapCard').hidden=true;P.ended=false;P.seek=null;P.pos=0;P.elapsed=0;if(S.mode==='voice')vSyncToPos();startRun({count:true})};
+$('wrapAgain').onclick=()=>{$('wrapCard').hidden=true;$('stage').focus({preventScroll:true});P.ended=false;P.seek=null;P.pos=0;P.elapsed=0;if(S.mode==='voice')vSyncToPos();startRun({count:true})};
 $('wrapClose').onclick=()=>{$('wrapCard').hidden=true;closePrompter()};
-$('wrapStopRec').onclick=()=>{recStop();$('wrapStopRec').hidden=true};
+$('wrapStopRec').onclick=()=>{recStop();$('wrapAgain').focus();$('wrapStopRec').hidden=true};
 
 function setMode(m){if(m===S.mode&&!P.forceGate)return;if(m==='voice'&&!SR){toast(voiceUnsupportedMsg());return}
   if(PR.on&&m!=='voice'){toast('Practice scores what you say, so it needs voice tracking. Press Score to finish practising first.');return}
@@ -1897,6 +1921,7 @@ function voiceFallback(msg){if(PR.on){const pm=PR.prevMode;practiceEnd(true);if(
   const was=P.run||!!countTimer;S.mode='pace';P.fellBack=true;P.forceGate=true;applyStage();syncModeButtons();
   if(was){if(countTimer){clearInterval(countTimer);countTimer=null;$('count').hidden=true}P.run=true;P.rate=S.wpm/60;gateStart();updatePlay()}
   $('vPill').hidden=false;vPill('fallback',msg||'Voice lost');$('retryVoice').hidden=false;
+  announce(`${msg||'Voice lost'}. Scrolling at ${S.wpm} words per minute and waiting while you're silent.`);
   if(P.practiceLost){toast('Voice tracking stopped, so this practice can\'t be scored.');setTimeout(()=>{P.practiceLost=false},3000)}
 }
 $('retryVoice').onclick=e=>{e.stopPropagation();setMode('voice')};
@@ -2452,7 +2477,7 @@ function drawPip(force){if(!pip.ctx||!P.doc)return;if(!pip.lines)pipLayout();
 /* =====================================================================
    Settings sheet
    ===================================================================== */
-function toggleSheet(force){const sh=$('sheet'),open=force??sh.hidden;const hadFocus=sh.contains(document.activeElement);sh.hidden=!open;if(!open&&hadFocus)$('setBtn').focus({preventScroll:true});$('setBtn').setAttribute('aria-pressed',open);if(open){syncSheet();listCams();renderSheetSecs();vCheckLocal();privacyNote();showHud(true)}else showHud()}
+function toggleSheet(force){const sh=$('sheet'),open=force??sh.hidden,wasOpen=!sh.hidden;const hadFocus=sh.contains(document.activeElement);sh.hidden=!open;if(!open&&hadFocus)$('setBtn').focus({preventScroll:true});$('setBtn').setAttribute('aria-pressed',open);if(open){syncSheet();listCams();renderSheetSecs();vCheckLocal();privacyNote();showHud(true);if(!wasOpen)$('sheetTitle').focus({preventScroll:true})}else showHud()}
 $('setBtn').onclick=()=>toggleSheet();$('sheetClose').onclick=()=>toggleSheet(false);
 function renderSheetSecs(){const secs=P.doc?P.doc.blocks.filter(b=>b.type==='h'):[];$('sSecWrap').hidden=!secs.length;
   $('sSecList').innerHTML=secs.map((b,i)=>`<li><button data-u="${b.u}"><span class="t">${esc(b.text)}</span><span class="tm">${fmtClock(b.u/S.wpm*60)}</span></button></li>`).join('')}
@@ -2548,9 +2573,9 @@ function hostStat(t,ok){const s=$('hostStatT');if(!s)return;s.textContent=t;$('h
 $('remoteHostBtn').onclick=hostRemote;
 
 /* the remote itself */
-function openRemote(code){$('remote').hidden=false;$('rPair').hidden=false;$('rPad').hidden=true;if(code){$('rCode').value=code;remoteConnect()}
+function openRemote(code){RM.opener=document.activeElement;$('remote').hidden=false;setBehind(true);$('rPair').hidden=false;$('rPad').hidden=true;$(code?'rClose':'rCode').focus();if(code){$('rCode').value=code;remoteConnect()}
   else if(bc){RM.host=null;remoteConn('','Searching…');bc.postMessage({type:'cmd',cmd:'ping'})}}
-$('rClose').onclick=()=>{$('remote').hidden=true;if(RM.client){RM.client.destroy();RM.client=null}history.replaceState(null,'',location.pathname)};
+$('rClose').onclick=()=>{$('remote').hidden=true;setBehind(false);const o=RM.opener;(o&&o.isConnected&&o.offsetParent?o:$('libMenuBtn').offsetParent?$('libMenuBtn'):$('ed')).focus();if(RM.client){RM.client.destroy();RM.client=null}history.replaceState(null,'',location.pathname)};
 function remoteConn(kind,text,ok){$('rConnT').textContent=text;$('rConn').querySelector('.d').style.background=ok?'var(--ok)':'#8E96A2'}
 async function remoteConnect(){
   const code=$('rCode').value.replace(/\D/g,'');if(code.length!==6){toast('Enter the 6-digit code shown on the prompter.');return}
@@ -2558,7 +2583,7 @@ async function remoteConnect(){
   try{await loadScript('vendor/peerjs.min.js');if(RM.client)RM.client.destroy();
     RM.client=new Peer({debug:0});
     RM.client.on('open',()=>{const c=RM.client.connect('cue-'+code,{reliable:true});RM.clientConn=c;
-      c.on('open',()=>{remoteConn('','Connected',true);$('rPair').hidden=true;$('rPad').hidden=false});
+      c.on('open',()=>{const f=$('rPair').contains(document.activeElement);remoteConn('','Connected',true);$('rPair').hidden=true;$('rPad').hidden=false;if(f)$('rPlay').focus()});
       c.on('data',onRemoteState);c.on('close',()=>{RM.clientConn=null;if($('remote').hidden)return;remoteConn('','Reconnecting…');
         setTimeout(()=>{if(!$('remote').hidden&&!RM.clientConn)remoteConnect()},1500)})});
     RM.client.on('error',e=>{remoteConn('',e.type==='peer-unavailable'?'No prompter with that code':'Couldn\'t connect');})}
@@ -2569,7 +2594,7 @@ function sendCmd(cmd){const m={type:'cmd',cmd,host:RM.host||undefined};if(RM.cli
 $('rPlay').onclick=()=>sendCmd('toggle');document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>sendCmd(b.dataset.r));
 function onRemoteState(m){if($('remote').hidden||m.type!=='state')return;
   if(!RM.clientConn){if(RM.host&&m.host!==RM.host&&!m.open)return;if(m.open||!RM.host)RM.host=m.host}
-  if(!RM.clientConn){remoteConn('','Connected on this device',true);$('rPair').hidden=true;$('rPad').hidden=false}
+  if(!RM.clientConn){const f=$('rPair').contains(document.activeElement)&&!$('rPair').hidden;remoteConn('','Connected on this device',true);$('rPair').hidden=true;$('rPad').hidden=false;if(f)$('rPlay').focus()}
   $('rTitle').textContent=m.title;$('rTc').textContent=`${fmtClock(m.el)} / −${fmtClock(m.rem)}`;$('rBar').style.width=(m.prog*100).toFixed(1)+'%';
   $('rPlay').classList.toggle('on',m.run);$('rPlay').querySelector('svg').innerHTML=`<use href="#i-${m.run?'pause':'play'}"/>`;$('rPlayT').textContent=m.run?'Pause':(m.open?'Start':'Open prompter');
   $('rSlowT').textContent=m.mode==='voice'?'Back a line':`Slower (${m.wpm})`;$('rFastT').textContent=m.mode==='voice'?'Forward a line':'Faster'}
