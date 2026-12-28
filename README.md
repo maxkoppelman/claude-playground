@@ -72,15 +72,15 @@ It doesn't model terrain, clouds, roof shapes, balconies or reflected light, or 
 
 ## Ensemble — is this map gerrymandered? (`ensemble/`)
 
-Paint congressional districts on a real precinct map, and your browser draws thousands of random legal maps to show where yours falls among them. No backend, no account.
+Open a state and see its real congressional map already judged against 100,000 maps drawn without looking at any votes, then draw your own. No backend, no account.
 
-- **Draw:** a WebGL map of every precinct in North Carolina (2,692) or Pennsylvania (9,255), with an adjustable brush, pan, zoom, undo and redo. A live table shows each district's population, its deviation from ideal, contiguity warnings and the seats it would win. Start from a blank map or a real enacted or remedial plan.
-- **Random maps:** the ReCom Markov chain runs in Web Workers (merge two neighbouring districts, draw a random spanning tree, cut it where the populations balance). Choose the population tolerance (0.5–5%) and how many maps (10,000–100,000); results stream in as they're drawn.
-- **Verdict:** a seats histogram with your map marked, a ranked-district vote-share plot, the efficiency gap and mean–median gap in plain language, your map against every election on file, and a flipper through sample random maps. Every chart has a table version.
-- **Share:** a plan fits in a link, or save it as `.json` or `.csv`. Export the map and charts as PNG.
+- **Result:** each state opens on its best-known enacted map (NC 2016, PA 2011), and a menu switches to the others or to yours. The finding is in counts of maps for the party the map favours, rated Normal range, Unusual or Far outside the normal range, with chips for every election in the data, a 100-dot plot of seats, a shuffle through neutral maps and a short "what this can't tell you" card. Packing and cracking, the efficiency gap and mean–median sit under "More measures"; every chart has a table version.
+- **Try drawing:** a WebGL map of every precinct in North Carolina (2,692) or Pennsylvania (9,255), with an adjustable brush, pan, zoom, undo and redo. A live table shows each district's population, its deviation from ideal, contiguity warnings and the seats it would win. Start blank, from a neutral map or from an enacted plan; a finished map is judged instantly.
+- **Check our work:** the ReCom Markov chain runs in Web Workers (merge two neighbouring districts, draw a random spanning tree, cut it where the populations balance). Choose the population tolerance (0.5–5%) and how many maps (10,000–100,000), and compare with the maps drawn in advance by `ensemble/tools/prebake.js`.
+- **Share:** a link opens an enacted map's result or carries your plan; save plans as `.json` or `.csv`. Export the map and charts as PNG.
 - **Data:** MGGG-States precinct shapefiles with 2008–2016 election returns, preprocessed by `ensemble/tools/build_state.py`. See `ensemble/tools/README.md` to add a state.
 
-The random maps keep districts contiguous and within population tolerance, and nothing else: they don't model the Voting Rights Act, county or city splits, compactness rules or incumbency.
+The neutral maps keep districts contiguous and within population tolerance, and nothing else: they don't model the Voting Rights Act, county or city splits, compactness rules or incumbency.
 
 ## Galley — typeset documents (`galley/`)
 
