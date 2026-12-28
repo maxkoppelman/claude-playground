@@ -57,6 +57,19 @@ Everything is measured on the device: pitch (McLeod method) and loudness in an A
 
 `teleprompter/cadence/test.html` checks the pitch, pause and pace measurements against generated audio with known values.
 
+## Daylight — will this room get sun? (`daylight/`)
+
+Enter an address, pick a window, wall or patch of ground, and see how sunlight and the shadows of nearby buildings move across the day and the year. No backend, no account.
+
+- **Place:** search an address or coordinates (`42.37, -71.12`), drop a pin on a map, or use your location. **Try an example** opens Harvard Square.
+- **Buildings:** footprints and heights come from OpenStreetMap. Missing heights are estimated from the number of floors or the building type and marked "Estimate". Correct any height, or **Add building** for one that's missing (or a tree). Corrections stay on the device.
+- **Sun:** the sun's position is calculated to astronomical standards (the NOAA method), in the place's own time zone, so daylight saving follows local rules.
+- **The 3D view:** real shadows, orbit and zoom, a time scrubber, **Play the day**, and a date control. The sun's path for the date, the solstice paths and a compass are drawn over the model, and the sky colour follows the sun.
+- **The answer:** hours of direct sun at your spot, first and last direct light, what blocks it most, and a month-by-hour grid for the year. Add a second spot to compare two windows side by side.
+- **Share:** the place, spots, date and time are in the link. Save the view or the year grid as an image.
+
+It doesn't model terrain, clouds, roof shapes, balconies or reflected light, or trees and buildings missing from OpenStreetMap unless you add them. `daylight/tests.html` checks the sun calculations against published reference values. See `daylight/README.md`.
+
 ## Ensemble — is this map gerrymandered? (`ensemble/`)
 
 Paint congressional districts on a real precinct map, and your browser draws thousands of random legal maps to show where yours falls among them. No backend, no account.
