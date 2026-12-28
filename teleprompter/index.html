@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Cue — Teleprompter</title>
+<script>try{var u=JSON.parse(localStorage.getItem('cue.settings')||'{}').ui;if(u==='light'||u==='dark')document.documentElement.dataset.ui=u}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link crossorigin href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -30,7 +31,10 @@
   --ui:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
   --rd:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
   --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
-@media (prefers-color-scheme:dark){:root{--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}}
+/* appearance: follows the device unless the person picks Light or Dark (data-ui on <html>) */
+@media (prefers-color-scheme:dark){:root:not([data-ui=light]){--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}}
+:root[data-ui=dark]{color-scheme:dark;--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}
+:root[data-ui=light]{color-scheme:light}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -464,6 +468,10 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
   <symbol id="i-h" viewBox="0 0 24 24"><path d="M6 5v14M16 5v14M6 12h10M19 14.5l2-1.5v6"/></symbol>
   <symbol id="i-cue" viewBox="0 0 24 24"><path d="M9 4.5H5.5v15H9M15 4.5h3.5v15H15"/></symbol>
   <symbol id="i-pausecue" viewBox="0 0 24 24"><path d="M6 4.5H3.5v15H6M18 4.5h2.5v15H18M10 8.5v7M14 8.5v7"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12.5" r="8"/><path d="M12 8v4.5l3 2M9.5 2.5h5"/></symbol>
   <symbol id="i-say" viewBox="0 0 24 24"><path d="M4 18.5V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H8z"/><path d="M8.5 9h7M8.5 12h4"/></symbol>
@@ -487,6 +495,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 <div class="app">
   <aside class="lib" id="lib">
     <div class="brand"><span class="tally" aria-hidden="true"></span><b>Cue</b><span class="sp"></span>
+      <button class="ib" id="uiBtn" aria-label="Appearance"><svg class="i"><use href="#i-auto"/></svg></button>
       <button class="ib" id="libMenuBtn" aria-label="More options"><svg class="i"><use href="#i-more"/></svg></button></div>
     <div class="libtools">
       <input type="search" id="q" placeholder="Search scripts" aria-label="Search scripts">
@@ -769,11 +778,13 @@ const coarse=matchMedia('(pointer:coarse)').matches;
 const small=Math.min(screen.width,screen.height)<700;
 const DEF={mode:'voice',wpm:140,size:small?36:58,lh:1.32,width:small?100:86,col:'center',align:'left',read:small?24:30,
   band:true,fade:true,mirX:false,mirY:false,theme:'night',font:'hyper',countdown:3,lang:'',gate:false,heard:false,
-  cam:false,camDev:'',camDim:.4,camMir:true,zone:'off',zr:{x:.4,y:.42,w:.2,h:.5},cuePause:1.5,hover:false,local:false,tones:true,pron:'above'};
+  cam:false,camDev:'',camDim:.4,camMir:true,zone:'off',zr:{x:.4,y:.42,w:.2,h:.5},cuePause:1.5,hover:false,local:false,tones:true,pron:'above',ui:'auto'};
 const S=Object.assign({},DEF,store.get('settings',{}));
 if(typeof S.zone!=='string')S.zone=S.zone?'split':'off';
 if(!S.zr||typeof S.zr.x!=='number')S.zr={...DEF.zr};
-let saveSTimer;const saveS=()=>{clearTimeout(saveSTimer);saveSTimer=setTimeout(()=>store.set('settings',PR.on&&PR.prevMode?{...S,mode:PR.prevMode}:P.fellBack?{...S,mode:'voice'}:S),250)};
+const writeS=()=>{clearTimeout(saveSTimer);saveSTimer=0;store.set('settings',PR.on&&PR.prevMode?{...S,mode:PR.prevMode}:P.fellBack?{...S,mode:'voice'}:S)};
+let saveSTimer=0;const saveS=()=>{clearTimeout(saveSTimer);saveSTimer=setTimeout(writeS,250)};
+addEventListener('pagehide',()=>{if(saveSTimer)writeS()});   // don't lose a change made just before closing
 
 /* ---------------- scripts ---------------- */
 const SAMPLE=`# Welcome to Cue
@@ -957,6 +968,15 @@ document.querySelector('.tools').addEventListener('click',e=>{const b=e.target.c
 $('body').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!P.open){e.preventDefault();startPrompter()}});
 
 /* menus */
+/* ---------- appearance (the workspace; the prompter keeps its own colours) ---------- */
+const UI_BG={light:'#EEF0F3',dark:'#131519'};
+function applyUI(){const r=document.documentElement;if(S.ui==='light'||S.ui==='dark')r.dataset.ui=S.ui;else delete r.dataset.ui;
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>{const own=/light/.test(m.media)?UI_BG.light:UI_BG.dark;m.content=S.ui==='auto'?own:UI_BG[S.ui]});
+  const b=$('uiBtn');b.innerHTML=icon(S.ui==='light'?'sun':S.ui==='dark'?'moon':'auto');
+  b.setAttribute('aria-label',`Appearance: ${S.ui==='auto'?'match my device':S.ui}`);b.title=b.getAttribute('aria-label')}
+function setUI(v){S.ui=v;writeS();applyUI();toast(v==='auto'?'Appearance matches your device':`${v==='dark'?'Dark':'Light'} appearance`)}
+function uiMenu(anchor){const opt=(v,label,ic)=>({icon:S.ui===v?'check':ic,label,fn:()=>setUI(v)});
+  popMenu(anchor,[opt('auto','Match my device','auto'),opt('light','Light','sun'),opt('dark','Dark','moon')])}
 function popMenu(anchor,items){closeMenu();const m=document.createElement('div');m.className='menu';m.id='menu';
   m.innerHTML=items.map((it,i)=>it==='-'?'<hr>':`<button data-i="${i}" class="${it.danger?'danger':''}">${icon(it.icon)}${esc(it.label)}</button>`).join('');
   document.body.appendChild(m);const r=anchor.getBoundingClientRect();const w=m.offsetWidth,h=m.offsetHeight;
@@ -977,6 +997,7 @@ $('edMenuBtn').onclick=e=>popMenu(e.currentTarget,[
   {icon:'copy',label:'Duplicate',fn:()=>{const s=cur(),t=s.target;newScript(s.body,(s.title||'Untitled')+' copy');if(t){cur().target=t;touched();updateStats()}}},
   '-',
   {icon:'trash',label:'Delete script',danger:true,fn:deleteCurrent}]);
+$('uiBtn').onclick=e=>uiMenu(e.currentTarget);
 $('libMenuBtn').onclick=e=>popMenu(e.currentTarget,[
   {icon:'remote',label:'Use this device as a remote',fn:()=>openRemote()},
   {icon:'share',label:'Open a share link…',fn:openLinkDialog},
@@ -2503,6 +2524,7 @@ function onRemoteState(m){if($('remote').hidden||m.type!=='state')return;
   $('rSlowT').textContent=m.mode==='voice'?'Back a line':`Slower (${m.wpm})`;$('rFastT').textContent=m.mode==='voice'?'Forward a line':'Faster'}
 
 /* ---------------- boot ---------------- */
+if(!['auto','light','dark'].includes(S.ui))S.ui='auto';applyUI();
 if(isIOS)document.documentElement.classList.add('ios');
 if(!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen)$('fullBtn').hidden=true;
 if(!pipSupport()){$('floatBtn').hidden=true;$('floatBtn2').hidden=true}
