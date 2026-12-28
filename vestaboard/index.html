@@ -279,6 +279,16 @@ kbd{font:600 12px Inter,sans-serif;padding:2px 6px;border-radius:6px;border:1px 
       <button type="button" class="btn" id="flapSound" aria-pressed="false" aria-label="Flap sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="off" d="m16 9 5 6M21 9l-5 6"/></svg><span>Sound off</span></button>
     </div>
   </div>
+  <div class="flapsize">
+    <span class="flapsize-lbl" id="flapSizeLbl">Board size</span>
+    <div class="seg" id="flapSizeSeg" role="group" aria-labelledby="flapSizeLbl"></div>
+    <div class="flapcustom" id="flapCustom" hidden>
+      <label class="f">Rows<input type="number" id="flapRows" min="1" max="12" step="1" inputmode="numeric"></label>
+      <span class="flapx" aria-hidden="true">×</span>
+      <label class="f">Columns<input type="number" id="flapCols" min="1" max="40" step="1" inputmode="numeric"></label>
+    </div>
+    <p class="flapsize-note" id="flapSizeNote" aria-live="polite"></p>
+  </div>
   <div class="card flapmirror" id="flapStart" hidden><div><h3 style="margin-top:0">No board? Use a virtual one</h3><p class="meta" style="margin:0">Everything you send from Note flips on this board, and nothing goes to Vestaboard. You can connect a real board later.</p></div><button type="button" class="btn pri" id="flapStartBtn">Use a virtual board</button></div>
   <div class="card flapmirror" id="flapMirror" hidden><div><h3 style="margin-top:0">Mirror your Note here</h3><p class="meta" style="margin:0">Each time this panel sends to or reads your board, the same message flips here too. Put it on a TV with the display, or record it.</p></div><button type="button" class="btn pri" id="flapMirrorOn">Turn on the mirror</button></div>
   <div id="flapShareWrap"><h2>Show and share</h2>
@@ -688,12 +698,19 @@ dialog td:first-child{white-space:nowrap;padding-right:16px}
 body[data-view=flap] .stage{display:none}
 body[data-view=flap] #v-flap .vhead{border-top:0;padding-top:0}
 .flapstage{position:relative}
-#flapCanvas{display:block;width:100%;box-shadow:0 40px 70px -40px #000c,0 0 0 1px #000}
+#flapCanvas{display:block;width:100%;margin:0 auto;box-shadow:0 40px 70px -40px #000c,0 0 0 1px #000}
 #flapCanvas.white{box-shadow:0 40px 70px -40px #0006,0 0 0 1px #d6d4cc}
 .flapbar{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between;margin-top:18px}
 #flapStat{margin:0;flex:1 1 260px;color:var(--mute);font-size:14px}
 .flapacts{display:flex;gap:8px}
 #flapSound[aria-pressed=true] .off,#flapSound[aria-pressed=false] .on{display:none}
+.flapsize{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.flapsize-lbl{font-size:13.5px;font-weight:600;color:var(--ink)}
+.flapcustom{display:flex;align-items:flex-end;gap:8px}
+.flapcustom .f{width:96px}
+.flapx{padding-bottom:11px;color:var(--mute)}
+.flapsize-note{flex:1 1 100%;margin:0;font-size:13.5px;color:var(--mute)}
+.flapsize-note:empty{display:none}
 .flapmirror{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-top:18px}
 .flapmirror>div{flex:1 1 300px}
 .flapshare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px}
@@ -708,6 +725,8 @@ body[data-view=flap] #v-flap .vhead{border-top:0;padding-top:0}
   .flapstage{margin:0 -4px}
   #flapCanvas{box-shadow:0 18px 30px -22px #000c,0 0 0 1px #000}
   .flapacts{flex:1 1 100%}.flapacts .btn{flex:1 1 0}
+  .flapsize .seg{flex:1 1 100%;display:grid;grid-template-columns:repeat(3,1fr)}
+  .flapsize .seg button{justify-content:center;flex-direction:column;gap:0;min-height:44px;line-height:1.2}
   .flapshare{grid-template-columns:1fr}
 }
 /* ---------- ?display: only the board ---------- */
@@ -731,7 +750,8 @@ html.display body>*:not(#disp){display:none!important}
 
 <script src="flap/flap.js"></script>
 <script>
-/* ?display: only the board, for a TV or tablet. ?display&text=HELLO shows a message; ?display&b=… an exact layout.
+/* ?display: only the board, for a TV or tablet. ?display&text=HELLO shows a message; ?display&b=… an exact layout;
+   &rows=6&cols=22 sets the board size (up to 12 × 40).
    With neither, it follows the virtual board of this browser (what Note sends lands here). */
 (()=>{
 if(!document.documentElement.classList.contains('display'))return;
@@ -739,8 +759,11 @@ const q=new URLSearchParams(location.search);
 const get=(k,d)=>{try{const v=localStorage.getItem('vbn.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const finish=(q.get('finish')||get('finish','black'))==='white'?'white':'black';
 document.documentElement.classList.toggle('white',finish==='white');
-const fixed=Flap.decode(q.get('b')||'')||(q.has('text')?Flap.text(q.get('text')):null);
-const local=()=>get('vboard',null)||Flap.blank();
+// Size: from the link (&rows=6&cols=22), else 3 × 15 for shared messages, else this browser's Flap setting.
+const shared=q.has('b')||q.has('text'),stored=()=>{const z=get('flapSize',{});return Flap.size(z.rows,z.cols)};
+let size=q.has('rows')||q.has('cols')?Flap.size(q.get('rows')||3,q.get('cols')||15):shared?Flap.size(3,15):stored();
+const fixed=Flap.decode(q.get('b')||'',size.rows,size.cols)||(q.has('text')?Flap.text(q.get('text'),size):null);
+const local=()=>Flap.fit(get('vboard',null)||Flap.blank(),size.rows,size.cols);
 const I=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const d=document.createElement('main');d.id='disp';
 d.innerHTML=`<canvas role="img" aria-label="Split-flap board"></canvas><div class="dctl" role="toolbar" aria-label="Display controls">
@@ -749,9 +772,9 @@ d.innerHTML=`<canvas role="img" aria-label="Split-flap board"></canvas><div clas
 <a href="./" id="dExit">${I('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>')}<span>Open Note</span></a></div>`;
 document.body.appendChild(d);
 const cv=d.querySelector('canvas');
-const f=new Flap(cv,{finish,backdrop:true,onChange:g=>{const t=Flap.describe(g);cv.setAttribute('aria-label','Split-flap board showing: '+t);document.title=t==='blank'?'Flap':'Flap: '+t}});
+const f=new Flap(cv,{finish,backdrop:true,rows:size.rows,cols:size.cols,onChange:g=>{const t=Flap.describe(g);cv.setAttribute('aria-label','Split-flap board showing: '+t);document.title=t==='blank'?'Flap':'Flap: '+t}});
 f.ready.then(()=>setTimeout(()=>f.set(fixed||local()),400));
-if(!fixed)addEventListener('storage',e=>{if(e.key==='vbn.vboard')f.set(local());if(e.key==='vbn.finish'){const w=get('finish','black')==='white';document.documentElement.classList.toggle('white',w);f.setFinish(w?'white':'black')}});
+if(!fixed)addEventListener('storage',e=>{if(e.key==='vbn.vboard')f.set(local());if(e.key==='vbn.flapSize'&&!q.has('rows')&&!q.has('cols')){size=stored();f.setSize(size.rows,size.cols);f.set(local())}if(e.key==='vbn.finish'){const w=get('finish','black')==='white';document.documentElement.classList.toggle('white',w);f.setFinish(w?'white':'black')}});
 // controls show on any touch, move or key, then fade away with the cursor
 let idleT=0;const wake=()=>{d.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(!d.querySelector(':focus-visible'))d.classList.add('idle')},2600)};
 ['pointermove','pointerdown','keydown','focusin'].forEach(ev=>addEventListener(ev,wake,{passive:true}));wake();
@@ -1426,14 +1449,18 @@ let resetArm=0;$('resetBtn').onclick=()=>{if(Date.now()-resetArm<4000){Object.ke
 /* ================= flap: the virtual board ================= */
 const flapCv=$('flapCanvas');
 let flapSound=S.get('flapSound',false);
-const flap=new Flap(flapCv,{finish:settings.finish,
+// Board size for Flap (Note's own messages stay 3 × 15 and are fitted onto it)
+let fsize=(z=>Flap.size(z.rows,z.cols))(S.get('flapSize',{}));
+const isNoteSize=()=>fsize.rows===R&&fsize.cols===C;
+const flapFit=g=>Flap.fit(g,fsize.rows,fsize.cols);
+const flap=new Flap(flapCv,{finish:settings.finish,rows:fsize.rows,cols:fsize.cols,maxHeight:()=>Math.max(160,innerHeight*.7),
   onChange:g=>flapCv.setAttribute('aria-label','Virtual board showing: '+Flap.describe(g)),
   onSettle:()=>flapStatus()});
 const flapOn=()=>virtual()||mirrorOn();
-const flapGrid=()=>S.get('vboard',null)||blank();
+const flapGrid=()=>flapFit(S.get('vboard',null)||blank());
 const isBlank=g=>g.every(r=>r.every(c=>!c));
 // at: when the message went up. Reading the same board again keeps the time it was sent.
-function toFlap(g,at){if(!flapOn()||!g)return;if(at||JSON.stringify(g)!==JSON.stringify(S.get('vboard',null)))S.set('vboardAt',at||Date.now());S.set('vboard',clone(g));if(cv==='flap')flap.set(g)}
+function toFlap(g,at){if(!flapOn()||!g)return;if(at||JSON.stringify(g)!==JSON.stringify(S.get('vboard',null)))S.set('vboardAt',at||Date.now());S.set('vboard',clone(g));if(cv==='flap')flap.set(flapFit(g))}
 // fresh: no key and no virtual board yet, e.g. someone arriving at #flap from a link
 const fresh=()=>!key()&&!virtual();
 const FLAP_DEMO=()=>[rainbow(0),textRow('NO BOARD NEEDED'),rainbow(3)];
@@ -1443,7 +1470,24 @@ function drawFlapMode(){const on=flapOn();
   $('flapStart').hidden=!fresh();$('flapMirror').hidden=!(key()&&!mirrorOn());$('flapShareWrap').hidden=!on;$('flapReplay').disabled=!on;
   $('flapLede').textContent=fresh()?'A split-flap board on your screen, for when you don\'t have a Vestaboard. Put it on a TV, share a message as a link, or save the flip as a video.':virtual()?'Everything you send lands on this board. Open the display to put it full screen on a TV or tablet.':mirrorOn()?'A live copy of your Note. Whatever this panel sends to or reads from your board flips here too.':'A virtual split-flap board for a TV, a shared link or a video.';
   flapCv.style.opacity=on||fresh()?'':'.5'}
-onEnter.flap=()=>{drawFlapMode();flap.set(flapOn()?flapGrid():fresh()?FLAP_DEMO():blank());flapStatus()};
+const flapShown=()=>flapOn()?flapGrid():fresh()?flapFit(FLAP_DEMO()):blank();
+onEnter.flap=()=>{drawFlapMode();drawSize();flap.set(flapShown());flapStatus()};
+const SIZES=[['note',3,15,'Note','3 × 15'],['vb',6,22,'Vestaboard','6 × 22']];
+const sizeKey=()=>(SIZES.find(z=>z[1]===fsize.rows&&z[2]===fsize.cols)||['custom'])[0];
+let customOpen=false;
+function drawSize(){const k=customOpen?'custom':sizeKey();
+  [...$('flapSizeSeg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k));
+  $('flapCustom').hidden=k!=='custom';$('flapRows').value=fsize.rows;$('flapCols').value=fsize.cols;
+  $('flapSizeNote').textContent=isNoteSize()?'':(fsize.rows<R||fsize.cols<C)?`Note's messages are 3 × 15, so on a ${fsize.rows} × ${fsize.cols} board they're cropped around the words.`:`Note's messages are 3 × 15 and sit in the middle. Shared text links fill the whole ${fsize.rows} × ${fsize.cols} board.`}
+function setFsize(rows,cols){const z=Flap.size(rows,cols);if(z.rows===fsize.rows&&z.cols===fsize.cols){drawSize();return}
+  fsize=z;S.set('flapSize',fsize);flap.setSize(z.rows,z.cols);drawSize();setTimeout(()=>{flap.set(flapShown());flapStatus()},120)}
+segInit($('flapSizeSeg'),[...SIZES.map(([k,,,n,d])=>[k,`<span>${n}</span><span class="meta" style="font-size:12px">${d}</span>`]),['custom','<span>Custom</span>']],sizeKey(),v=>{
+  customOpen=v==='custom';if(v==='custom'){drawSize();$('flapRows').focus();return}const z=SIZES.find(x=>x[0]===v);setFsize(z[1],z[2])});
+let sizeT=0;
+['flapRows','flapCols'].forEach(id=>{const el=$(id);
+  el.addEventListener('input',()=>{clearTimeout(sizeT);sizeT=setTimeout(()=>{const r=$('flapRows').value,c=$('flapCols').value;if(r!==''&&c!=='')setFsize(r,c)},450)});
+  el.addEventListener('change',()=>{clearTimeout(sizeT);const r=$('flapRows').value,c=$('flapCols').value;if(r===''||c==='')drawSize();else setFsize(r,c)})});
+customOpen=sizeKey()==='custom';drawSize();
 $('flapStartBtn').onclick=()=>$('useVirtual').click();
 $('flapReplay').onclick=()=>{flap.set(blank(),{instant:true});setTimeout(()=>flap.set(flapGrid()),180)};
 function drawSound(){$('flapSound').setAttribute('aria-pressed',flapSound);$('flapSound').lastChild.textContent=flapSound?'Sound on':'Sound off'}
@@ -1453,17 +1497,17 @@ drawSound();
 const pageBase=()=>location.href.split(/[?#]/)[0];
 function shareUrl(g){let q='';
   if(g.flat().every(c=>c in Flap.CHAR)){const txt=g.map(r=>r.map(c=>Flap.CHAR[c]).join('').trim().replace(/\s+/g,' ')).filter(Boolean).join('\n');
-    if(txt&&JSON.stringify(Flap.text(txt))===JSON.stringify(g))q='text='+encodeURIComponent(txt)}
+    if(txt&&JSON.stringify(Flap.text(txt,fsize))===JSON.stringify(g))q='text='+encodeURIComponent(txt)}
   if(!q)q='b='+Flap.encode(g);
-  return `${pageBase()}?display&${q}${settings.finish==='white'?'&finish=white':''}`}
+  return `${pageBase()}?display&${q}${isNoteSize()?'':`&rows=${fsize.rows}&cols=${fsize.cols}`}${settings.finish==='white'?'&finish=white':''}`}
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
 $('flapDisplay').onclick=()=>{const w=open(`${pageBase()}?display${settings.finish==='white'?'&finish=white':''}`,'_blank');if(!w)toast('Your browser blocked the new window. Allow pop-ups for this site and try again.','err')};
 $('flapLink').onclick=async()=>{const u=shareUrl(flapGrid());try{await navigator.clipboard.writeText(u);toast('Link copied. It opens the board full screen.')}catch(e){prompt('Copy this link',u)}};
 $('flapPng').hidden=!HTMLCanvasElement.prototype.toBlob;
-$('flapPng').onclick=async()=>{const b=$('flapPng');b.disabled=true;try{download(await Flap.png(flapGrid(),{finish:settings.finish}),`flap-${dayKey()}.png`);toast('Image saved')}catch(e){toast("Couldn't save the image: "+(e.message||e),'err')}finally{b.disabled=false}};
+$('flapPng').onclick=async()=>{const b=$('flapPng');b.disabled=true;try{download(await Flap.png(flapGrid(),{finish:settings.finish,rows:fsize.rows,cols:fsize.cols}),`flap-${dayKey()}.png`);toast('Image saved')}catch(e){toast("Couldn't save the image: "+(e.message||e),'err')}finally{b.disabled=false}};
 $('flapVideo').hidden=!Flap.videoType();
 $('flapVideo').onclick=async()=>{const b=$('flapVideo'),lab=b.querySelector('b');b.disabled=true;lab.textContent='Recording…';$('flapStat').textContent='Recording the flip. Keep this tab open for a few seconds.';
-  try{const v=await Flap.record(flapGrid(),{finish:settings.finish,sound:flapSound});download(v,`flap-${dayKey()}.${/mp4/.test(v.type)?'mp4':'webm'}`);toast('Video saved')}
+  try{const v=await Flap.record(flapGrid(),{finish:settings.finish,sound:flapSound,rows:fsize.rows,cols:fsize.cols});download(v,`flap-${dayKey()}.${/mp4/.test(v.type)?'mp4':'webm'}`);toast('Video saved')}
   catch(e){toast("Couldn't record the video: "+(e.message||e),'err')}
   finally{b.disabled=false;lab.textContent='Record a video';flapStatus()}};
 function mirror(on){S.set('mirror',on);if(on&&onBoard)toFlap(onBoard,onBoardAt);drawSetup();if(cv==='flap')onEnter.flap()}
