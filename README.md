@@ -8,6 +8,17 @@ A phone-friendly web app for a Vestaboard Note (3 × 15 split-flap board): type 
 - On first launch, paste your Vestaboard Read/Write API key. It's stored only on that device; **no key lives in this repo**.
 - Data (templates, habits, countdowns…) is per device. Use Settings → Backup to move it between devices.
 
+### Flap — a virtual split-flap board
+
+No Vestaboard? On first launch, choose **Use a virtual board** next to the key prompt. Everything that would go to a real board (compose, paint, templates, countdowns, trackers, rotation, timed messages, games) flips on a board on screen instead, and nothing is sent to rw.vestaboard.com. If you have a key, nothing changes unless you turn on **Settings → Mirror my Note**, which shows a live copy of your board in Flap.
+
+- **Flap** section: the board, Replay, and an optional flap sound (off by default).
+- **Display**: `vestaboard/?display` shows only the board, full screen, with the screen kept awake and the cursor hidden. It follows what you send from the same browser. `?display&text=HELLO` shows a message (use `%0A` for a new row) and `?display&b=…` an exact layout, so a board can be shared as a link. Add `&finish=white` for the white Note. Keys: `F` full screen, `S` sound.
+- **Export**: save the board as a PNG, or record the flip as a video (MP4 or WebM, wherever the browser can record).
+- Reduced motion is respected: tiles change without flipping.
+
+The renderer is self-contained in `vestaboard/flap/flap.js` (canvas 2D, no dependencies) and can be reused: `new Flap(canvas).set(Flap.text('HELLO'))`.
+
 ## Cue — teleprompter (`teleprompter/`)
 
 A teleprompter for iPhone and Mac that follows your voice, or scrolls at the words-per-minute pace you set.
