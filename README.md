@@ -72,3 +72,17 @@ The random maps keep districts contiguous and within population tolerance, and n
 ## Galley — typeset documents (`galley/`)
 
 A document editor that sets Markdown and LaTeX as LaTeX-quality pages while you type, with a library of documents, templates, citations, version history, export to PDF, Word, LaTeX and more, and PDF form filling. It works offline once installed. See `galley/README.md`.
+
+## Corpus — a map of everything you've read (`corpus/`)
+
+Drop in PDFs, Markdown, text or Word files and Corpus splits them into passages, works out what each one is about with a small model running in the browser, and lays them out as a map where related ideas sit together. Nothing leaves the device.
+
+- **Read in:** drag and drop files or whole folders. Text is split at paragraphs and headings and keeps its file and page. Scanned PDFs with no text are flagged, not silently skipped.
+- **The map:** a WebGL atlas plate (a star chart in dark mode) that stays smooth at 50,000 passages. Regions and places are labelled with their most distinctive words and fade in and out as you zoom. Hover to preview a passage; click to read it in context. Colour by document, region or date.
+- **Search:** by meaning ("standing armies" finds passages that never use the words), by exact words, and "More like this" from any passage.
+- **Connections:** which documents overlap most, and the passages that link them.
+- **List view:** everything the map does, as an accessible list.
+- **Keeps your library:** stored on the device (IndexedDB), and new files are added without redoing the layout. Export the whole library as one `.corpus` file and import it elsewhere. **Delete everything from this device** removes the library and the downloaded model.
+- **Try an example:** eleven Federalist Papers with the work already done, so it opens instantly.
+
+The model is [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2) (22.7M parameters, Apache-2.0), run with transformers.js on WebGPU where available and WebAssembly otherwise. It is downloaded once from huggingface.co (about 30 MB, or 52 MB for the faster WebGPU version) and cached; that download is the only request Corpus makes off the device. See `corpus/README.md`.
