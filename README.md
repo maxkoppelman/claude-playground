@@ -25,3 +25,18 @@ A teleprompter for iPhone and Mac that follows your voice, or scrolls at the wor
 
 Write `# Section` lines, `[stage directions]` that are never read aloud, `*stressed words*`, `↑` and `↓` where your voice rises or falls (or `[up]` / `[down]`), and `/` for a breath (`//` holds a little longer in Pace). The editor toolbar inserts all of these.
 Voice tracking uses the browser's speech service (Apple's in Safari, Google's in Chrome), so it needs a connection. On iPhone it works best in a Safari tab.
+
+### Cadence — a score of your delivery (`teleprompter/cadence/`)
+
+Turn it on in the prompter's Settings → Cadence. After a take, Cue draws what you did as a score along the script, the way music is engraved:
+
+- **The score:** your pitch as a ribbon on a staff above the words (its thickness is how loud you were), rests where you paused with their length, a pace band in words per minute under each line, and fillers marked. Tap or drag anywhere to hear that moment; zoom in and it stays sharp.
+- **Against the script:** your `*stress*`, `↑`, `↓`, `/` and `//` marks are drawn on the score: solid where you delivered them, dotted where you didn't, with the reason in the summary.
+- **Summary in plain sentences:** average pace and range, fastest and slowest sentences, the longest pause and the longest run without one, level-pitch stretches, fillers per minute, and how the take ran against your target length. No scores out of 100.
+- **Compare:** overlay another take of the same script, or load any audio file as a reference and see it in the same notation.
+- **Live strip:** an optional thin pitch and pace line at the top of the prompter. It's off by default and never in a recording.
+- **Export:** the score as a PNG, the measurements as CSV (one row per word, or one per 20 ms frame).
+
+Everything is measured on the device: pitch (McLeod method) and loudness in an AudioWorklet, nothing uploaded. Cadence keeps a 16 kHz copy of the take's audio for playback on the device. Backups include the measurements, not the audio. Word timings come from voice following; in Pace mode Cadence lines the words up with your speech approximately and says so. If you never turn Cadence on, Cue doesn't load any of it.
+
+`teleprompter/cadence/test.html` checks the pitch, pause and pace measurements against generated audio with known values.
