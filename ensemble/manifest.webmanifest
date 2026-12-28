@@ -1,0 +1,16 @@
+{
+  "name": "Ensemble \u2014 Is this map gerrymandered?",
+  "short_name": "Ensemble",
+  "description": "Paint congressional districts on a real precinct map, then compare your map with thousands of random legal maps drawn in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F5F7F6",
+  "theme_color": "#F5F7F6",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

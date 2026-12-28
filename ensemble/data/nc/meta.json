@@ -1,0 +1,294 @@
+{
+ "key": "nc",
+ "name": "North Carolina",
+ "abbr": "NC",
+ "seats": 13,
+ "precincts": 2692,
+ "rings": 2701,
+ "points": 160245,
+ "edges": 7593,
+ "population": 9535483,
+ "grid": 65535,
+ "size": [
+  65535,
+  25613
+ ],
+ "metresPerUnit": 12.387354482288188,
+ "counties": 100,
+ "bridges": [],
+ "unit": "voting tabulation district (VTD)",
+ "elections": [
+  {
+   "key": "PRES16",
+   "label": "2016 President",
+   "dem": 2180316,
+   "rep": 2359749
+  },
+  {
+   "key": "SEN16",
+   "label": "2016 U.S. Senate",
+   "dem": 2119696,
+   "rep": 2392439
+  },
+  {
+   "key": "GOV16",
+   "label": "2016 Governor",
+   "dem": 2300381,
+   "rep": 2296039
+  },
+  {
+   "key": "SEN14",
+   "label": "2014 U.S. Senate",
+   "dem": 1370303,
+   "rep": 1416834
+  },
+  {
+   "key": "PRES12",
+   "label": "2012 President",
+   "dem": 2171293,
+   "rep": 2267353
+  },
+  {
+   "key": "GOV12",
+   "label": "2012 Governor",
+   "dem": 1925270,
+   "rep": 2437224
+  },
+  {
+   "key": "SEN10",
+   "label": "2010 U.S. Senate",
+   "dem": 1141700,
+   "rep": 1454082
+  },
+  {
+   "key": "SEN08",
+   "label": "2008 U.S. Senate",
+   "dem": 2240832,
+   "rep": 1883925
+  },
+  {
+   "key": "GOV08",
+   "label": "2008 Governor",
+   "dem": 2138044,
+   "rep": 1997141
+  }
+ ],
+ "plans": [
+  {
+   "key": "oldplan",
+   "label": "2011 enacted plan",
+   "note": "Struck down as a racial gerrymander in Cooper v. Harris (2017)."
+  },
+  {
+   "key": "newplan",
+   "label": "2016 enacted plan",
+   "note": "Challenged as a partisan gerrymander in Rucho v. Common Cause (2019); the Supreme Court held such claims non-justiciable in federal court."
+  },
+  {
+   "key": "judge",
+   "label": "Retired judges' plan",
+   "note": "Drawn by a bipartisan panel of retired judges in a 2016 Duke University simulation."
+  },
+  {
+   "key": "CD",
+   "label": "2019 remedial plan",
+   "note": "Used for the 2020 election after Harper v. Lewis in state court."
+  }
+ ],
+ "sections": {
+  "ringPrecinct": {
+   "file": "geometry.bin",
+   "type": "u32",
+   "offset": 0,
+   "length": 2701
+  },
+  "ringStart": {
+   "file": "geometry.bin",
+   "type": "u32",
+   "offset": 10804,
+   "length": 2702
+  },
+  "ringHole": {
+   "file": "geometry.bin",
+   "type": "u8",
+   "offset": 21612,
+   "length": 2701
+  },
+  "points": {
+   "file": "geometry.bin",
+   "type": "u16",
+   "offset": 24316,
+   "length": 320490
+  },
+  "pop": {
+   "file": "graph.bin",
+   "type": "u32",
+   "offset": 0,
+   "length": 2692
+  },
+  "county": {
+   "file": "graph.bin",
+   "type": "u16",
+   "offset": 10768,
+   "length": 2692
+  },
+  "adjStart": {
+   "file": "graph.bin",
+   "type": "u32",
+   "offset": 16152,
+   "length": 2693
+  },
+  "adj": {
+   "file": "graph.bin",
+   "type": "u32",
+   "offset": 26924,
+   "length": 15186
+  },
+  "centroid": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 87668,
+   "length": 5384
+  },
+  "D_PRES16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 109204,
+   "length": 2692
+  },
+  "R_PRES16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 119972,
+   "length": 2692
+  },
+  "D_SEN16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 130740,
+   "length": 2692
+  },
+  "R_SEN16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 141508,
+   "length": 2692
+  },
+  "D_GOV16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 152276,
+   "length": 2692
+  },
+  "R_GOV16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 163044,
+   "length": 2692
+  },
+  "D_SEN14": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 173812,
+   "length": 2692
+  },
+  "R_SEN14": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 184580,
+   "length": 2692
+  },
+  "D_PRES12": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 195348,
+   "length": 2692
+  },
+  "R_PRES12": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 206116,
+   "length": 2692
+  },
+  "D_GOV12": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 216884,
+   "length": 2692
+  },
+  "R_GOV12": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 227652,
+   "length": 2692
+  },
+  "D_SEN10": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 238420,
+   "length": 2692
+  },
+  "R_SEN10": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 249188,
+   "length": 2692
+  },
+  "D_SEN08": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 259956,
+   "length": 2692
+  },
+  "R_SEN08": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 270724,
+   "length": 2692
+  },
+  "D_GOV08": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 281492,
+   "length": 2692
+  },
+  "R_GOV08": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 292260,
+   "length": 2692
+  },
+  "plan_oldplan": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 303028,
+   "length": 2692
+  },
+  "plan_newplan": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 305720,
+   "length": 2692
+  },
+  "plan_judge": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 308412,
+   "length": 2692
+  },
+  "plan_CD": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 311104,
+   "length": 2692
+  }
+ },
+ "source": {
+  "repo": "https://github.com/mggg-states/NC-shapefiles",
+  "licence": "Open Database License (ODbL) 1.0; contents under the Database Contents License (DbCL) 1.0",
+  "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "year": "Population: 2010 Census. Elections: 2008 to 2016 general elections. Precincts: 2016 VTDs.",
+  "upstream": "North Carolina General Assembly, 2016 Redistricting Reference Data; demographics from NHGIS. Processed by MGGG.",
+  "rating": "MGGG rates this file A: all data from the state government, processed by MGGG staff."
+ }
+}
