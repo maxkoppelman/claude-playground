@@ -14,6 +14,7 @@ No Vestaboard? On first launch, choose **Use a virtual board** next to the key p
 
 - **Flap** section: the board, Replay, and an optional flap sound (off by default).
 - **Display**: `vestaboard/?display` shows only the board, full screen, with the screen kept awake and the cursor hidden. It follows what you send from the same browser. `?display&text=HELLO` shows a message (use `%0A` for a new row) and `?display&b=…` an exact layout, so a board can be shared as a link. Add `&finish=white` for the white Note. Keys: `F` full screen, `S` sound.
+- **Board size**: Note's 3 × 15, a Vestaboard's 6 × 22, or any custom size up to 12 × 40. Note's own messages are 3 × 15: on a bigger board they sit in the middle, and on a smaller one they're cropped around the words. Display links take `&rows=6&cols=22`, and `text=` links re-wrap to fill the board.
 - **Export**: save the board as a PNG, or record the flip as a video (MP4 or WebM, wherever the browser can record).
 - Reduced motion is respected: tiles change without flipping.
 

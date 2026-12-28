@@ -37,6 +37,10 @@
   // Board proportions, in tile widths.
   const ASPECT = 4 / 3, GAP = 0.15, PAD = 0.62;
 
+  // Board sizes: a Note is 3 × 15 and a Vestaboard 6 × 22; custom boards go up to MAX_ROWS × MAX_COLS.
+  const MAX_ROWS = 12, MAX_COLS = 40;
+  const clampInt = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+
   const prefersReduced = () => !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const blankGrid = (r = 3, c = 15) => Array.from({ length: r }, () => Array(c).fill(0));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -56,7 +60,7 @@
     constructor(canvas, opts = {}) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
-      this.opts = Object.assign({ rows: 3, cols: 15, finish: 'black', sound: false, backdrop: false, size: null, autoHeight: true, font: 'Archivo, "Helvetica Neue", Arial, sans-serif', reducedMotion: null, audio: 'speakers', onChange: null, onSettle: null }, Object.fromEntries(Object.entries(opts).filter(([, v]) => v !== undefined)));
+      this.opts = Object.assign({ rows: 3, cols: 15, finish: 'black', sound: false, backdrop: false, size: null, autoHeight: true, font: 'Archivo, "Helvetica Neue", Arial, sans-serif', reducedMotion: null, maxHeight: null, audio: 'speakers', onChange: null, onSettle: null }, Object.fromEntries(Object.entries(opts).filter(([, v]) => v !== undefined)));
       const { rows, cols } = this.opts;
       this.rows = rows; this.cols = cols;
       this.tiles = Array.from({ length: rows * cols }, () => ({ cur: 0, tgt: 0, moving: false, start: 0, a: 0, b: 0, t0: 0, dur: 0 }));
@@ -69,6 +73,7 @@
       if (!this.opts.size && root.ResizeObserver) {
         this._ro = new ResizeObserver(() => { if (this._sized()) { this.layout(); this.draw(); } });
         this._ro.observe(canvas);
+        if (canvas.parentElement) this._ro.observe(canvas.parentElement);
       }
       this.setSound(this.opts.sound);
       this.ready = (document.fonts && document.fonts.load ? document.fonts.load(`800 40px ${this.opts.font}`).catch(() => {}) : Promise.resolve())
@@ -97,6 +102,19 @@
       this._announce = true;
       if (this.opts.onChange) this.opts.onChange(this.grid);
       if (instant) { this.draw(); this._settled(); } else this._kick();
+      return this;
+    }
+
+    /** Change the number of rows and columns. The board redraws blank; call set() afterwards. */
+    setSize(rows, cols) {
+      rows = clampInt(rows, 1, MAX_ROWS, this.rows); cols = clampInt(cols, 1, MAX_COLS, this.cols);
+      if (rows === this.rows && cols === this.cols) return this;
+      this.rows = this.opts.rows = rows; this.cols = this.opts.cols = cols;
+      this.tiles = Array.from({ length: rows * cols }, () => ({ cur: 0, tgt: 0, moving: false, start: 0, a: 0, b: 0, t0: 0, dur: 0 }));
+      this.L = null; this._cw = this._ch = -1;
+      this._announce = false;
+      this.layout(); this.draw(); this._settled();
+      if (this.opts.onChange) this.opts.onChange(this.grid);
       return this;
     }
 
@@ -129,14 +147,22 @@
 
     /* ---------- layout ---------- */
     _sized() {
-      const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-      if (w === this._cw && h === this._ch) return false;
+      const w = this.canvas.clientWidth, h = this.canvas.clientHeight, p = this.canvas.parentElement ? this.canvas.parentElement.clientWidth : 0;
+      if (w === this._cw && h === this._ch && p === this._pw) return false;
+      this._pw = p;
       return true;
     }
     layout() {
       const fixed = this.opts.size, cv = this.canvas;
       const dpr = fixed ? 1 : Math.min(root.devicePixelRatio || 1, 2);
-      if (!fixed && this.opts.autoHeight && !this.opts.backdrop) cv.style.aspectRatio = this.ratio.toFixed(4);
+      if (!fixed && this.opts.autoHeight && !this.opts.backdrop) {
+        cv.style.aspectRatio = this.ratio.toFixed(4);
+        // a tall, narrow board would grow taller than the screen: narrow it to fit maxHeight instead
+        const mh = typeof this.opts.maxHeight === 'function' ? this.opts.maxHeight() : this.opts.maxHeight;
+        const avail = cv.parentElement ? cv.parentElement.clientWidth : 0;
+        const w = mh && avail && avail / this.ratio > mh ? Math.floor(mh * this.ratio) + 'px' : '';
+        if (cv.style.width !== w) cv.style.width = w;
+      }
       const cw = fixed ? fixed[0] : cv.clientWidth || 600, ch = fixed ? fixed[1] : cv.clientHeight || Math.round(cw / this.ratio);
       this._cw = cw; this._ch = ch;
       const W = Math.max(1, Math.round(cw * dpr)), H = Math.max(1, Math.round(ch * dpr));
@@ -338,6 +364,45 @@
   /* ---------- helpers ---------- */
   Flap.CHAR = CHAR; Flap.CODE = CODE; Flap.COLOR = COLOR; Flap.SEQ = SEQ;
   Flap.blank = blankGrid;
+  Flap.MAX_ROWS = MAX_ROWS; Flap.MAX_COLS = MAX_COLS;
+  /** A safe {rows, cols} from any input, falling back to 3 × 15. */
+  Flap.size = (rows, cols) => ({ rows: clampInt(rows, 1, MAX_ROWS, 3), cols: clampInt(cols, 1, MAX_COLS, 15) });
+
+  /** Put a grid on a board of another size. A grid that fits is centred (and unchanged at the same size);
+      one that doesn't is cropped around its content, so the words stay on the board. */
+  Flap.fit = function (grid, rows, cols) {
+    const out = blankGrid(rows, cols);
+    if (!grid || !grid.length) return out;
+    const sr = grid.length, sc = Math.max(...grid.map(r => (r ? r.length : 0)));
+    let y0 = Infinity, y1 = -1, x0 = Infinity, x1 = -1;
+    const rowHas = [], colHas = [];
+    grid.forEach((r, y) => (r || []).forEach((c, x) => { if (norm(c)) { rowHas[y] = colHas[x] = true; y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); } }));
+    if (y1 < 0) return out;
+    // offset from source index to target index along one axis
+    const axis = (src, dst, a, b, has) => {
+      if (src <= dst) return Math.floor((dst - src) / 2);
+      const span = b - a + 1, clamp = v => Math.min(src - dst, Math.max(0, v));
+      let w = Math.round((a + b + 1) / 2 - dst / 2);
+      if (span <= dst) w = Math.min(a, Math.max(b - dst + 1, w));
+      w = clamp(w);
+      // if the window landed on a gap between words, move it to the nearest content
+      let any = false;
+      for (let i = w; i < w + dst; i++) if (has[i]) { any = true; break; }
+      if (!any) {
+        const mid = w + (dst - 1) / 2;
+        let best = a;
+        for (let i = a; i <= b; i++) if (has[i] && Math.abs(i - mid) < Math.abs(best - mid)) best = i;
+        w = clamp(best - Math.floor((dst - 1) / 2));
+      }
+      return -w;
+    };
+    const oy = axis(sr, rows, y0, y1, rowHas), ox = axis(sc, cols, x0, x1, colHas);
+    grid.forEach((r, y) => (r || []).forEach((c, x) => {
+      const ty = y + oy, tx = x + ox;
+      if (ty >= 0 && ty < rows && tx >= 0 && tx < cols) out[ty][tx] = norm(c);
+    }));
+    return out;
+  };
 
   /** Lay text out on the board: uppercase, word-wrapped, centred both ways. Newlines start a new row. */
   Flap.text = function (text, o = {}) {
