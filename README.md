@@ -16,11 +16,15 @@ A teleprompter for iPhone and Mac that follows your voice, or scrolls at the wor
 - **Set pace:** exact words per minute (60–260). `[pause]` holds for 1.5 s (`[pause 3]` for 3 s). "Wait while I'm silent" holds the scroll until it hears you talk.
 - **Camera and video:** show the front camera (or any camera, including an iPhone via Continuity Camera on a Mac) behind the text and record clean takes. The text is never in the recording. Or play a video file behind the text for voice-overs.
 - **Takes that survive a crash:** every second of a recording is saved to the device as it's captured. If the app crashes or the phone closes Safari mid-take, the take is recovered next time you open Cue. Takes stay in the Takes list until you delete them.
+- **Practice mode:** read the script aloud and get a score out of 100 for how closely you followed it, with skipped, changed and added words marked on the script, ums and uhs, pace, per-section scores and your score history.
+- **Pronunciation guide:** type how to say a hard word in braces (`Nguyen{win}`), or save it once in the guide to show it in every script. Hints appear above the word, the guide can say words aloud, and it suggests words in your script that may be hard to say. Voice tracking and practice scoring listen for the respelling too.
+- **Air time:** set when you go live and Cue counts down to it in the library, editor and prompter, with a big countdown for the last 10 seconds. It can start scrolling on its own at air time, then counts the time you've been on air.
 - **Target length:** set the length you're aiming for (like 2:30). Cue tells you whether the script fits, can set the pace to fit it, and shows whether you're running long or short while you read.
 - **Phone in front of the screen:** mark where the phone sits and the text flows around it, above it or beside it.
 - **Eye line:** reading line position, narrow columns, and one-tap setups for phone selfie, laptop webcam, phone in front and prompter glass (mirrored).
 - **Float:** the prompter in an always-on-top window over Zoom, Meet or Photo Booth (Chrome on a Mac uses Document Picture-in-Picture; Safari uses video picture-in-picture).
 - **Control:** keyboard, presentation clickers, foot pedals, gamepads, or a second phone as a remote (pair with a QR code).
+- **Share links:** ⋯ → Share link… makes a link (and a QR code for shorter scripts) that opens the script in anyone's Cue, ready to add. The script is packed into the link itself after the `#`, so it isn't uploaded anywhere; anyone holding the link can read it.
 - **Scripts** stay on the device. Import `.docx`, `.md` or `.txt`; back up to JSON.
 
 Write `# Section` lines, `[stage directions]` that are never read aloud, `*stressed words*`, `↑` and `↓` where your voice rises or falls (or `[up]` / `[down]`), and `/` for a breath (`//` holds a little longer in Pace). The editor toolbar inserts all of these.

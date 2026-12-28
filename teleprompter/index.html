@@ -25,12 +25,12 @@
    TYPE: Atkinson Hyperlegible Next for the words you read (built for legibility at distance),
          Schibsted Grotesk for the controls around them. */
 :root{color-scheme:light dark;
-  --bg:#EEF0F3;--s1:#FFFFFF;--s2:#E3E6EB;--s3:#D7DBE1;--line:#D5D9E0;--ink:#121418;--mute:#5B6270;--cue:#A35800;--tone:#0A6BC2;
+  --bg:#EEF0F3;--s1:#FFFFFF;--s2:#E3E6EB;--s3:#D7DBE1;--line:#D5D9E0;--ink:#121418;--mute:#5B6270;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8;
   --tally:#FF3B2F;--tally-fill:#D92D20;--ok:#30D158;
   --ui:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
   --rd:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
   --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
-@media (prefers-color-scheme:dark){:root{--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA}}
+@media (prefers-color-scheme:dark){:root{--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -84,7 +84,9 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 .edbar .back{display:none}
 input.title{flex:1;border:0;background:transparent;font:700 clamp(22px,2.4vw,28px)/1.15 var(--ui);letter-spacing:-.02em;padding:6px 8px;border-radius:8px;min-height:44px}
 input.title:hover{background:var(--s2)}input.title:focus{outline:none;background:var(--s2)}
-.tools{display:flex;gap:2px;padding:0 14px 6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tools{display:flex;gap:2px;padding:0 14px 6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+.tools::-webkit-scrollbar{display:none}
+@media (max-width:1500px){.tools .btn{padding:0 8px}.tools [data-ins=h] .lbl,.tools #importBtn .lbl{display:none}}
 .tools .btn{min-height:34px;padding:0 10px;font-size:13.5px;gap:6px}
 .tools svg.i{width:17px;height:17px}
 .edwrap{flex:1;position:relative;min-height:0}
@@ -100,6 +102,7 @@ input.title:hover{background:var(--s2)}input.title:focus{outline:none;background
 .hl .he{color:var(--ink);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px}
 .hl .hr{color:var(--mute)}
 .hl .ht{color:var(--tone)}
+.hl .hp{color:var(--pron)}
 
 .run{border-left:1px solid var(--line);background:var(--s1);padding:calc(18px + var(--sat)) calc(18px + var(--sar)) calc(16px + var(--sab)) 18px;display:flex;flex-direction:column;gap:18px;overflow:auto}
 .dur{font:700 54px/1 var(--ui);letter-spacing:-.03em}
@@ -110,6 +113,21 @@ input.title:hover{background:var(--s2)}input.title:focus{outline:none;background
 .field>span{font-size:13px;color:var(--mute);font-weight:500;display:flex;justify-content:space-between}
 .field>span b{color:var(--ink);font-variant-numeric:tabular-nums}
 .tgt{display:flex;gap:8px}
+.chk2{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--mute);cursor:pointer}
+.chk2 input{width:16px;height:16px;accent-color:var(--ink);margin:0}
+input[type=time]{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--s1);font-size:15px;font-variant-numeric:tabular-nums;width:100%}
+.airline{margin-top:10px;font-weight:600;font-variant-numeric:tabular-nums;display:flex;gap:8px;align-items:center}
+.airline.live{color:var(--tally)}
+.airline .d,.airv .d{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+.airline.live .d,.airv.live .d{animation:pulse 1.2s infinite}
+.tc .airv{font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:#ffffff1a;display:inline-flex;gap:6px;align-items:center}
+.tc .airv.soon{background:color-mix(in srgb,var(--cue) 30%,transparent)}
+.tc .airv.live{background:var(--tally-fill);color:#fff}
+.aircount{position:absolute;left:50%;top:max(calc(56px + var(--sat)),calc(var(--rl) - var(--fs)*var(--lh)*.5 - min(24vw,130px) - 34px));transform:translateX(-50%);z-index:6;pointer-events:none;display:grid;justify-items:center;gap:2px;padding:8px 22px 10px;border-radius:18px;background:#000d;color:#fff}
+.aircount span{font:600 14px var(--ui);opacity:.8}
+@media (max-width:480px){.stage.airshow .tc .rem,.stage.airshow .tc .tgtv{display:none}.tc .airv{padding:1px 7px;font-size:12.5px}}
+.hud #recPill{flex-shrink:0}
+.aircount b{font:700 min(18vw,96px)/1 var(--ui);font-variant-numeric:tabular-nums;color:var(--tally)}
 .tgt input{min-height:36px;font-variant-numeric:tabular-nums;font-size:15px}
 .tgt .btn{min-height:36px;flex:none}
 .tc .tgtv{font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:#ffffff1a}
@@ -165,6 +183,38 @@ dialog::backdrop{background:#000a;-webkit-backdrop-filter:blur(3px);backdrop-fil
 .takes li>div{flex:1;display:grid;min-width:0}
 .takes b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .takes .rcv{font-style:normal;color:var(--cue);font-weight:600}
+dialog.wide{width:min(860px,calc(100vw - 24px))}
+.rtop{display:flex;gap:18px;align-items:center}
+.rscore{--p:0;width:96px;height:96px;border-radius:50%;flex:none;display:grid;place-content:center;text-align:center;background:radial-gradient(closest-side,var(--s1) 78%,transparent 80% 100%),conic-gradient(var(--ok) calc(var(--p)*1%),var(--s3) 0)}
+.rscore.low{background:radial-gradient(closest-side,var(--s1) 78%,transparent 80% 100%),conic-gradient(var(--cue) calc(var(--p)*1%),var(--s3) 0)}
+.rscore b{font:700 32px/1 var(--ui);font-variant-numeric:tabular-nums}
+.rscore span{font-size:11px;color:var(--mute)}
+.rchips{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.rchip{background:var(--s2);border-radius:12px;padding:10px 12px;display:grid}
+.rchip b{font-size:22px;font-variant-numeric:tabular-nums}
+.rchip span{font-size:12.5px;color:var(--mute)}
+.rhist{display:flex;align-items:flex-end;gap:4px;height:44px}
+.rhist i{flex:1;max-width:22px;background:var(--s3);border-radius:4px 4px 0 0}
+.rhist i:last-child{background:var(--ok)}
+.rsecs{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.rsecs li{display:grid;grid-template-columns:1fr auto 52px;gap:10px;padding:6px 10px;border-radius:8px;background:var(--s2);font-size:14px;text-align:right}
+.rsecs li span:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rscript{max-height:38dvh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:12px 16px;font:16px/1.75 var(--rd)}
+.rscript p{margin:0 0 10px}
+.rscript .rh{font-weight:700;color:var(--cue);font-size:13.5px;margin:12px 0 4px}
+.rscript del{color:var(--tally);text-decoration-thickness:2px}
+.rscript ins{color:var(--tone);text-decoration:none;font-size:.88em;font-style:italic}
+.rscript .rsub{text-decoration:underline wavy var(--cue);text-underline-offset:4px;position:relative}
+.rscript .rsub small{display:inline-block;font-size:.72em;color:var(--mute);margin-left:3px}
+.rscript .rsub small::before{content:"(";}.rscript .rsub small::after{content:")"}
+.rscript .rrest{color:var(--mute);opacity:.6}
+.rscript .rgap{opacity:.45}
+.stage dialog{--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}
+@media (max-width:640px){.stage.practicing #practicePill{display:none}}
+.pair .qr.shqr{width:auto;height:auto;max-width:min(300px,80vw)}
+.pair .qr.shqr svg{display:block;width:100%;height:auto}
+.shprev{margin:0;max-height:24dvh;overflow:auto;white-space:pre-wrap;font:15px/1.55 var(--rd);background:var(--s2);border-radius:12px;padding:12px 14px}
+.chips2{display:flex;flex-wrap:wrap;gap:6px}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:14px;margin:0}
 .keys dt{display:flex;gap:4px;justify-content:flex-end}
 .keys dd{margin:0;color:var(--mute)}
@@ -176,9 +226,9 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 
 /* ---------- prompter stage ---------- */
 .stage{color-scheme:dark;--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;
-  --tone:#5AC8FA;position:fixed;inset:0;z-index:50;background:#000;color:#F4F2EC;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--ui);
+  --tone:#5AC8FA;--pron:#C4A2FF;position:fixed;inset:0;z-index:50;background:#000;color:#F4F2EC;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--ui);
   --fs:56px;--lh:1.32;--rl:30%;--colw:88%;--txt:#F4F2EC;--dimtxt:#F4F2EC59;--bgc:#000}
-.stage[data-theme=paper]{--txt:#111;--bgc:#fff;--dimtxt:#11111166;--cue:#A35800;--tone:#0A6BC2}
+.stage[data-theme=paper]{--txt:#111;--bgc:#fff;--dimtxt:#11111166;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8}
 .stage[data-theme=amber]{--txt:#FFC24A;--bgc:#000;--dimtxt:#FFC24A66;--cue:#F4F2EC}
 .stage[data-theme=paper] .hud{background:linear-gradient(#ffffffe6,#fff0);color:#111}
 .stage[data-theme=paper] .dock{background:linear-gradient(#fff0,#ffffffcc 40%,#fff);color:#111}
@@ -217,6 +267,12 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 .content .b-hr{height:0;border-top:2px dashed color-mix(in srgb,var(--txt) 30%,transparent);margin:calc(var(--fs)*.8) 0}
 .content .em{font-weight:700;text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:.07em;text-underline-offset:.14em}
 .content .cue{font-style:italic;color:var(--cue);font-size:.7em}
+.content ruby{ruby-position:over;ruby-align:center}
+.content rt{font:600 .36em/1 var(--ui);color:var(--pron);letter-spacing:.02em;padding-bottom:.08em}
+.content .hasp{white-space:nowrap}
+.content .pr{font:600 .46em/1 var(--ui);color:var(--pron);margin-left:.3em;vertical-align:.25em}
+.content .pr::before{content:"/"}.content .pr::after{content:"/"}
+.stage[data-pron=above] .content{--lhx:.28em}
 .content .tone{color:var(--tone);font-weight:700;display:inline;position:relative;margin-left:-.12em;line-height:1}
 .content .tone.up{top:-.32em;font-size:.8em}
 .content .tone.down{top:.12em;font-size:.8em}
@@ -408,6 +464,10 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
   <symbol id="i-h" viewBox="0 0 24 24"><path d="M6 5v14M16 5v14M6 12h10M19 14.5l2-1.5v6"/></symbol>
   <symbol id="i-cue" viewBox="0 0 24 24"><path d="M9 4.5H5.5v15H9M15 4.5h3.5v15H15"/></symbol>
   <symbol id="i-pausecue" viewBox="0 0 24 24"><path d="M6 4.5H3.5v15H6M18 4.5h2.5v15H18M10 8.5v7M14 8.5v7"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12.5" r="8"/><path d="M12 8v4.5l3 2M9.5 2.5h5"/></symbol>
+  <symbol id="i-say" viewBox="0 0 24 24"><path d="M4 18.5V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H8z"/><path d="M8.5 9h7M8.5 12h4"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
   <symbol id="i-rise" viewBox="0 0 24 24"><path d="M5 18L18 5M9 5h9v9"/></symbol>
   <symbol id="i-fall" viewBox="0 0 24 24"><path d="M5 6l13 13M18 10v9H9"/></symbol>
   <symbol id="i-breath" viewBox="0 0 24 24"><path d="M14 4l-4 16"/></symbol>
@@ -448,6 +508,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
       <button class="btn ghost" data-ins="em" title="Stress these words" aria-label="Stress"><svg class="i"><use href="#i-bold"/></svg><span class="lbl">Stress</span></button>
       <button class="btn ghost" data-ins="up" title="Voice rises here (↑)" aria-label="Rising tone"><svg class="i"><use href="#i-rise"/></svg><span class="lbl">Rise</span></button>
       <button class="btn ghost" data-ins="down" title="Voice falls here (↓)" aria-label="Falling tone"><svg class="i"><use href="#i-fall"/></svg><span class="lbl">Fall</span></button>
+ <button class="btn ghost" data-ins="say" title="Add a pronunciation for the word at the cursor" aria-label="Pronunciation"><svg class="i"><use href="#i-say"/></svg><span class="lbl">Say</span></button>
       <button class="btn ghost" data-ins="breath" title="Take a breath here ( / ). Two slashes ( // ) hold a little longer in Pace" aria-label="Breath mark"><svg class="i"><use href="#i-breath"/></svg><span class="lbl">Breath</span></button>
       <button class="btn ghost" id="importBtn" title="Import a .txt, .md or .docx file" aria-label="Import a file"><svg class="i"><use href="#i-import"/></svg><span class="lbl">Import</span></button>
     </div>
@@ -456,16 +517,21 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 Start a line with # to begin a section.
 Put directions in [square brackets]. They show in amber and are never read aloud.
 Wrap words in *asterisks* to stress them.
-Mark tone with ↑ (voice rises) and ↓ (voice falls), and breaths with / or //."></textarea></div>
+Mark tone with ↑ (voice rises) and ↓ (voice falls), and breaths with / or //.
+Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
   </main>
 
   <aside class="run" id="run">
     <div>
       <div class="dur" id="runDur">0:00</div>
       <div class="facts"><span><b id="runWords">0</b> words</span><span id="runSecs">0 sections</span></div>
+      <div class="airline" id="runAirLine" hidden><span class="d"></span><span class="t"></span></div>
     </div>
     <label class="field"><span>Speaking pace <b id="runWpmV">140 wpm</b></span>
       <input type="range" id="runWpm" min="60" max="260" step="5"></label>
+    <div class="field"><span>Air time</span>
+      <div class="tgt"><input type="time" id="runAir" aria-label="Air time"><button class="btn sm" id="runAirClear" hidden>Clear</button></div>
+      <label class="chk2"><input type="checkbox" id="runAirAuto"> Start scrolling at air time</label></div>
     <div class="field"><span>Target length</span>
       <div class="tgt"><input type="text" id="runTarget" placeholder="None" aria-label="Target length, minutes and seconds" autocomplete="off">
         <button class="btn sm" id="runFit" disabled>Fit pace</button></div>
@@ -481,7 +547,8 @@ Mark tone with ↑ (voice rises) and ↓ (voice falls), and breaths with / or //
       <ul class="secs" id="runSecList"></ul>
     </div>
     <div class="spacer"></div>
-    <p class="hint">Write <code>[cue]</code> for directions, <code># Title</code> for sections, <code>*word*</code> for stress, <code>↑</code> <code>↓</code> for rising and falling tone, and <code>/</code> for a breath.</p>
+    <p class="hint">Write <code>[cue]</code> for directions, <code># Title</code> for sections, <code>*word*</code> for stress, <code>↑</code> <code>↓</code> for rising and falling tone, <code>/</code> for a breath, and <code>word{how to say it}</code> for pronunciation.</p>
+    <button class="btn wide" id="practiceBtn" style="min-height:44px"><svg class="i"><use href="#i-target"/></svg>Practise and get a score</button>
     <button class="btn go wide" id="startBtn" style="min-height:52px;font-size:17px"><svg class="i"><use href="#i-play"/></svg>Start prompter</button>
   </aside>
 </div>
@@ -509,10 +576,12 @@ Mark tone with ↑ (voice rises) and ↓ (voice falls), and breaths with / or //
   <header class="hud" id="hud">
     <button class="sib" id="closeBtn" aria-label="Close prompter"><svg class="i"><use href="#i-x"/></svg></button>
     <div class="ttl" id="pTitle"></div>
+    <span class="pill" id="practicePill" hidden><span class="d" style="background:var(--ok)"></span>Practice</span>
+    <button class="sib retry" id="scoreBtn" hidden>Score</button>
     <span class="pill rec" id="recPill" hidden><span class="d"></span><span id="recTime">REC 0:00</span></span>
     <span class="pill" id="vPill" hidden><span class="d"></span><span class="lvl"><i></i></span><span id="vText">Voice off</span></span>
     <button class="sib retry" id="retryVoice" hidden>Retry</button>
-    <div class="tc"><span class="tgtv" id="tcTgt" hidden></span><span id="tcEl">0:00</span><span class="rem" id="tcRem">−0:00</span></div>
+    <div class="tc"><span class="airv" id="tcAir" hidden><span class="d"></span><span class="t"></span></span><span class="tgtv" id="tcTgt" hidden></span><span id="tcEl">0:00</span><span class="rem" id="tcRem">−0:00</span></div>
   </header>
   <div class="heard" id="heard"><span id="heardT"></span></div>
   <nav class="dock" id="dock" aria-label="Prompter controls">
@@ -536,6 +605,7 @@ Mark tone with ↑ (voice rises) and ↓ (voice falls), and breaths with / or //
   </nav>
   <div class="zonedone" id="zoneDone" hidden><span>Drag the box over your phone. Pull a corner to resize.</span><button class="btn sm" id="zoneDoneBtn">Done</button></div>
   <div class="count" id="count" hidden><b id="countN">3</b></div>
+  <div class="aircount" id="airCount" hidden><span id="airCountFrom">On air in</span><b id="airCountN">10</b></div>
   <div class="wrapcard" id="wrapCard" hidden><div>
     <h2>That's the end of the script</h2>
     <p class="meta" id="wrapMeta" style="color:#ffffffa0;margin:0"></p>
@@ -585,6 +655,8 @@ Mark tone with ↑ (voice rises) and ↓ (voice falls), and breaths with / or //
         <div class="field"><span>Colours</span>
           <div class="seg" id="sTheme"><button data-v="night">White on black</button><button data-v="amber">Amber</button><button data-v="paper">Paper</button></div></div>
         <label class="sw"><span>Fade text I've read</span><input type="checkbox" id="sFade"></label>
+        <div class="field"><span>Pronunciations</span>
+          <div class="seg" id="sPron"><button data-v="above">Above the word</button><button data-v="after">After it</button><button data-v="off">Hidden</button></div></div>
         <label class="sw"><span>Show tone and breath marks<small>↑ rising, ↓ falling, / breath.</small></span><input type="checkbox" id="sTones"></label>
       </section>
       <section>
@@ -621,10 +693,13 @@ Mark tone with ↑ (voice rises) and ↓ (voice falls), and breaths with / or //
       </section>
       <section>
         <h3>More</h3>
+        <button class="btn sm" id="practiceBtn2" style="justify-self:start"><svg class="i"><use href="#i-target"/></svg>Practise and get a score</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn sm" id="remoteHostBtn"><svg class="i"><use href="#i-remote"/></svg>Phone remote</button>
           <button class="btn sm" id="floatBtn2"><svg class="i"><use href="#i-float"/></svg>Float window</button>
           <button class="btn sm" id="fullBtn"><svg class="i"><use href="#i-full"/></svg>Full screen</button>
+          <button class="btn sm" id="airBtn"><svg class="i"><use href="#i-clock"/></svg>Air time</button>
+          <button class="btn sm" id="pronBtn"><svg class="i"><use href="#i-say"/></svg>Pronunciations</button>
           <button class="btn sm" id="takesBtn"><svg class="i"><use href="#i-film"/></svg>Takes</button>
           <button class="btn sm" id="keysBtn"><svg class="i"><use href="#i-keys"/></svg>Shortcuts</button>
         </div>
@@ -694,11 +769,11 @@ const coarse=matchMedia('(pointer:coarse)').matches;
 const small=Math.min(screen.width,screen.height)<700;
 const DEF={mode:'voice',wpm:140,size:small?36:58,lh:1.32,width:small?100:86,col:'center',align:'left',read:small?24:30,
   band:true,fade:true,mirX:false,mirY:false,theme:'night',font:'hyper',countdown:3,lang:'',gate:false,heard:false,
-  cam:false,camDev:'',camDim:.4,camMir:true,zone:'off',zr:{x:.4,y:.42,w:.2,h:.5},cuePause:1.5,hover:false,local:false,tones:true};
+  cam:false,camDev:'',camDim:.4,camMir:true,zone:'off',zr:{x:.4,y:.42,w:.2,h:.5},cuePause:1.5,hover:false,local:false,tones:true,pron:'above'};
 const S=Object.assign({},DEF,store.get('settings',{}));
 if(typeof S.zone!=='string')S.zone=S.zone?'split':'off';
 if(!S.zr||typeof S.zr.x!=='number')S.zr={...DEF.zr};
-let saveSTimer;const saveS=()=>{clearTimeout(saveSTimer);saveSTimer=setTimeout(()=>store.set('settings',P.fellBack?{...S,mode:'voice'}:S),250)};
+let saveSTimer;const saveS=()=>{clearTimeout(saveSTimer);saveSTimer=setTimeout(()=>store.set('settings',PR.on&&PR.prevMode?{...S,mode:PR.prevMode}:P.fellBack?{...S,mode:'voice'}:S),250)};
 
 /* ---------------- scripts ---------------- */
 const SAMPLE=`# Welcome to Cue
@@ -732,6 +807,13 @@ function normWord(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').to
 function normTokens(s){return normWord(s).split(/[\s\-–—/]+/).filter(Boolean)}
 const HOLD_RE=/^(pause|beat|breathe?|breath|hold|stop|wait)\b/i;
 const TONE_RE=/^(up|rise|rising|down|fall|falling)$/i;
+/* pronunciation guide: Word{hint} in a script, or a saved entry that applies to every script */
+let PRON=store.get('pron',{});
+const pronKey=w=>normTokens(String(w).replace(/['\u2019]s$/i,'')).join(' ');
+const pronAlt=h=>normTokens(String(h).replace(/[-\u2010\u00b7.]/g,'')).join('');   // "NOO-yen" -> "nooyen": how a recognizer might spell it
+let HINTS=[];   // hints pulled out of the current line, as \u0002<n>\u0003 placeholders
+const unHint=t=>t.replace(/\u0002(\d+)\u0003/g,(m,i)=>'{'+HINTS[+i]+'}');
+function splitHint(w){let hint='';const text=w.replace(/\u0002(\d+)\u0003/g,(m,i)=>{if(!hint)hint=HINTS[+i].replace(/[\u2191\u2193\u2197\u2198]/g,'').trim();return ''});return {text,hint}}
 const TONE_CH=/[\u2191\u2193\u2197\u2198]/g;   // ↑ ↓ ↗ ↘
 const toneDir=ch=>/[\u2191\u2197]|^(up|rise|rising)$/i.test(ch)?'up':'down';
 
@@ -755,22 +837,26 @@ function parse(src){
     else if(b.type==='hr'){push({k:'hr'});u+=.5}
     else b.lines.forEach((line,li)=>{
       if(li)push({k:'br'});
-      line=line.replace(/([\u2191\u2193\u2197\u2198])([.,;:!?\u2026]+)/g,'$2$1').replace(/\[\s*([\u2191\u2193\u2197\u2198])\s*\]/g,'$1').replace(TONE_CH,' $& ');
+      HINTS=[];const lineStart=toks.length;
+      line=line.replace(/\{([^}\n]*)\}/g,(m,h)=>{HINTS.push(h);return '\u0002'+(HINTS.length-1)+'\u0003'}).replace(/([\u2191\u2193\u2197\u2198])([.,;:!?\u2026]+)/g,'$2$1').replace(/\[\s*([\u2191\u2193\u2197\u2198])\s*\]/g,'$1').replace(TONE_CH,' $& ');
       const re=/\[([^\]]*)\]|\*([^*]+)\*|([^\s\[]+)/g;let m;
       while((m=re.exec(line))){
         if(m[1]!=null&&TONE_RE.test(m[1].trim())){push({k:'t',dir:toneDir(m[1].trim())});continue}
         if(m[3]!=null&&/^[\u2191\u2193\u2197\u2198]$/.test(m[3])){push({k:'t',dir:toneDir(m[3])});continue}
         if(m[3]==='/'){push({k:'t',dir:'breath'});u+=.15;continue}
         if(m[3]==='//'){const t=push({k:'t',dir:'pause',hold:true,secs:.8});holds+=.8;u+=.3;continue}
-        if(m[1]!=null){const c=push({k:'c',text:m[1].trim()});c.hold=HOLD_RE.test(c.text);
+        if(m[1]!=null){const c=push({k:'c',text:unHint(m[1]).trim()});c.hold=HOLD_RE.test(c.text);
           if(c.hold){const n=c.text.match(/(\d+(?:\.\d+)?)/);c.secs=n?clamp(+n[1],.2,30):0;holds+=c.secs||S.cuePause}u+=.5}
         else{const parts=(m[2]!=null?m[2]:m[3]).split(/\s+/).filter(Boolean);
           for(const w of parts){
             if(/^[\u2191\u2193\u2197\u2198]$/.test(w)){push({k:'t',dir:toneDir(w)});continue}
             if(w==='/'){push({k:'t',dir:'breath'});u+=.15;continue}
             if(w==='//'){push({k:'t',dir:'pause',hold:true,secs:.8});holds+=.8;u+=.3;continue}
-            const n=normTokens(w);const t=push({k:'w',text:w,em:m[2]!=null,n});
-            if(n.length){words++;n.forEach(x=>align.push({n:x,ti:toks.length-1}));u+=1}else u+=.15}}
+            const sh=splitHint(w);
+            if(!sh.text){const pv=toks[toks.length-1];if(sh.hint&&pv&&pv.k==='w'&&toks.length-1>=lineStart){pv.hint=sh.hint;pv.auto=false;const a=align[align.length-1];if(a&&a.ti===toks.length-1)a.alt=pronAlt(sh.hint)}continue}   // "word {hint}"
+            const n=normTokens(sh.text);const t=push({k:'w',text:sh.text,em:m[2]!=null,n});
+            if(sh.hint)t.hint=sh.hint;else{const d=PRON[pronKey(sh.text)];if(d&&d.say){t.hint=d.say;t.auto=true}}
+            if(n.length){words++;n.forEach((x,k)=>align.push({n:x,ti:toks.length-1,alt:k===0&&t.hint?pronAlt(t.hint):null}));u+=1}else u+=.15}}
       }
     });
     b.end=toks.length;
@@ -792,18 +878,18 @@ function renderList(){
   if(!items.length){ul.innerHTML=`<li class="empty">${q?'No scripts match that search.':'No scripts yet. Tap + to write one.'}</li>`;return}
   ul.innerHTML=items.map(s=>{const st=statsFor(s);return `<li class="${s.id===curId?'on':''}"><button class="itm" data-id="${esc(s.id)}">
     <span class="it">${esc(s.title||'Untitled script')}</span><span class="ip">${esc(preview(s.body))}</span>
-    <span class="im"><span>${fmtNum(st.words)} words</span><span>${fmtClock(st.secs)}</span><span>${ago(s.updated)}</span></span></button></li>`}).join('');
+    <span class="im"><span>${fmtNum(st.words)} words</span><span>${fmtClock(st.secs)}</span><span>${s.airAt&&s.airAt>Date.now()?'Airs '+(new Date(s.airAt).toDateString()===new Date().toDateString()?'':new Date(s.airAt).toLocaleDateString([], {weekday:'short'})+' ')+fmtTimeOfDay(s.airAt):ago(s.updated)}</span></span></button></li>`}).join('');
 }
 $('list').addEventListener('click',e=>{const b=e.target.closest('.itm');if(b)openScript(b.dataset.id)});
 $('q').addEventListener('input',renderList);
-function openScript(id){curId=id;store.set('current',id);const s=cur();$('title').value=s.title;$('body').value=s.body;$('body').scrollTop=0;paintHL();updateStats();renderList();document.body.dataset.view='ed'}
+function openScript(id){curId=id;store.set('current',id);AIR.warned=AIR.fired=AIR.rehearsed=false;AIR.before=null;const s=cur();$('title').value=s.title;$('body').value=s.body;$('body').scrollTop=0;paintHL();updateStats();syncAirInputs();airTick();airArm();renderList();document.body.dataset.view='ed'}
 /* syntax colouring: a mirror layer behind a transparent textarea. Colour only, so glyph widths match exactly. */
 function paintHL(){const v=$('body').value;
   $('hl').innerHTML=v.split('\n').map(line=>{
     if(/^\s*#{1,6}\s*\S/.test(line))return `<span class="hh">${esc(line)}</span>`;
     if(/^\s*(-{3,}|\*{3,}|_{3,}|={3,})\s*$/.test(line))return `<span class="hr">${esc(line)}</span>`;
     return esc(line).replace(/\[[^\]]*\]/g,m=>`<span class="${/^\[\s*(up|rise|rising|down|fall|falling)\s*\]$/i.test(m)?'ht':'hc'}">${m}</span>`).replace(/\*([^*]+)\*/g,'<span class="he">*$1*</span>')
-      .replace(/[\u2191\u2193\u2197\u2198]|(^|\s)\/\/?(?=\s|$)/g,m=>`<span class="ht">${m}</span>`)}).join('\n')+'\n';
+      .replace(/[\u2191\u2193\u2197\u2198]|(^|\s)\/\/?(?=\s|$)/g,m=>`<span class="ht">${m}</span>`).replace(/\{[^}\n]*\}/g,m=>`<span class="hp">${m}</span>`)}).join('\n')+'\n';
   $('hl').scrollTop=$('body').scrollTop}
 $('body').addEventListener('scroll',()=>{$('hl').scrollTop=$('body').scrollTop});
 function newScript(body='',title=''){const s={id:uid(),title,body,created:Date.now(),updated:Date.now()};scripts.push(s);saveScripts();openScript(s.id);if(!title)$('title').focus();else $('body').focus()}
@@ -865,6 +951,7 @@ document.querySelector('.tools').addEventListener('click',e=>{const b=e.target.c
     case 'em':sel?insertText(`*${sel}*`):insertText('*stressed words*',1,15);break;
     case 'up':ta.setSelectionRange(z,z);insertText('\u2191');break;
     case 'down':ta.setSelectionRange(z,z);insertText('\u2193');break;
+    case 'say':pronFromEditor();break;
     case 'breath':ta.setSelectionRange(z,z);insertText((z&&!/\s/.test(ta.value[z-1])?' ':'')+'/ ');break;
   }});
 $('body').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!P.open){e.preventDefault();startPrompter()}});
@@ -882,18 +969,144 @@ $('edMenuBtn').onclick=e=>popMenu(e.currentTarget,[
   {icon:'play',label:'Start prompter',fn:()=>startPrompter()},
   {icon:'import',label:'Import a file…',fn:()=>$('fileIn').click()},
   {icon:'target',label:'Target length…',fn:targetDialog},
+  {icon:'clock',label:'Air time…',fn:airDialog},
+  {icon:'say',label:'Pronunciation guide',fn:showPronGuide},
+  {icon:'mic',label:'Practise and get a score',fn:()=>practiceStart()},
+  {icon:'share',label:'Share link…',fn:shareDialog},
   {icon:'export',label:'Download as text',fn:()=>download(`${(cur().title||'script').replace(/[^\w\- ]+/g,'')}.txt`,new Blob([cur().body],{type:'text/plain'}))},
   {icon:'copy',label:'Duplicate',fn:()=>{const s=cur(),t=s.target;newScript(s.body,(s.title||'Untitled')+' copy');if(t){cur().target=t;touched();updateStats()}}},
   '-',
   {icon:'trash',label:'Delete script',danger:true,fn:deleteCurrent}]);
 $('libMenuBtn').onclick=e=>popMenu(e.currentTarget,[
   {icon:'remote',label:'Use this device as a remote',fn:()=>openRemote()},
+  {icon:'share',label:'Open a share link…',fn:openLinkDialog},
   {icon:'film',label:'Takes',fn:showTakes},
   {icon:'cadence',label:'Cadence scores',fn:()=>openCadence(curId)},
+  {icon:'say',label:'Pronunciation guide',fn:showPronGuide},
   {icon:'keys',label:'Keyboard shortcuts',fn:showKeys},
   '-',
   {icon:'export',label:'Back up all scripts',fn:backup},
   {icon:'import',label:'Restore from backup…',fn:()=>$('backupIn').click()}]);
+/* ---------- pronunciation guide ---------- */
+function speak(text){if(!('speechSynthesis' in window)){toast('This browser can\'t speak words aloud.');return}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/[-\u2010\u00b7]/g,' ').toLowerCase());u.lang=S.lang||navigator.language||'en-US';u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
+function refreshDoc(){updateStats();if(!P.open)return;const keep=P.pos;P.doc=parse(cur().body);renderContent();P.pos=keep;relayout();if(V.on)vSyncToPos()}
+function pronSave(word,say,key){const k=key||pronKey(word);if(!k)return false;if(say)PRON[k]={word:String(word).replace(/['\u2019]s$/i,'').slice(0,80),say:say.slice(0,120)};else delete PRON[k];store.set('pron',PRON);refreshDoc();return true}
+const oneWord=w=>{w=String(w).trim();if(!pronKey(w)){toast('Type a word with letters in it.');return false}if(/\s/.test(w)){toast('Add one word at a time, so each hint sits over its own word.');return false}return true};
+/* the word at the editor's caret (or the selection), and any {hint} already after it */
+function pronFromEditor(){const ta=$('body'),v=ta.value;let a=ta.selectionStart,z=ta.selectionEnd;
+  const ob=v.lastIndexOf('{',a-1),cb=v.lastIndexOf('}',a-1);if(a===z&&ob>cb&&v.indexOf('}',a)>=0&&v.indexOf('}',a)<(v.indexOf('\n',a)<0?1e9:v.indexOf('\n',a))){a=z=ob}   // caret inside {hint}: use the word before it
+  if(a===z){while(a>0&&/[\p{L}\p{N}'’\-]/u.test(v[a-1]))a--;while(z<v.length&&/[\p{L}\p{N}'’\-]/u.test(v[z]))z++}
+  const word=v.slice(a,z).trim();if(!word||word.length>60){toast('Put the cursor on a word first.');return}
+  if(!oneWord(word))return;
+  const after=v.slice(z).match(/^\{([^}]*)\}/);
+  pronDialog(word,{inline:after?after[1]:null,onInline:say=>{ta.focus();if(after)ta.setSelectionRange(z,z+after[0].length);else ta.setSelectionRange(z,z);insertText(say?`{${say}}`:'')}})}
+function pronDialog(word,opt={}){if(!oneWord(word))return;const k=opt.key||pronKey(word),saved=PRON[k];const init=opt.inline!=null?opt.inline:saved?saved.say:'';
+  openDlg(`<h2>How do you say “${esc(word)}”?</h2>
+    <p class="meta" style="margin:0">Spell it the way it sounds, with the stressed part in capitals, like <b>win</b> for Nguyen or <b>SHIV-awn</b> for Siobhan. It shows above the word as you read, and voice tracking listens for it too.</p>
+    <div class="tgt"><input type="text" id="pSay" value="${esc(init)}" placeholder="How it sounds" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:18px">
+      <button class="btn sm" id="pHearW" title="Hear the word">${icon('speaker')}Word</button><button class="btn sm" id="pHearS" title="Hear your spelling">${icon('speaker')}Mine</button></div>
+    ${opt.onInline?`<label class="sw" style="font-size:14.5px"><span>Use for this word in every script<small>Otherwise the hint goes into this script only, right after the word.</small></span><input type="checkbox" id="pAll" ${opt.inline!=null?'':'checked'}></label>`:''}
+    <div class="acts">${saved||opt.inline?'<button class="btn" id="pDel">Remove</button>':''}<button class="btn" onclick="this.closest('dialog').close()">Cancel</button><button class="btn pri" id="pOk">Save</button></div>`);
+  $('pHearW').onclick=()=>speak(word);$('pHearS').onclick=()=>speak($('pSay').value||word);
+  const ok=()=>{const say=$('pSay').value.trim();const all=!opt.onInline||$('pAll').checked;$('dlg').close();
+    if(all){pronSave(saved?saved.word:word,say,k);if(opt.inline&&opt.onInline)opt.onInline('');toast(say?`“${word}” will show “${say}” in every script`:'Pronunciation removed')}
+    else{opt.onInline(say);toast(say?`Added “${say}” after “${word}”`:'Pronunciation removed')}
+    if(opt.after)opt.after()};
+  $('pOk').onclick=ok;$('pSay').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok()}});
+  if($('pDel'))$('pDel').onclick=()=>{$('dlg').close();if(saved)pronSave(word,'',k);if(opt.inline!=null&&opt.onInline)opt.onInline('');toast('Pronunciation removed');if(opt.after)opt.after()};
+  setTimeout(()=>$('pSay')&&$('pSay').focus(),50)}
+/* likely hard words: names mid-sentence, accents, long words, unusual letter runs */
+function hardWords(body){const d=parse(body),seen=new Map();
+  const common=new Set('I Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December English American OK Then Next Now So And But Yes No Thanks Hello'.split(' '));
+  const ENGLISH_CLUSTERS=/(nst|ngth|nds|rld|ght|nch|str|rch|rst|mpt|ndr|nkl|ngl|lth|dth|tch|sch|thr|chr|phr|shr|spr|scr|spl|ctl|xpl|xtr|rtl|rth)/gi;
+  d.toks.forEach((t,i)=>{if(t.k!=='w'||t.hint||!t.n.length)return;const w=t.text.replace(/^[^\p{L}]+|[^\p{L}'’]+$/gu,'');if(w.length<3||/^I['’]/.test(w))return;
+    const k=pronKey(w);if(!k||PRON[k]||seen.has(k))return;
+    const prev=d.toks[i-1],abbr=prev&&/^(dr|mr|mrs|ms|mx|st|prof|sr|jr|rev|gen|col|capt|lt|sgt|hon|fr|no|vs|mt)\.$/i.test(prev.text);
+    const startOfSentence=!prev||prev.k!=='w'||(!abbr&&/[.!?:][)"'”’\]]*$|^[“"(]/.test(prev.text))||/^[“"(]/.test(t.text);
+    const plain=/(ity|tion|sion|ment|ness|ship|ute|ing|ed|ers?|al|ous|ive|ic|ary|ory|ate|ance|ence|able|ible|ist|ism|ology|land|ton|ville|ford|field|wood|berg|burg|son|ings?|s)$/i.test(w);
+    let score=0;const bare=w.replace(ENGLISH_CLUSTERS,'a');
+    if(/[\u0300-\u036f]/.test(w.normalize('NFD'))||/[łøæœßðþ]/i.test(w))score+=3;
+    if(/^\p{Lu}/u.test(w)&&!startOfSentence&&!common.has(w)&&w.length>=4)score+=plain?.5:1.5;
+    const longest=Math.max(...w.split(/[-\u2010]/).map(x=>x.length));
+    if(longest>=13)score+=2;else if(longest>=10&&/(ae|oe|z|x|cc|mab|nib|cardia|itis|osis|ectomy|rrh)/i.test(w)&&!/ology$/i.test(w))score+=2;
+    if(/[^aeiouy\W']{5,}/i.test(bare)||/(cz|sz|zh|kh|ij|dzh|ghn|pf|bh|mh|aoi|ao|uu|aa|ii|q(?!u))/i.test(w)||/^(x[^a-z]?|ts|pt|ps(?![ty])|zh|dz|mb|ng|nd)/i.test(w))score+=2;
+    if(/[a-z][A-Z]/.test(w)&&w!==w.toUpperCase())score+=1;
+    if(score>=2)seen.set(k,{word:w,score,len:w.length,i})});
+  return [...seen.values()].sort((a,b)=>b.score-a.score||b.len-a.len||a.i-b.i).slice(0,20)}
+function showPronGuide(){
+  const entries=Object.entries(PRON).map(([k,e])=>({...e,k})).sort((a,b)=>a.word.localeCompare(b.word));const hard=hardWords(cur().body);
+  openDlg(`<h2>Pronunciation guide</h2>
+    <p class="meta" style="margin:0">Words here show how to say them above the word in every script. To add one for a single script, type it in braces right after the word: <b>Nguyen{win}</b>.</p>
+    <div class="tgt"><input type="text" id="gWord" placeholder="Add a word" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn sm" id="gAdd">Add</button></div>
+    ${entries.length?`<ul class="takes" id="gList">${entries.map(e=>`<li data-w="${esc(e.word)}" data-k="${esc(e.k)}"><div><b>${esc(e.word)}</b><span class="meta" style="color:var(--pron)">${esc(e.say)}</span></div>
+      <button class="ib" data-act="hear" aria-label="Hear it">${icon('speaker')}</button><button class="btn sm" data-act="edit">Edit</button><button class="ib" data-act="del" aria-label="Remove">${icon('trash')}</button></li>`).join('')}</ul>`:'<p class="meta" style="margin:0">No words yet.</p>'}
+    ${hard.length?`<h3 style="margin:6px 0 0;font-size:14px">Words in “${esc(cur().title||'this script')}” that might be hard to say</h3><div class="chips2" id="gHard">${hard.map(h=>`<button class="btn sm" data-w="${esc(h.word)}">${esc(h.word)}</button>`).join('')}</div>`:''}
+    <div class="acts"><button class="btn pri" onclick="this.closest('dialog').close()">Done</button></div>`);
+  const reopen=()=>setTimeout(showPronGuide,60);
+  $('gAdd').onclick=()=>{const w=$('gWord').value.trim();if(w&&oneWord(w))pronDialog(w,{after:reopen})};$('gWord').addEventListener('keydown',e=>{if(e.key==='Enter')$('gAdd').click()});
+  $('gHard')?.addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b)pronDialog(b.dataset.w,{after:reopen})});
+  $('gList')?.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const li=b.closest('li'),w=li.dataset.w,k=li.dataset.k,en=PRON[k];
+    if(b.dataset.act==='hear')speak(en?en.say:w);else if(b.dataset.act==='edit')pronDialog(w,{after:reopen,key:k});else{pronSave(w,'',k);b.closest('li').remove();toast(`Removed “${w}”`)}})}
+/* ---------- air time: count down to going live ---------- */
+function fmtSpan(ms){const s=Math.max(0,Math.round(ms/1000));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`}
+const fmtTimeOfDay=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+/* "19:30" -> the next time it's 19:30 (today, or tomorrow if that's already more than a minute ago) */
+function airFromInput(v){const m=String(v||'').match(/^(\d{1,2}):(\d{2})/);if(!m)return 0;const d=new Date();d.setHours(+m[1],+m[2],0,0);if(d.getTime()<Date.now()-60000)d.setDate(d.getDate()+1);return d.getTime()}
+const toInput=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function airState(sc){sc=sc||cur();if(!sc||!sc.airAt)return null;const d=sc.airAt-Date.now();
+  if(d>0){const up=Math.ceil(d/1000)*1000;return {before:true,ms:d,shown:up,label:`On air in ${fmtSpan(up)}`}}
+  if(-d<6*3600000)return {before:false,ms:-d,label:`On air ${fmtSpan(-d)}`};
+  return null}   // long past: stop showing it
+function setAir(at,auto){const sc=cur();sc.airAt=at||0;if(auto!=null)sc.airAuto=!!auto;AIR.warned=AIR.fired=AIR.rehearsed=false;touched();airTick();syncAirInputs();airArm();renderList()}
+function syncAirInputs(){const sc=cur(),live=!!(sc.airAt&&airState(sc));$('runAir').value=live?toInput(sc.airAt):'';$('runAirClear').hidden=!live;$('runAirAuto').checked=!!sc.airAuto;$('runAirAuto').disabled=!sc.airAt}
+function airDialog(){const sc=cur();
+  openDlg(`<h2>Air time</h2><p class="meta" style="margin:0">When do you go live? Cue counts down to it in the editor and the prompter, with a big countdown for the last 10 seconds.</p>
+    <input type="time" id="dAir" value="${sc.airAt?toInput(sc.airAt):''}" style="font-size:22px;min-height:52px">
+    <label class="chk2" style="font-size:15px;color:var(--ink)"><input type="checkbox" id="dAirAuto" ${sc.airAuto?'checked':''}> Start scrolling at air time</label>
+    <p class="meta" style="margin:0">Keep the prompter open for it to start on its own. With voice tracking, some browsers still need a tap to start listening.</p>
+    <div class="acts"><button class="btn" id="dAirClear">No air time</button><button class="btn pri" id="dAirSet">Set air time</button></div>`);
+  $('dAirSet').onclick=()=>{const at=airFromInput($('dAir').value);if(!at){toast('Pick a time first.');return}setAir(at,$('dAirAuto').checked);$('dlg').close();
+    toast(`On air at ${fmtTimeOfDay(at)}${new Date(at).getDate()!==new Date().getDate()?' tomorrow':''}`)};
+  $('dAirClear').onclick=()=>{setAir(0,false);$('dlg').close();toast('Air time cleared')}}
+$('runAir').addEventListener('change',e=>{const at=airFromInput(e.target.value);setAir(at);if(at)toast(`On air at ${fmtTimeOfDay(at)}${new Date(at).getDate()!==new Date().getDate()?' tomorrow':''}`)});
+$('runAirClear').onclick=()=>setAir(0,false);
+$('runAirAuto').addEventListener('change',e=>{cur().airAuto=e.target.checked;touched()});
+$('airBtn').onclick=()=>airDialog();
+const AIR={warned:false,fired:false,last:'',before:null,lineTxt:'',hudTxt:'',hudCls:'',lastRun:0,timer:0,rehearsed:false};
+const setText=(el,txt)=>{const t=el.querySelector('.t');if(t&&t.textContent!==txt)t.textContent=txt};
+function airTick(){const sc=cur(),st=airState(sc);AIR.lastRun=Date.now();
+  // editor and start bar (only touch the DOM when something changed)
+  const line=$('runAirLine');
+  if(!!st!==!line.hidden)line.hidden=!st;
+  if(st){const cls='airline'+(st.before?'':' live');if(line.className!==cls)line.className=cls;setText(line,st.label);if($('sbFacts').textContent!==st.label)$('sbFacts').textContent=st.label;AIR.last=st.label}
+  else if(AIR.last){updateStats();AIR.last=''}
+  if(st&&AIR.before!==null&&AIR.before!==st.before)renderList();   // "Airs 7:30 PM" becomes the edit time
+  if(!st&&AIR.before===true)renderList();
+  AIR.before=st?st.before:null;
+  // prompter
+  const tv=$('tcAir'),ac=$('airCount');
+  if(tv.hidden!==(!st||!P.open))tv.hidden=!st||!P.open;
+  let showCount=false;
+  if(st&&P.open){
+    const narrow=innerWidth<480,cls='airv'+(st.before?(st.ms<60000?' soon':''):' live');if(tv.className!==cls)tv.className=cls;
+    setText(tv,st.before?fmtSpan(st.shown):(narrow?'+':'On air ')+fmtSpan(Math.floor(st.ms/1000)*1000));
+    tv.title=st.before?`On air at ${fmtTimeOfDay(sc.airAt)}`:`On air since ${fmtTimeOfDay(sc.airAt)}`;
+    $('stage').classList.toggle('airshow',narrow);
+    if(st.before&&st.ms<=60500&&st.ms>45000&&!AIR.warned){AIR.warned=true;toast('One minute to air.');if(navigator.vibrate)navigator.vibrate(60)}
+    if(st.before&&st.ms<=10500&&!P.run&&!countTimer){showCount=innerHeight>=500;$('airCountN').textContent=Math.ceil(st.ms/1000);
+      if(sc.airAuto&&P.elapsed>0&&!AIR.rehearsed){AIR.rehearsed=true;seekTo(0);P.elapsed=0;if(V.on||S.mode==='voice')vSyncToPos(0)}   // a rehearsal run moved it: go live from the top
+      $('airCountFrom').textContent=sc.airAuto?(P.pos<.5?'Starts from the top':'Starts from here'):'On air in'}
+    if(!st.before&&!AIR.fired){AIR.fired=true;showHud();
+      if(st.ms<=10000&&sc.airAuto&&!P.run&&!countTimer){
+        const d=(P.win||window).document.querySelector('dialog[open]');if(d)d.close();if(!$('sheet').hidden)toggleSheet(false);if(zoneEdit)zoneEditEnd();
+        startRun({nocount:true});toast('You\'re on air.')}
+      else if(!P.run)toast(st.ms<=10000?'You\'re on air.':`You went on air ${fmtSpan(st.ms)} ago.`)}}
+  if(ac.hidden!==!showCount)ac.hidden=!showCount}
+setInterval(airTick,250);
+/* timers in hidden or floating pages are throttled: also tick from the render loop, at air time itself, and on return */
+function airArm(){clearTimeout(AIR.timer);const sc=cur();if(!sc||!sc.airAt)return;const d=sc.airAt-Date.now();if(d>0&&d<2**31-1)AIR.timer=setTimeout(airTick,d+20)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')airTick()});
 function targetDialog(){const st=quickStats(cur().body,S.wpm),tg=cur().target||0;
   openDlg(`<h2>Target length</h2><p class="meta" style="margin:0">At ${S.wpm} wpm this script runs ${fmtClock(st.secs)}. Set the length you're aiming for and Cue shows whether you're running long or short as you read.</p>
     <input type="text" id="dTarget" placeholder="2:30" value="${tg?fmtClock(tg):''}" style="font-size:20px;font-variant-numeric:tabular-nums">
@@ -912,7 +1125,7 @@ function download(name,blob){const a=document.createElement('a');a.href=URL.crea
 function persistStorage(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().then(ok=>{TK.persisted=!!ok}).catch(()=>{})}catch(e){}
   if((isSafari||isIOS)&&!standalone&&!store.get('itpNote',false)){store.set('itpNote',true);
     setTimeout(()=>toast(isIOS?'Tip: add Cue to your Home Screen so Safari never clears your scripts.':'Tip: Safari can clear site data after 7 days away. Back up scripts from the ⋯ menu.'),1500)}}
-async function backup(){store.set('lastBackup',Date.now());const data={app:'cue',v:1,scripts,settings:S};
+async function backup(){store.set('lastBackup',Date.now());const data={app:'cue',v:1,scripts,settings:S,pron:PRON};
   if(CAD.used){try{const C=await loadCadence();const c=C&&await C.exportBackup();if(c&&c.takes.length)data.cadence=c}catch(e){}}   // Cadence scores, only for people who have used it
   download(`cue-scripts-${new Date().toISOString().slice(0,10)}.json`,new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));toast(`Backed up ${scripts.length} script${scripts.length===1?'':'s'}${data.cadence?` and ${data.cadence.takes.length} Cadence score${data.cadence.takes.length===1?'':'s'}`:''}`)}
 $('backupIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -922,11 +1135,13 @@ $('backupIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
       const id=typeof s.id==='string'&&/^[a-z0-9]{4,40}$/i.test(s.id)?s.id:uid(),title=typeof s.title==='string'?s.title:'',upd=+s.updated||Date.now();
       const ex=scripts.find(x=>x.id===id);
       const target=+s.target>0?+s.target:0;
-      if(ex){if(upd>ex.updated){ex.title=title;ex.body=s.body;ex.target=target;ex.updated=upd;n++;if(id===curId)curChanged=true}}
-      else{scripts.push({id,title,body:s.body,target,created:+s.created||Date.now(),updated:upd});n++}}
-    saveScripts();renderList();if(curChanged){$('title').value=cur().title;$('body').value=cur().body;paintHL();updateStats()}
+      const airAt=+s.airAt>0?+s.airAt:0,airAuto=!!s.airAuto;
+      if(ex){if(upd>ex.updated){Object.assign(ex,{title,body:s.body,target,airAt,airAuto,updated:upd});n++;if(id===curId)curChanged=true}}
+      else{scripts.push({id,title,body:s.body,target,airAt,airAuto,created:+s.created||Date.now(),updated:upd});n++}}
+    let np=0;if(j.pron&&typeof j.pron==='object'){for(const [k,v] of Object.entries(j.pron)){if(v&&typeof v.say==='string'&&typeof v.word==='string'&&!PRON[k]&&k.length<=80){PRON[k]={word:v.word.slice(0,80),say:v.say.slice(0,120)};np++}}store.set('pron',PRON)}
+    saveScripts();renderList();if(curChanged){$('title').value=cur().title;$('body').value=cur().body;paintHL();updateStats();syncAirInputs()}
     let cn=0;if(j.cadence&&Array.isArray(j.cadence.takes)&&j.cadence.takes.length){try{const C=await loadCadence();cn=C?await C.importBackup(j.cadence):0;if(cn){CAD.used=true;store.set('cadence',CAD)}}catch(e){}}
-    toast(n||cn?`Restored ${n} script${n===1?'':'s'}${cn?` and ${cn} Cadence score${cn===1?'':'s'}`:''}`:'Your scripts were already up to date')}
+    toast(n||np||cn?[n?`Restored ${n} script${n===1?'':'s'}`:'',np?`${np} pronunciation${np===1?'':'s'}`:'',cn?`${cn} Cadence score${cn===1?'':'s'}`:''].filter(Boolean).join(' and '):'Your scripts were already up to date')}
   catch(err){toast("That file isn't a Cue backup.")}};
 
 /* import .txt / .md / .rtf / .docx */
@@ -943,6 +1158,85 @@ $('fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
     const s=cur();if(!s.body.trim()){s.body=text;if(!s.title)s.title=name;s.updated=Date.now();saveScripts();openScript(s.id)}else newScript(text,name);
     toast(`Imported "${name}"`)}
   catch(err){console.error(err);toast("Couldn't read that file. Try saving it as .docx or plain text.")}};
+/* =====================================================================
+   Share links: the script travels inside the link, after the #. Browsers
+   never send that part to a server, so the script isn't uploaded anywhere.
+   Format: #s=1.<base64url(deflate-raw(JSON))>  (or #s=0.<base64url(JSON)>
+   where the browser can't compress).
+   ===================================================================== */
+const b64u={enc(bytes){let s='';for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+  dec(str){const b=atob(str.replace(/-/g,'+').replace(/_/g,'/'));const out=new Uint8Array(b.length);for(let i=0;i<b.length;i++)out[i]=b.charCodeAt(i);return out}};
+async function streamBytes(stream,limit){const r=stream.getReader(),parts=[];let n=0;
+  for(;;){const {done,value}=await r.read();if(done)break;n+=value.length;if(n>limit){try{r.cancel()}catch(e){}throw new Error('too big')}parts.push(value)}
+  const out=new Uint8Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out}
+async function makeShareLink(sc){
+  const d=parse(sc.body),pron={};
+  d.toks.forEach(t=>{if(t.k==='w'&&t.auto&&t.hint){const k=pronKey(t.text);if(PRON[k])pron[k]=PRON[k]}});   // hints from my guide that this script uses
+  const data={v:1,t:sc.title||'',b:sc.body,...(sc.target?{g:sc.target}:{}),...(Object.keys(pron).length?{p:pron}:{})};
+  const raw=new TextEncoder().encode(JSON.stringify(data));let payload;
+  if(window.CompressionStream){const z=await streamBytes(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw')),1e8);payload='1.'+b64u.enc(z)}
+  else payload='0.'+b64u.enc(raw);
+  return location.origin+location.pathname+'#s='+payload}
+async function readShareLink(frag){
+  const m=frag.match(/^([01])\.([A-Za-z0-9_-]+)$/);if(!m)throw new Error('bad link');
+  let bytes=b64u.dec(m[2]);
+  if(m[1]==='1'){if(!window.DecompressionStream)throw new Error('This browser can\'t open compressed share links. Update it, or ask for the script as a file.');
+    bytes=await streamBytes(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')),4e6)}
+  const j=JSON.parse(new TextDecoder().decode(bytes));
+  if(!j||typeof j.b!=='string')throw new Error('bad link');
+  return {title:typeof j.t==='string'?j.t.slice(0,200):'',body:j.b,target:+j.g>0&&+j.g<86400?+j.g:0,pron:j.p&&typeof j.p==='object'?j.p:null}}
+const SHARE={err:0,pending:null};
+const fragFrom=t=>{const m=String(t||'').trim().match(/#s=([01]\.[A-Za-z0-9_-]+)/)||String(t||'').trim().match(/^([01]\.[A-Za-z0-9_-]{8,})$/);return m?m[1]:null};
+async function openLinkDialog(){let clip='';try{clip=await navigator.clipboard.readText()}catch(e){}
+  const f=fragFrom(clip);if(f){openShared(f);return}
+  openDlg(`<h2>Open a share link</h2><p class="meta" style="margin:0">Paste a Cue share link someone sent you.</p>
+    <input type="text" id="olIn" placeholder="https://…#s=…" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:16px">
+    <div class="acts"><button class="btn" onclick="this.closest('dialog').close()">Cancel</button><button class="btn pri" id="olGo">Open</button></div>`);
+  const go=()=>{const f2=fragFrom($('olIn').value);if(!f2){toast('That isn\'t a Cue share link. It should contain #s=.');return}$('dlg').close();openShared(f2)};
+  $('olGo').onclick=go;$('olIn').addEventListener('keydown',e=>{if(e.key==='Enter')go()});setTimeout(()=>$('olIn')&&$('olIn').focus(),50)}
+async function copyText(text){
+  try{await navigator.clipboard.writeText(text);toast('Link copied');return true}catch(e){}
+  const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('aria-hidden','true');Object.assign(ta.style,{position:'fixed',left:'-9999px',top:'0',opacity:'0'});
+  ($('dlg').open?$('dlgBody'):document.body).appendChild(ta);ta.focus();ta.setSelectionRange(0,text.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();
+  toast(ok?'Link copied':'Couldn\'t copy automatically. Select the link and copy it.');return ok}
+async function shareDialog(){const sc=cur();
+  if(!sc.body.trim()){toast('Write something first, then share it.');return}
+  let url;try{url=await makeShareLink(sc)}catch(e){toast('Couldn\'t make a link for this script.');return}
+  const st=quickStats(sc.body,S.wpm),long=url.length>8000;
+  let qrSvg='';try{await loadScript('vendor/qrcode.js');const qr=qrcode(0,'L');qr.addData(url);qr.make();
+    const mc=qr.getModuleCount();if(mc<=89){const cell=Math.max(2,Math.floor(264/mc));qrSvg=qr.createSvgTag({cellSize:cell,margin:0}).replace('<svg ','<svg shape-rendering="crispEdges" ')}}catch(e){}
+  openDlg(`<h2>Share “${esc(sc.title||'Untitled script')}”</h2>
+    <p class="meta" style="margin:0">Anyone with this link can open the script in Cue and add it to their own scripts. The script is packed into the link itself. Cue doesn't upload it, but anyone who has the link can read it, including anyone it's forwarded to, and the app you send it with keeps a copy. For anything confidential, share it another way.</p>
+    <div class="tgt"><input type="text" id="shUrl" readonly value="${esc(url)}" style="font-size:14px;font-variant-numeric:normal"><button class="btn sm pri" id="shCopy">Copy link</button></div>
+    <p class="meta" style="margin:0">${fmtNum(st.words)} words, ${fmtNum(url.length)} characters.${long?' This link is long, so some apps may cut it off. If it doesn\'t open, send the script as a file with Download as text.':''}</p>
+    ${qrSvg?`<div class="pair"><div class="qr shqr" role="img" aria-label="QR code for the link">${qrSvg}</div><span class="meta">Scan to open on a phone.</span></div>`:'<p class="meta" style="margin:0">This script is too long for a QR code to scan reliably, so send the link instead.</p>'}
+    <div class="acts">${navigator.share?'<button class="btn" id="shShare">'+icon('share')+'Share…</button>':''}<button class="btn pri" onclick="this.closest('dialog').close()">Done</button></div>`);
+  $('shUrl').addEventListener('focus',e=>e.target.select());
+  $('shCopy').onclick=()=>copyText(url);
+  if($('shShare'))$('shShare').onclick=()=>{navigator.share({title:sc.title||'Script',url}).catch(()=>{})};
+}
+/* someone opened a share link */
+async function openShared(frag){
+  const link=location.origin+location.pathname+'#s='+frag;
+  if(location.hash)history.replaceState(null,'',location.pathname+location.search);   // don't leave the script in the address bar
+  let sh;try{sh=await readShareLink(frag)}catch(e){SHARE.err=Date.now();toast(/browser/.test(e.message)?e.message:'That share link is incomplete or damaged. Ask for it again.');return false}
+  const same=scripts.find(x=>x.body===sh.body&&(x.title||'')===sh.title);
+  const st=quickStats(sh.body,S.wpm);
+  const newPron=sh.pron&&!Array.isArray(sh.pron)?Object.entries(sh.pron).filter(([k,v])=>v&&typeof v.say==='string'&&typeof v.word==='string'&&k.length<=80&&k===pronKey(v.word)&&!Object.prototype.hasOwnProperty.call(PRON,k)):[];
+  const mergePron=()=>{if(!newPron.length)return;newPron.forEach(([k,v])=>{PRON[k]={word:v.word.slice(0,80),say:v.say.slice(0,120)}});store.set('pron',PRON);refreshDoc()};
+  const inSafariNotApp=isIOS&&!standalone;
+  const prev=sh.body.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,6).join('\n');
+  openDlg(`<h2>Open “${esc(sh.title||'Untitled script')}”?</h2>
+    <p class="meta" style="margin:0">Someone shared this script with you. ${fmtNum(st.words)} words, about ${fmtClock(st.secs)} at ${S.wpm} wpm.${newPron.length?` It comes with ${newPron.length} pronunciation${newPron.length===1?'':'s'} for your guide.`:''}</p>
+    <pre class="shprev">${esc(prev)}${sh.body.split('\n').filter(x=>x.trim()).length>6?'\n…':''}</pre>
+    ${same?`<p class="meta" style="margin:0">You already have this script.${newPron.length?' Opening it adds the new pronunciations to your guide.':''}</p>`:''}
+    ${inSafariNotApp?'<p class="meta" style="margin:0">Using Cue from your Home Screen? This opened in Safari, which keeps separate scripts. Copy the link, then in the Home Screen app choose ⋯ › Open a share link. <button class="btn sm" id="shCopyApp" style="margin-top:6px">Copy link</button></p>':''}
+    <div class="acts"><button class="btn" onclick="this.closest('dialog').close()">Cancel</button>${same?'<button class="btn pri" id="shOpenExisting">Open it</button>':'<button class="btn" id="shAdd">Add to my scripts</button><button class="btn pri" id="shAddGo">'+icon('play')+'Add and start</button>'}</div>`);
+  const add=()=>{const s2={id:uid(),title:sh.title,body:sh.body,target:sh.target,created:Date.now(),updated:Date.now()};scripts.push(s2);saveScripts();
+    $('dlg').close();openScript(s2.id);mergePron();toast(`Added “${sh.title||'Untitled script'}”`)};
+  if($('shCopyApp'))$('shCopyApp').onclick=()=>copyText(link);
+  if(same)$('shOpenExisting').onclick=()=>{$('dlg').close();openScript(same.id);mergePron()};
+  else{$('shAdd').onclick=add;$('shAddGo').onclick=()=>{add();startPrompter()}}}
 async function readDocx(file){
   const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer);
   let e=buf.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('not a zip');
@@ -981,7 +1275,7 @@ function voiceUnsupportedMsg(){return isIOS&&standalone?'Voice tracking needs Sa
 const P={open:false,doc:null,lines:[],utoks:[],pos:0,run:false,seek:null,elapsed:0,lastTs:0,holdUntil:0,nextHold:0,
   hudTimer:0,drag:null,ended:false,spokenTi:0,nextTi:-1,win:window,rate:0,hover:false,forceGate:false,rlY:0};
 
-function startPrompter(fromU){
+function startPrompter(fromU,opt={}){
   if(P.open)return;
   const s=cur();P.doc=parse(s.body);
   if(!P.doc.toks.length){toast('Write something first, then start the prompter.');return}
@@ -996,7 +1290,7 @@ function startPrompter(fromU){
   wake(true);bc&&bcSend({type:'hello'});
   if(S.cam)camOn();
   const saved=store.get('pos.'+s.id,0);
-  if(!fromU&&saved>3&&saved<P.doc.total-2)setTimeout(()=>toast('Pick up where you stopped last time?',{label:'Resume',fn:()=>{seekTo(saved)}}),400);
+  if(!fromU&&!opt.practice&&saved>3&&saved<P.doc.total-2)setTimeout(()=>toast('Pick up where you stopped last time?',{label:'Resume',fn:()=>{seekTo(saved)}}),400);
   startLoop();
   if(CAD.on)loadCadence();
   history.pushState({cue:'prompter'},'');
@@ -1005,22 +1299,26 @@ function startPrompter(fromU){
 function closePrompter(fromPop){
   if((R.rec&&R.rec.state==='recording')||R.starting){if(!confirm('Stop recording and close the prompter?')){if(fromPop)history.pushState({cue:'prompter'},'');return}R.cancel=true;recStop()}
   clearTimeout(tapTimer);clearTimeout(P.longTimer);clearTimeout(P.wheelSync);
-  stopRun();if(P.doc&&!P.ended)store.set('pos.'+curId,Math.round(P.pos*10)/10);
+  stopRun();if(P.doc&&!P.ended&&!PR.on)store.set('pos.'+curId,Math.round(P.pos*10)/10);
   if(window.Cadence)Cadence.close();
+  {const d=$('dlg');if(d.open)d.close();if(d.parentElement!==document.body)document.body.appendChild(d)}   // a dialog left open in the hidden stage would freeze the page
+  if(PR.on)practiceEnd();
   if(zoneEdit)zoneEditEnd();P.open=false;P.forceGate=false;P.fellBack=false;$('retryVoice').hidden=true;$('stage').hidden=true;$('sheet').hidden=true;bgvOff();
   RM.lastState='';bcSend(stateMsg());
   camOff();wake(false);exitPip();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
   document.body.style.overflow='';
   if(!fromPop&&history.state&&history.state.cue==='prompter')history.back();
 }
-addEventListener('popstate',()=>{if(P.open)closePrompter(true)});
+addEventListener('popstate',()=>{if(P.open&&!/^#s=/.test(location.hash))closePrompter(true)});
 $('closeBtn').onclick=()=>closePrompter();
 $('startBtn').onclick=$('startBtn2').onclick=()=>startPrompter();
+$('practiceBtn').onclick=()=>practiceStart();$('practiceBtn2').onclick=()=>{toggleSheet(false);practiceStart()};
+$('scoreBtn').onclick=()=>{if(P.run||countTimer)stopRun();showResults()};
 
 /* ---- appearance ---- */
 function applyStage(){
   const st=$('stage');
-  st.dataset.theme=S.theme;st.dataset.font=S.font;st.dataset.col=S.zone==='split'||S.zone==='beside'?'center':S.col;st.dataset.align=S.align;
+  st.dataset.theme=S.theme;st.dataset.font=S.font;st.dataset.pron=S.pron;st.dataset.col=S.zone==='split'||S.zone==='beside'?'center':S.col;st.dataset.align=S.align;
   st.style.setProperty('--fs',S.size+'px');st.style.setProperty('--lh',S.lh);
   st.style.setProperty('--colw',(S.zone==='split'||S.zone==='beside'?100:S.width)+'%');st.style.setProperty('--align',S.align);st.style.setProperty('--camdim',S.camDim);
   st.classList.toggle('nofade',!S.fade);st.classList.toggle('notones',!S.tones);st.classList.toggle('noband',!S.band);st.classList.toggle('cammirror',S.camMir);
@@ -1075,7 +1373,11 @@ function renderContent(){
     for(let i=b.start;i<b.end;i++){const t=toks[i];
       if(t.k==='br'){const br=document.createElement('br');br.dataset.br=1;d.appendChild(br);continue}
       const s=document.createElement('span');s.dataset.t=i;
-      if(t.k==='w'){s.className=t.em?'w em':'w';s.textContent=t.text}
+      if(t.k==='w'){s.className=t.em?'w em':'w';
+        const pm=S.pron==='after'&&S.zone==='split'?'above':S.pron;
+        if(t.hint&&pm==='above'){const rb=document.createElement('ruby');rb.textContent=t.text;const rt=document.createElement('rt');rt.textContent=t.hint;rb.appendChild(rt);s.appendChild(rb);s.classList.add('hasp')}
+        else if(t.hint&&pm==='after'){s.textContent=t.text;const h=document.createElement('span');h.className='pr';h.textContent=t.hint;s.appendChild(h);s.classList.add('hasp')}
+        else s.textContent=t.text}
       else if(t.k==='c'){s.className='cue';s.textContent=t.text}
       else if(t.k==='h'){s.className='hd';s.textContent=t.text}
       else if(t.k==='t'){s.className='tone '+t.dir;s.textContent={up:'\u2197',down:'\u2198',breath:'/',pause:'//'}[t.dir];s.setAttribute('aria-label',{up:'voice rises',down:'voice falls',breath:'breath',pause:'pause'}[t.dir])}
@@ -1200,6 +1502,7 @@ function syncHiddenTicker(){const want=P.open&&pip.active==='canvas'&&document.h
 document.addEventListener('visibilitychange',syncHiddenTicker);
 let lastPosDrawn=NaN;
 function step(ts){
+  if(Date.now()-AIR.lastRun>240)airTick();
   const dt=lastFrame?Math.min(.1,(ts-lastFrame)/1000):0;lastFrame=ts;
   const total=P.doc.total;
   if(P.seek!=null){const d=P.seek-P.pos;P.pos+=d*(1-Math.exp(-dt*9));if(Math.abs(d)<.02){P.pos=P.seek;P.seek=null}}
@@ -1258,7 +1561,7 @@ function startRun(opts={}){
   if(!P.open)return;
   if(countTimer){if(opts.record)P.recOnGo=true;return}   // a countdown is already running; just arm recording
   if(P.ended||P.pos>=P.doc.total-.01){P.pos=0;P.ended=false;$('wrapCard').hidden=true;P.elapsed=0}
-  const doCount=S.countdown>0&&(opts.count||P.pos<.5);
+  const doCount=!opts.nocount&&S.countdown>0&&(opts.count||P.pos<.5);
   if(opts.record)P.recOnGo=true;
   if(S.mode==='pace'&&(S.gate||P.forceGate))gateStart();   // open the mic and audio context inside the tap (iOS)
   if(cad())cad().arm();                                     // Cadence, likewise inside the tap
@@ -1278,6 +1581,7 @@ function cancelCount(){clearInterval(countTimer);countTimer=null;P.recOnGo=false
 function stopRun(){if(countTimer)cancelCount();P.run=false;vStop();gateStop();updatePlay();showHud(true);syncBgv();if(window.Cadence)Cadence.pause()}
 function finish(){P.run=false;P.ended=true;vStop();gateStop();updatePlay();syncBgv();store.set('pos.'+curId,0);
   $('wrapScore').hidden=true;if(window.Cadence)Cadence.finish();
+  if(PR.on){showHud(true);showResults();if(R.rec){$('wrapMeta').textContent='Still recording.';$('wrapStopRec').hidden=false;$('wrapCard').hidden=false}return}
   const spoke=Math.max(1,P.elapsed-(S.mode==='pace'?P.doc.holds:0)),avg=Math.round(P.doc.words/spoke*60),tg=cur().target;
   $('wrapMeta').textContent=`Finished in ${fmtLong(P.elapsed)}, about ${avg} words per minute.`+(tg?` Target ${fmtClock(tg)}: ${Math.abs(P.elapsed-tg)<5?'right on time':fmtLong(Math.abs(P.elapsed-tg))+(P.elapsed>tg?' over':' under')}.`:'')+(R.rec?' Still recording.':'');
   $('wrapStopRec').hidden=!R.rec;$('wrapCard').hidden=false;showHud(true)}
@@ -1291,6 +1595,7 @@ $('wrapClose').onclick=()=>{$('wrapCard').hidden=true;closePrompter()};
 $('wrapStopRec').onclick=()=>{recStop();$('wrapStopRec').hidden=true};
 
 function setMode(m){if(m===S.mode&&!P.forceGate)return;if(m==='voice'&&!SR){toast(voiceUnsupportedMsg());return}
+  if(PR.on&&m!=='voice'){toast('Practice scores what you say, so it needs voice tracking. Press Score to finish practising first.');return}
   const was=P.run||!!countTimer;if(was)stopRun();if(P.forceGate){P.forceGate=false;gateStop()}P.fellBack=false;V.fatal=false;$('retryVoice').hidden=true;S.mode=m;saveS();applyStage();syncModeButtons();updateStats();if(P.open&&was)startRun();
   toast(m==='voice'?'Voice tracking: the script follows you as you speak':`Pace: ${S.wpm} words per minute`)}
 document.querySelector('.dseg').addEventListener('click',e=>{const b=e.target.closest('[data-pmode]');if(b)setMode(b.dataset.pmode)});
@@ -1437,7 +1742,7 @@ function showKeys(){openDlg(`<h2>Keyboard, clicker and pedal shortcuts</h2>
   <dt>Touch</dt><dd>Tap to start or pause. Drag to scroll. Long-press or double-tap a word to jump there</dd>
   <dt><kbd>⌘</kbd><kbd>Enter</kbd></dt><dd>Start the prompter from the editor</dd>
   </dl><div class="acts"><button class="btn pri" onclick="this.closest('dialog').close()">Done</button></div>`)}
-function openDlg(html){const d=$('dlg');$('dlgBody').innerHTML=html;if(P.open&&!pip.win)$('stage').appendChild(d);else document.body.appendChild(d);if(!d.open)d.showModal()}
+function openDlg(html,cls){const d=$('dlg');d.className=cls||'';$('dlgBody').innerHTML=html;if(P.open&&!pip.win)$('stage').appendChild(d);else document.body.appendChild(d);if(!d.open)d.showModal()}
 
 /* ---- screen wake lock ---- */
 let wakeSentinel=null;
@@ -1451,7 +1756,7 @@ function toggleFull(){const el=document.documentElement;
   else if(el.requestFullscreen)el.requestFullscreen().catch(()=>toast('Full screen isn\'t available here. On iPhone, add Cue to your Home Screen instead.'));
   else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();
   else toast('On iPhone, add Cue to your Home Screen for a full-screen prompter. Voice tracking works best in Safari itself.')}
-$('fullBtn').onclick=toggleFull;$('takesBtn').onclick=()=>showTakes();$('keysBtn').onclick=showKeys;
+$('fullBtn').onclick=toggleFull;$('takesBtn').onclick=()=>showTakes();$('pronBtn').onclick=()=>showPronGuide();$('keysBtn').onclick=showKeys;
 
 /* =====================================================================
    Voice tracking
@@ -1471,7 +1776,9 @@ function vStart(){
   if(V.on)return true;
   V.on=true;V.fatal=false;V.errors=0;V.dogFires=[];vSyncToPos();V.lastMatch=V.lastEvent=now();
   vPill('live','Listening');spawnRec();return true}
-function vStop(){V.on=false;V.suspended=false;if(V.rec){const r=V.rec;V.rec=null;try{r.onend=null;r.abort()}catch(e){}}if(S.mode==='voice'&&P.open&&!V.fatal)vPill('','Voice paused')}
+/* a recognition session's words are final once it ends: keep them for practice scoring */
+function vFlushSess(){if(PR.on&&V.sess.length&&PR.heard.length)PR.breaks.add(PR.heard.length);if(V.sess.length){V.hist=V.hist.concat(V.sess).slice(-12);if(PR.on)PR.heard.push(...V.sess)}if(PR.on)PR.fillers+=V.sessF||0;V.sess=[];V.sessF=0}
+function vStop(){vFlushSess();V.on=false;V.suspended=false;if(V.rec){const r=V.rec;V.rec=null;try{r.onend=null;r.abort()}catch(e){}}if(S.mode==='voice'&&P.open&&!V.fatal)vPill('','Voice paused')}
 /* Chrome's on-device speech recognition. Only probed after the person turns it on:
    SpeechRecognition.available() takes down the whole tab in some Chromium builds without a speech service. */
 const isGoogleChrome=!!(navigator.userAgentData&&navigator.userAgentData.brands.some(b=>b.brand==='Google Chrome'));
@@ -1496,7 +1803,7 @@ function spawnRec(){
     else if(e.error!=='no-speech'&&e.error!=='aborted')V.errors++;
   };
   r.onend=()=>{
-    if(V.sess.length){V.hist=V.hist.concat(V.sess).slice(-12);V.sess=[]}
+    vFlushSess();
     if(V.rec===r)V.rec=null;
     if(V.fatal){if(P.run||countTimer)voiceFallback(V.fatalMsg);else{V.on=false;vPill('warn',V.fatalMsg||'Voice unavailable')}return}
     if(!V.on||V.suspended)return;
@@ -1509,15 +1816,17 @@ function spawnRec(){
 setInterval(()=>{if(!V.on||!V.rec||V.suspended)return;const t=now();
   if(t-V.lastEvent>8000){   // silence also looks like this; only a recognizer that never started counts as hung
     if(!V.rec._started){V.dogFires=V.dogFires.filter(x=>t-x<60000);V.dogFires.push(t);if(V.dogFires.length>=3){voiceFallback();return}}
-    const r=V.rec;V.rec=null;try{r.onend=null;r.abort()}catch(e){}if(V.sess.length){V.hist=V.hist.concat(V.sess).slice(-12);V.sess=[]}spawnRec()}},1000);
+    const r=V.rec;V.rec=null;try{r.onend=null;r.abort()}catch(e){}vFlushSess();spawnRec()}},1000);
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='hidden'&&V.on&&!pip.active){V.suspended=true;if(V.rec){const r=V.rec;V.rec=null;try{r.onend=null;r.abort()}catch(e){}}}
+  if(document.visibilityState==='hidden'&&V.on&&!pip.active){V.suspended=true;vFlushSess();if(V.rec){const r=V.rec;V.rec=null;try{r.onend=null;r.abort()}catch(e){}}}
   else if(document.visibilityState==='visible'&&V.suspended){V.suspended=false;if(V.on)spawnRec()}});
 /* voice keeps failing: carry on in Pace, waiting while you're silent ("talk to scroll") */
-function voiceFallback(msg){V.on=false;if(V.rec){try{V.rec.onend=null;V.rec.abort()}catch(e){}V.rec=null}
+function voiceFallback(msg){if(PR.on){const pm=PR.prevMode;practiceEnd(true);if(pm){S.mode=pm;applyStage();syncModeButtons();saveS();stopRun();toast('Voice tracking stopped, so this practice can\'t be scored.');return}
+    P.practiceLost=true}V.on=false;if(V.rec){try{V.rec.onend=null;V.rec.abort()}catch(e){}V.rec=null}
   const was=P.run||!!countTimer;S.mode='pace';P.fellBack=true;P.forceGate=true;applyStage();syncModeButtons();
   if(was){if(countTimer){clearInterval(countTimer);countTimer=null;$('count').hidden=true}P.run=true;P.rate=S.wpm/60;gateStart();updatePlay()}
   $('vPill').hidden=false;vPill('fallback',msg||'Voice lost');$('retryVoice').hidden=false;
+  if(P.practiceLost){toast('Voice tracking stopped, so this practice can\'t be scored.');setTimeout(()=>{P.practiceLost=false},3000)}
 }
 $('retryVoice').onclick=e=>{e.stopPropagation();setMode('voice')};
 function vPill(cls,text){const p=$('vPill');p.className='pill'+(cls?' '+cls:'')+(G.on?' meter':'');$('vText').textContent=text}
@@ -1559,7 +1868,7 @@ function alignAll(Q,lo,hi,c0){
   for(let i=1;i<=m;i++){
     Hc[0]=0;Mc[0]=0;Cc[0]=0;Nc[0]=0;Fc[0]=0;
     for(let j=1;j<=n;j++){
-      const idx=lo+j-1,sn=A[idx].n,key=Q[i-1]+'|'+sn;let s=cache.get(key);if(s===undefined){s=sim(Q[i-1],sn);cache.set(key,s)}
+      const idx=lo+j-1,sn=A[idx].n,alt=A[idx].alt,key=Q[i-1]+'|'+sn+'|'+(alt||'');let s=cache.get(key);if(s===undefined){s=sim(Q[i-1],sn);if(alt)s=Math.max(s,sim(Q[i-1],alt));cache.set(key,s)}
       const w=wOf(sn),isNew=idx>=c0;
       let h=0,mm=0,cc=0,nn=0,ff=0;
       const dg=Hp[j-1]+(s>0?s*w:-.4*w-.15);if(dg>h){h=dg;mm=Mp[j-1]+(s>0?1:0);cc=Cp[j-1]+(s>0&&w===1?1:0);nn=Np[j-1]+(s>0&&w===1&&isNew?1:0);ff=Fp[j-1]+(s>0&&isNew?1:0)}
@@ -1593,8 +1902,9 @@ function onVoice(e){
   let sess=[];
   for(let i=0;i<e.results.length;i++)sess=sess.concat(normTokens(e.results[i][0].transcript));   // rebuilt every event, never appended
   if(cad())cad().heard(e);   // Cadence counts the fillers before they're dropped
-  sess=sess.filter(w=>!FILLERS.has(w));
-  V.sess=sess;
+  const raw=sess.length;sess=sess.filter(w=>!FILLERS.has(w));
+  V.sess=sess;V.sessF=raw-sess.length;
+  if(PR.on&&sess.length){const h=PR.heard.length+sess.length;if(PR.t0==null)PR.t0=P.elapsed;if(h>PR.hLast){PR.hLast=h;PR.t1=P.elapsed}}
   if(!sess.length)return;
   const words=V.hist.concat(sess);
   V.errors=0;const t=now();V.lastHeard=t;
@@ -1615,7 +1925,8 @@ function onVoice(e){
   if(next>V.cur||best.d<-1){
     const adv=next-V.cur,dt=(t-V.lastMatch)/1000;
     if(adv>0&&adv<12&&dt>.15&&dt<4)V.rate=clamp(V.rate*.8+(adv/dt)*.2,1.2,5);
-    V.cur=next;V.lastMatch=t;
+    if(PR.on&&next>V.cur){for(let i=Math.max(0,V.cur);i<next;i++)if(PR.reached[i]==null)PR.reached[i]=P.elapsed;practiceTrack(V.cur,next)}
+    V.cur=next;V.lastMatch=t;if(PR.on)PR.maxCur=Math.max(PR.maxCur,next);
     V.target=next>=A.length?P.doc.total:P.doc.toks[A[next].ti].u;
     if(far)P.seek=V.target;
     if(next>=A.length)setTimeout(()=>{if(V.on&&V.cur>=A.length)finish()},1800);
@@ -1631,6 +1942,137 @@ function voiceGlide(dt){
   const goal=Math.min(P.doc.total,V.target+creep);
   if(goal>P.pos){P.pos+=(goal-P.pos)*(1-Math.exp(-dt*4.5))}
   else if(V.target<P.pos-2){P.pos+=(V.target-P.pos)*(1-Math.exp(-dt*6))}
+}
+
+/* =====================================================================
+   Practice mode: read with voice tracking, then see how closely you
+   followed the script. Everything heard is aligned to the script word
+   by word (global alignment in a band around the diagonal).
+   ===================================================================== */
+const PR={on:false,heard:[],fillers:0,reached:[],maxCur:0,prevMode:null,a0:null,firstH:[],lastH:[],breaks:new Set(),t0:null,t1:null,hLast:0};
+function practiceStart(){
+  if(!SR){toast('Practice needs speech recognition. Use Safari or Chrome.');return}
+  if(!P.open)startPrompter(0,{practice:true});if(!P.open)return;
+  PR.prevMode=S.mode!=='voice'?S.mode:null;
+  if(S.mode!=='voice'){S.mode='voice';applyStage();syncModeButtons()}
+  if(P.run||countTimer)stopRun();
+  Object.assign(PR,{on:true,heard:[],fillers:0,reached:[],maxCur:0,a0:null,firstH:[],lastH:[],breaks:new Set(),t0:null,t1:null,hLast:0});
+  P.ended=false;P.elapsed=0;$('wrapCard').hidden=true;vSyncToPos();
+  $('stage').classList.add('practicing');$('practicePill').hidden=false;$('scoreBtn').hidden=false;
+  toast(isIOS&&standalone?'Practice needs voice tracking, which works best in Safari itself rather than the Home Screen app.':
+    P.pos>1?'Practice from here: read aloud, then press Score.':'Practice: read the script aloud. Press Score when you\'re done, or read to the end.');
+}
+function practiceEnd(keepMode){PR.on=false;$('stage').classList.remove('practicing');$('practicePill').hidden=true;$('scoreBtn').hidden=true;
+  if(PR.prevMode&&!keepMode){S.mode=PR.prevMode;applyStage();syncModeButtons()}
+  PR.prevMode=null;saveS()}
+/* called from onVoice: where tracking was in the heard stream, used to steer the scoring alignment */
+function practiceTrack(c0,c){const h=PR.heard.length+V.sess.length;
+  if(V.sess.length){if(PR.t0==null)PR.t0=P.elapsed;if(h>PR.hLast){PR.hLast=h;PR.t1=P.elapsed}}
+  if(c>c0){if(PR.a0==null)PR.a0=c0;for(let r=c0+1;r<=c;r++){if(PR.firstH[r]==null)PR.firstH[r]=h;PR.lastH[r]=h}}}
+const NUMCONT=w=>NUMWORDS.has(w)||w==='and'||w==='a';
+/* Align heard words H to script words A[a0,end). The band for each script row follows where live
+   tracking was in the heard stream (or the diagonal if it never matched). Scores: a match earns up
+   to +2; a lone substitution -1 but a run of them -1.9 (so unrelated runs read as skip + ad-lib);
+   skipping a script word -1; an added word -.9 to open, -.7 to continue; extra number words
+   ("twenty five hundred" for 2,500) are free. */
+function alignPractice(A,H,a0,end){
+  const n=end-a0,m=H.length,B=100;
+  const first=new Array(n+1),last=new Array(n+1);let any=false;
+  for(let r=0;r<=n;r++){const f=PR.firstH[a0+r],l=PR.lastH[a0+r];first[r]=f!=null?f:null;last[r]=l!=null?l:null;if(f!=null)any=true}
+  if(!any)for(let r=0;r<=n;r++)first[r]=last[r]=Math.round(r*m/Math.max(1,n));
+  const lo=new Int32Array(n+1),hi=new Int32Array(n+1);
+  let mn=m;for(let r=n;r>=0;r--){if(first[r]!=null)mn=Math.min(mn,first[r]);lo[r]=Math.max(0,mn-B)}
+  let mx=0;for(let r=0;r<=n;r++){const nx=r<n?last[r+1]:m;if(last[r]!=null)mx=Math.max(mx,last[r]);if(nx!=null)mx=Math.max(mx,nx);hi[r]=Math.min(m,mx+B)}
+  lo[0]=0;hi[n]=m;for(let r=1;r<=n;r++)if(lo[r]>hi[r-1])lo[r]=hi[r-1];
+  const off=new Int32Array(n+2);for(let r=0;r<=n;r++)off[r+1]=off[r]+(hi[r]-lo[r]+1);
+  if(off[n+1]>3e7)throw new Error('too big');
+  const NEG=-1e9,score=new Float32Array(off[n+1]).fill(NEG),dir=new Uint8Array(off[n+1]);   // 1 match, 2 skip, 3 added, 4 number word, 5 substitution
+  const idx=(i,j)=>j<lo[i]||j>hi[i]?-1:off[i]+j-lo[i];
+  const ids=new Map(),id=w=>{let v=ids.get(w);if(v==null){v=ids.size;ids.set(w,v)}return v};
+  const hid=Int32Array.from(H,id),aid=Int32Array.from({length:n},(_,i)=>id(A[a0+i].n)),altid=Int32Array.from({length:n},(_,i)=>A[a0+i].alt?id(A[a0+i].alt):-1);
+  const words=[...ids.keys()],cache=new Map();
+  const smI=(h,a)=>{const k=h*1048576+a;let v=cache.get(k);if(v===undefined){v=sim(words[h],words[a]);cache.set(k,v)}return v};
+  const smA=(j,i)=>{let s=smI(hid[j],aid[i]);if(altid[i]>=0)s=Math.max(s,smI(hid[j],altid[i]));return s};
+  const isN=Uint8Array.from({length:n},(_,i)=>isNum(A[a0+i].n)?1:0),hN=Uint8Array.from(H,w=>NUMCONT(w)?1:0);
+  score[idx(0,0)]=0;
+  for(let i=0;i<=n;i++)for(let j=lo[i];j<=hi[i];j++){const k=idx(i,j);if(i===0&&j===0)continue;let best=NEG,d=0;
+    if(i>0&&j>0){const p=idx(i-1,j-1);if(p>=0&&score[p]>NEG){const s=smA(j-1,i-1),v=score[p]+(s>=.5?2*s:(dir[p]===1||dir[p]===4||p===0?-1:-1.9));if(v>best){best=v;d=s>=.5?1:5}}}
+    if(i>0){const p=idx(i-1,j);if(p>=0&&score[p]>NEG){const v=score[p]-1;if(v>best){best=v;d=2}}}
+    if(j>0){const p=idx(i,j-1);if(p>=0&&score[p]>NEG){
+      if(i>0&&isN[i-1]&&hN[j-1]&&(dir[p]===1||dir[p]===4)){const v=score[p];if(v>best){best=v;d=4}}
+      const v=score[p]-(dir[p]===3?.7:.9);if(v>best){best=v;d=3}}}
+    score[k]=best;dir[k]=d}
+  const st=new Array(n).fill('skip'),said=new Array(n).fill(null),ins=new Map(),br=PR.breaks;
+  let i=n,j=m;
+  while(i>0||j>0){const k=idx(i,j);const d=k>=0?dir[k]:(i>0?2:3);
+    if(d===1||d===5){const s=smA(j-1,i-1);st[i-1]=s>=.8?'ok':s>=.5?'close':'sub';said[i-1]=said[i-1]?H[j-1]+' '+said[i-1]:H[j-1];i--;j--}
+    else if(d===4){said[i-1]=H[j-1]+' '+(said[i-1]||'');j--}
+    else if(d===2||(d===0&&i>0)){const i0=i;while(i>0){const kk=idx(i,j);if((kk>=0?dir[kk]:2)!==2)break;i--}
+      const gap=br.has(j)&&i0-i<=4;   // lost while one recognition session ended and the next began: not heard, not skipped
+      for(let q=i;q<i0;q++)st[q]=gap?'gap':'skip'}
+    else{const a=ins.get(a0+i)||[];a.unshift(H[j-1]);ins.set(a0+i,a);j--}}
+  return {st,said,ins}}
+function scorePractice(){
+  vFlushSess();
+  const A=P.doc.align,H=PR.heard;if(!A.length)return null;
+  const a0=Math.min(PR.a0??0,A.length);
+  const done=P.ended||PR.maxCur>=A.length-2;
+  const end=done?A.length:Math.min(A.length,PR.maxCur);
+  if(end-a0<3||H.length<2)return {empty:true};
+  const al=alignPractice(A,H,a0,end);
+  const st=new Array(A.length).fill('rest'),said=new Array(A.length).fill(null);
+  for(let q=0;q<a0;q++)st[q]='pre';
+  al.st.forEach((x,q)=>{st[a0+q]=x;said[a0+q]=al.said[q]});
+  let ok=0,close=0,sub=0,skip=0,gap=0,added=0;al.st.forEach(x=>x==='ok'?ok++:x==='close'?close++:x==='sub'?sub++:x==='gap'?gap++:skip++);
+  al.ins.forEach(a=>added+=a.length);
+  const n=end-a0,score=Math.max(0,Math.round(100*(ok+close*.9+sub*.25)/Math.max(1,n-gap+added*.5)));
+  const secs=[];
+  P.doc.blocks.forEach(b=>{if(b.type!=='h')return;let s0=A.findIndex(a=>a.ti>b.start);if(s0<0)s0=A.length;secs.push({title:b.text,a0:s0})});
+  if(!secs.length||secs[0].a0>0)secs.unshift({title:'Start',a0:0});
+  secs.forEach((x,k)=>{x.a1=k+1<secs.length?secs[k+1].a0:A.length;const s0=Math.max(x.a0,a0),s1=Math.min(x.a1,end);let g=0,nn=0;
+    for(let q=s0;q<s1;q++){if(st[q]==='gap')continue;nn++;if(st[q]==='ok'||st[q]==='close')g++}
+    x.n=Math.max(0,s1-s0);x.acc=nn?Math.round(100*g/nn):null;
+    const t0=PR.reached[Math.max(x.a0,a0)],t1=x.a1<A.length?PR.reached[x.a1]:(done?(PR.t1??P.elapsed):null);x.dur=t0!=null&&t1!=null?Math.max(0,t1-t0):null});
+  const spoke=PR.t0!=null&&PR.t1>PR.t0?PR.t1-PR.t0:P.elapsed;
+  const fromSec=a0>0?(secs.filter(x=>x.a0<=a0).pop()||{}).title:null;
+  return {score,ok,close,sub,skip,gap,added,fillers:PR.fillers,a0,end,total:A.length,done,fromSec,dur:spoke,wpm:Math.round(Math.max(0,H.length-1)/Math.max(1,spoke)*60),st,said,ins:al.ins,secs:secs.filter(x=>x.n>0)}}
+function showResults(){
+  let r=null;const sid=curId;
+  try{r=scorePractice()}catch(e){r={failed:true}}finally{practiceEnd()}
+  if(!r)return;
+  if(r.failed){toast('Couldn\'t score this practice. It may be too long to score on this device.');return}
+  if(r.empty){openDlg(`<h2>Not enough to score</h2><p class="meta" style="margin:0">Cue didn't hear enough of the script to score it. Read a few sentences aloud with voice tracking on, then press Score.</p>
+    <div class="acts"><button class="btn" onclick="this.closest('dialog').close()">Close</button><button class="btn pri" id="prAgain">Practise again</button></div>`);$('prAgain').onclick=()=>{$('dlg').close();practiceStart()};return}
+  const hist=store.get('practice.'+sid,[]);hist.push({at:Date.now(),score:r.score,dur:Math.round(r.dur),wpm:r.wpm,skip:r.skip,sub:r.sub,added:r.added,fillers:r.fillers,part:(r.end-r.a0)/r.total});
+  store.set('practice.'+sid,hist.slice(-30));
+  const prev=hist.length>1?hist[hist.length-2].score:null,tg=cur().target;
+  const A=P.doc.align,toks=P.doc.toks;
+  // the script, marked up: per word token, its worst status across its parts
+  const rank={pre:-1,rest:-1,ok:0,gap:1,close:2,sub:3,skip:4};
+  const tokSt=new Map(),tokSaid=new Map();A.forEach((a,q)=>{const c=tokSt.get(a.ti);
+    if(c==null||rank[r.st[q]]>rank[c]){tokSt.set(a.ti,r.st[q]);if(r.said[q])tokSaid.set(a.ti,r.said[q])}});
+  const insBefore=new Map();r.ins.forEach((w,q)=>{const ti=q<A.length?A[q].ti:toks.length;insBefore.set(ti,(insBefore.get(ti)||[]).concat(w))});
+  const body=P.doc.blocks.map(b=>{let h='';
+    if(b.type==='h')return `<p class="rh">${esc(b.text)}</p>`;if(b.type==='hr')return '';
+    for(let i=b.start;i<b.end;i++){const t=toks[i];
+      if(insBefore.has(i))h+=`<ins title="You added these words">+ ${esc(insBefore.get(i).join(' '))}</ins> `;
+      if(t.k==='br'){h+='<br>';continue}if(t.k!=='w')continue;
+      const x=tokSt.get(i)||(i<(A[r.a0]||{ti:0}).ti?'pre':'ok');
+      h+=x==='skip'?`<del title="Skipped">${esc(t.text)}</del> `:x==='sub'?`<span class="rsub" title="You said “${esc(tokSaid.get(i)||'')}”">${esc(t.text)}<small>${esc(tokSaid.get(i)||'')}</small></span> `
+        :x==='rest'||x==='pre'?`<span class="rrest">${esc(t.text)}</span> `:x==='gap'?`<span class="rgap" title="Not heard: speech recognition was restarting">${esc(t.text)}</span> `:esc(t.text)+' '}
+    if(b.end===toks.length&&insBefore.has(toks.length))h+=`<ins>+ ${esc(insBefore.get(toks.length).join(' '))}</ins>`;
+    return `<p>${h}</p>`}).join('');
+  const chip=(n,l)=>`<div class="rchip"><b>${n}</b><span>${l}</span></div>`;
+  openDlg(`<div class="rtop"><div class="rscore${r.score<70?' low':''}" style="--p:${r.score}"><b>${r.score}</b><span>out of 100</span></div>
+      <div><h2>${r.score>=95?'Word perfect, nearly':r.score>=85?'Very close to the script':r.score>=70?'Mostly on script':'Plenty of room to tighten'}</h2>
+      <p class="meta" style="margin:4px 0 0">${r.fromSec?`From “${esc(r.fromSec)}”`:r.done?'Whole script':`First ${Math.round(100*r.end/r.total)}% of the script`}, ${fmtLong(r.dur)}${tg&&r.done?`, target ${fmtClock(tg)} (${Math.abs(r.dur-tg)<5?'on time':fmtLong(Math.abs(r.dur-tg))+(r.dur>tg?' over':' under')})`:''}.${prev!=null?` Last time: ${prev}.`:''}</p></div></div>
+    <div class="rchips">${chip(r.skip,'skipped')}${chip(r.sub,'changed')}${chip(r.added,'added')}${chip(r.fillers,'ums and uhs')}${chip(r.wpm,'words a minute')}</div>
+    ${hist.length>1?`<div class="rhist" aria-label="Recent scores">${hist.slice(-12).map(h=>`<i style="height:${Math.max(6,h.score)}%" title="${h.score} on ${new Date(h.at).toLocaleDateString()}"></i>`).join('')}</div>`:''}
+    ${r.secs.length>1?`<ul class="rsecs">${r.secs.map(x=>`<li><span>${esc(x.title)}</span><b>${x.acc==null?'–':x.acc+'%'}</b><span class="meta">${x.dur!=null?fmtClock(x.dur):''}</span></li>`).join('')}</ul>`:''}
+    <div class="rscript">${body}</div>
+    <p class="meta" style="margin:0">Struck-through words were skipped. Words with a wavy underline were said differently (what Cue heard is in brackets beside them), and <span style="color:var(--tone);font-style:italic">+ blue</span> words were added. Faded words weren't heard because speech recognition was restarting; they don't count against you. Speech recognition can mishear, so treat single-word differences as approximate.</p>
+    <div class="acts"><button class="btn" id="prClose">Done</button><button class="btn pri" id="prAgain">${icon('restart')}Practise again</button></div>`,'wide');
+  $('prClose').onclick=()=>$('dlg').close();$('prAgain').onclick=()=>{$('dlg').close();practiceStart()};
 }
 
 /* "Wait while I'm silent": a level meter gates Pace mode */
@@ -1656,7 +2098,7 @@ async function gateStart(){if(G.on)return;G.on=true;G.speaking=false;const gen=+
       const lv=$('vPill').querySelector('.lvl i');if(lv)lv.style.width=clamp(Math.log10(rms/Math.max(G.floor,.001)+1)*60,0,100)+'%';
       G.raf=setTimeout(tick,50)};tick();
     $('vPill').hidden=false;$('vPill').classList.add('meter')}
-  catch(e){if(gen!==G.gen)return;G.on=false;G.speaking=true;toast('Microphone unavailable, so Pace won\'t wait for you to speak.')}}
+  catch(e){if(gen!==G.gen)return;G.on=false;G.speaking=true;toast(P.practiceLost?'Voice tracking stopped, so this practice can\'t be scored, and the microphone is unavailable.':'Microphone unavailable, so Pace won\'t wait for you to speak.');P.practiceLost=false}}
 function gateStop(){G.on=false;G.gen++;G.speaking=true;clearTimeout(G.raf);if(G.src)try{G.src.disconnect()}catch(e){}G.src=null;if(G.stream&&!G.shared)G.stream.getTracks().forEach(t=>t.stop());G.stream=null;G.shared=false;$('vPill').classList.remove('meter');if(S.mode!=='voice'&&!P.forceGate)$('vPill').hidden=true}
 setInterval(()=>{if(G.on&&P.open&&S.mode==='pace'&&!P.forceGate)vPill(G.speaking?'ok':'live',G.speaking?'Hearing you':'Waiting for you')},300);
 
@@ -1737,7 +2179,7 @@ async function tkBlob(meta){let parts=[],lower=meta.id+':',open=false;
 function tkDelete(id){if(R.rec&&R.meta&&R.meta.id===id)return Promise.reject(new Error('recording'));
   return tkTx(['takes','chunks'],'readwrite',tx=>{tx.objectStore('takes').delete(id);tx.objectStore('chunks').delete(chunkRange(id))})}
 /* a take still marked "recording" with nobody holding its lock was cut short by a crash or reload */
-async function tkRecoverCheck(){try{const all=await tkList();
+async function tkRecoverCheck(){if(typeof SHARE!=='undefined'&&Date.now()-SHARE.err<4000){setTimeout(tkRecoverCheck,4000);return}try{const all=await tkList();
   let held=null;try{if(navigator.locks&&navigator.locks.query){const q=await navigator.locks.query();held=new Set([...(q.held||[]),...(q.pending||[])].map(l=>l.name))}}catch(e){}
   const lost=all.filter(m=>m.state==='recording'&&(held?!held.has('cue-rec-'+m.id):Date.now()-(m.alive||m.started)>15000));
   let kept=0;
@@ -1914,8 +2356,10 @@ function pipLayout(){const ctx=pip.ctx,W=pip.w,pad=44,fs=Math.round(pip.h/8.2),l
     const text=t.k==='c'?`[${t.text}]`:t.k==='t'?{up:'\u2197',down:'\u2198',breath:'/',pause:'//'}[t.dir]:t.text,w=ctx.measureText(text).width;
     const glue=t.k==='t'&&(t.dir==='up'||t.dir==='down');
     const nx=P.doc.toks[P.doc.toks.indexOf(t)+1],extra=S.tones&&nx&&nx.k==='t'&&(nx.dir==='up'||nx.dir==='down')?fs*.9:0;
-    if(!glue&&x>0&&x+w+extra>max)nl(t.u);
-    line.words.push({text,x,c:t.k==='c',tone:t.k==='t',em:t.em,ti:-1});x+=w+sp}
+    let ht='',hw=0;if(t.hint&&S.pron!=='off'){ht=`/${t.hint}/`;ctx.font=`600 ${Math.round(fs*.5)}px system-ui,sans-serif`;hw=ctx.measureText(ht).width+sp;ctx.font=`600 ${fs}px "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif`}
+    if(!glue&&x>0&&x+w+extra+hw>max)nl(t.u);
+    line.words.push({text,x,c:t.k==='c',tone:t.k==='t',em:t.em,ti:-1});x+=w+sp;
+    if(ht){if(x+hw>max&&x>0){nl(t.u+.01)}line.words.push({text:ht,x,pron:true,ti:-1});x+=hw}}
   const res=lines.filter(l=>l.words.length);res.forEach((l,i)=>l.y=i*lh);pip.lines=res;pip.fs=fs;pip.lh=lh;pip.pad=pad}
 function drawPip(force){if(!pip.ctx||!P.doc)return;if(!pip.lines)pipLayout();
   const ctx=pip.ctx,L=pip.lines,W=pip.w,H=pip.h,p=P.pos;if(!L.length)return;
@@ -1929,6 +2373,7 @@ function drawPip(force){if(!pip.ctx||!P.doc)return;if(!pip.lines)pipLayout();
   for(let i=Math.max(0,lo-3);i<L.length;i++){const ln=L[i],yy=rl+ln.y-y;if(yy>H+pip.lh)break;if(yy<-pip.lh)continue;
     const alpha=yy<rl-pip.lh*.6?.35:1;
     for(const w of ln.words){ctx.font=`${w.h||w.em?700:600} ${w.h?Math.round(pip.fs*.62):w.c?Math.round(pip.fs*.72):pip.fs}px "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif`;
+      if(w.pron){ctx.font=`600 ${Math.round(pip.fs*.5)}px system-ui,sans-serif`;ctx.fillStyle=S.theme==='paper'?`rgba(106,63,200,${alpha})`:`rgba(196,162,255,${alpha})`;ctx.fillText(w.text,pip.pad+w.x,yy);continue}
       ctx.fillStyle=w.tone?`rgba(90,200,250,${alpha})`:w.h||w.c?`rgba(255,178,36,${alpha})`:`rgba(${base},${alpha})`;ctx.fillText(w.text,pip.pad+w.x,yy)}}
   ctx.fillStyle='rgba(255,59,47,.9)';ctx.fillRect(0,H-6,W*(p/(P.doc.total||1)),6)}
 
@@ -1948,7 +2393,7 @@ function syncSheet(){
   set('sHover',S.hover);set('sTones',S.tones);set('sLocal',S.local);set('sCad',CAD.on);set('sCadStrip',CAD.strip);
   set('sCam',!!R.stream);set('sCamDim',S.camDim,Math.round(S.camDim*100)+'%');set('sCamMir',S.camMir);
   $('zoneEditBtn').textContent=S.zone==='off'?'Mark where the phone is':'Move the keep-clear zone';
-  const segs={sCount:S.countdown,sCol:S.col,sAlign:S.align,sFont:S.font,sTheme:S.theme,sZone:S.zone};
+  const segs={sPron:S.pron,sCount:S.countdown,sCol:S.col,sAlign:S.align,sFont:S.font,sTheme:S.theme,sZone:S.zone};
   for(const id in segs)$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v)===String(segs[id])));
   $('sLang').value=S.lang||'';
 }
@@ -1977,7 +2422,7 @@ function privacyNote(){$('sPrivacy').textContent=!SR?'This browser has no speech
 privacyNote();
 $('sHoverRow').hidden=coarse;
 const bindSeg=(id,key,fn,parse=String)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=parse(b.dataset.v);saveS();applyStage();syncSheet();fn&&fn()});
-bindSeg('sCount','countdown',null,Number);bindSeg('sZone','zone',()=>{relayoutSoon();if(S.zone!=='off'&&!store.get('zonePlaced',false)){store.set('zonePlaced',true);zoneEditStart()}});bindSeg('sCol','col',relayoutSoon);bindSeg('sAlign','align',relayoutSoon);bindSeg('sFont','font',relayoutSoon);bindSeg('sTheme','theme',()=>{pip.lines=null});
+bindSeg('sCount','countdown',null,Number);bindSeg('sPron','pron',()=>{refreshDoc();pip.lines=null});bindSeg('sZone','zone',()=>{if(S.pron==='after')refreshDoc();relayoutSoon();if(S.zone!=='off'&&!store.get('zonePlaced',false)){store.set('zonePlaced',true);zoneEditStart()}});bindSeg('sCol','col',relayoutSoon);bindSeg('sAlign','align',relayoutSoon);bindSeg('sFont','font',relayoutSoon);bindSeg('sTheme','theme',()=>{pip.lines=null});
 $('presets').addEventListener('click',e=>{const b=e.target.closest('[data-preset]');if(!b)return;const k=b.dataset.preset,ph=innerWidth<700;
   const P_={selfie:{read:ph?13:16,width:100,col:'center',zone:'off',mirX:false,mirY:false,size:ph?30:44,fade:true,band:true,gate:true},
     webcam:{read:12,width:ph?100:48,col:'center',zone:'off',mirX:false,mirY:false,size:ph?32:42,fade:true,band:true},
@@ -2001,6 +2446,7 @@ const TAB=uid();
 function stateMsg(){return {type:'state',host:TAB,title:cur().title||'Untitled script',run:P.run||!!countTimer,mode:S.mode,wpm:S.wpm,el:P.elapsed,rem:P.doc?remainingSecs():0,prog:P.doc?P.pos/(P.doc.total||1):0,open:P.open}}
 function bcState(){const m=stateMsg();const k=JSON.stringify(m);if(k===RM.lastState)return;RM.lastState=k;bcSend(m)}
 function onRemoteCmd(m){if(!m||m.type!=='cmd')return;
+  if(P.open&&m.cmd!=='ping'){const dlg=(P.win||window).document.querySelector('dialog[open]')||document.querySelector('dialog[open]');if(dlg){if(m.cmd==='toggle')dlg.close();return}}
   if(m.cmd==='ping'){if(P.open||document.visibilityState==='visible'){RM.lastState='';bcSend(stateMsg())}return}
   if(m.host&&m.host!==TAB)return;   // aimed at another Cue tab
   if(!P.open){if(m.cmd==='toggle'&&m.host===TAB)startPrompter();return}
@@ -2064,6 +2510,11 @@ openScript(curId);
 if(innerWidth<=760)document.body.dataset.view='lib';
 syncSheet();renderList();vCheckLocal();setTimeout(tkRecoverCheck,800);if(S.local)setTimeout(vProbeLocal,1500);
 const hashRemote=location.hash.match(/remote=(\d{6})/);if(hashRemote)openRemote(hashRemote[1]);
+const hashShare=location.hash.match(/^#s=([^&]+)/);if(hashShare)openShared(hashShare[1]);
+addEventListener('hashchange',()=>{const m=location.hash.match(/^#s=([^&]+)/);if(!m)return;
+  if(P.open||$('dlg').open||!$('remote').hidden){const f=m[1];history.replaceState(history.state,'',location.pathname+location.search);
+    toast('A shared script arrived.',{label:'Open it',fn:()=>{if(P.open)closePrompter();setTimeout(()=>openShared(f),300)}});return}
+  openShared(m[1])});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__cue={P,V,S,parse,chooseMatch,onVoice,startPrompter,setMode,normTokens};
 </script>
