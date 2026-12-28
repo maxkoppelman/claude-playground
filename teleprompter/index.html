@@ -211,6 +211,9 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .rscript .rgap{opacity:.45}
 .stage dialog{--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}
 @media (max-width:640px){.stage.practicing #practicePill{display:none}}
+.pair .qr.shqr{width:auto;height:auto;max-width:min(300px,80vw)}
+.pair .qr.shqr svg{display:block;width:100%;height:auto}
+.shprev{margin:0;max-height:24dvh;overflow:auto;white-space:pre-wrap;font:15px/1.55 var(--rd);background:var(--s2);border-radius:12px;padding:12px 14px}
 .chips2{display:flex;flex-wrap:wrap;gap:6px}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:14px;margin:0}
 .keys dt{display:flex;gap:4px;justify-content:flex-end}
@@ -461,6 +464,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
   <symbol id="i-h" viewBox="0 0 24 24"><path d="M6 5v14M16 5v14M6 12h10M19 14.5l2-1.5v6"/></symbol>
   <symbol id="i-cue" viewBox="0 0 24 24"><path d="M9 4.5H5.5v15H9M15 4.5h3.5v15H15"/></symbol>
   <symbol id="i-pausecue" viewBox="0 0 24 24"><path d="M6 4.5H3.5v15H6M18 4.5h2.5v15H18M10 8.5v7M14 8.5v7"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12.5" r="8"/><path d="M12 8v4.5l3 2M9.5 2.5h5"/></symbol>
   <symbol id="i-say" viewBox="0 0 24 24"><path d="M4 18.5V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H8z"/><path d="M8.5 9h7M8.5 12h4"/></symbol>
   <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
@@ -960,12 +964,14 @@ $('edMenuBtn').onclick=e=>popMenu(e.currentTarget,[
   {icon:'clock',label:'Air time…',fn:airDialog},
   {icon:'say',label:'Pronunciation guide',fn:showPronGuide},
   {icon:'mic',label:'Practise and get a score',fn:()=>practiceStart()},
+  {icon:'share',label:'Share link…',fn:shareDialog},
   {icon:'export',label:'Download as text',fn:()=>download(`${(cur().title||'script').replace(/[^\w\- ]+/g,'')}.txt`,new Blob([cur().body],{type:'text/plain'}))},
   {icon:'copy',label:'Duplicate',fn:()=>{const s=cur(),t=s.target;newScript(s.body,(s.title||'Untitled')+' copy');if(t){cur().target=t;touched();updateStats()}}},
   '-',
   {icon:'trash',label:'Delete script',danger:true,fn:deleteCurrent}]);
 $('libMenuBtn').onclick=e=>popMenu(e.currentTarget,[
   {icon:'remote',label:'Use this device as a remote',fn:()=>openRemote()},
+  {icon:'share',label:'Open a share link…',fn:openLinkDialog},
   {icon:'film',label:'Takes',fn:showTakes},
   {icon:'say',label:'Pronunciation guide',fn:showPronGuide},
   {icon:'keys',label:'Keyboard shortcuts',fn:showKeys},
@@ -1139,6 +1145,85 @@ $('fileIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
     const s=cur();if(!s.body.trim()){s.body=text;if(!s.title)s.title=name;s.updated=Date.now();saveScripts();openScript(s.id)}else newScript(text,name);
     toast(`Imported "${name}"`)}
   catch(err){console.error(err);toast("Couldn't read that file. Try saving it as .docx or plain text.")}};
+/* =====================================================================
+   Share links: the script travels inside the link, after the #. Browsers
+   never send that part to a server, so the script isn't uploaded anywhere.
+   Format: #s=1.<base64url(deflate-raw(JSON))>  (or #s=0.<base64url(JSON)>
+   where the browser can't compress).
+   ===================================================================== */
+const b64u={enc(bytes){let s='';for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+  dec(str){const b=atob(str.replace(/-/g,'+').replace(/_/g,'/'));const out=new Uint8Array(b.length);for(let i=0;i<b.length;i++)out[i]=b.charCodeAt(i);return out}};
+async function streamBytes(stream,limit){const r=stream.getReader(),parts=[];let n=0;
+  for(;;){const {done,value}=await r.read();if(done)break;n+=value.length;if(n>limit){try{r.cancel()}catch(e){}throw new Error('too big')}parts.push(value)}
+  const out=new Uint8Array(n);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out}
+async function makeShareLink(sc){
+  const d=parse(sc.body),pron={};
+  d.toks.forEach(t=>{if(t.k==='w'&&t.auto&&t.hint){const k=pronKey(t.text);if(PRON[k])pron[k]=PRON[k]}});   // hints from my guide that this script uses
+  const data={v:1,t:sc.title||'',b:sc.body,...(sc.target?{g:sc.target}:{}),...(Object.keys(pron).length?{p:pron}:{})};
+  const raw=new TextEncoder().encode(JSON.stringify(data));let payload;
+  if(window.CompressionStream){const z=await streamBytes(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw')),1e8);payload='1.'+b64u.enc(z)}
+  else payload='0.'+b64u.enc(raw);
+  return location.origin+location.pathname+'#s='+payload}
+async function readShareLink(frag){
+  const m=frag.match(/^([01])\.([A-Za-z0-9_-]+)$/);if(!m)throw new Error('bad link');
+  let bytes=b64u.dec(m[2]);
+  if(m[1]==='1'){if(!window.DecompressionStream)throw new Error('This browser can\'t open compressed share links. Update it, or ask for the script as a file.');
+    bytes=await streamBytes(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')),4e6)}
+  const j=JSON.parse(new TextDecoder().decode(bytes));
+  if(!j||typeof j.b!=='string')throw new Error('bad link');
+  return {title:typeof j.t==='string'?j.t.slice(0,200):'',body:j.b,target:+j.g>0&&+j.g<86400?+j.g:0,pron:j.p&&typeof j.p==='object'?j.p:null}}
+const SHARE={err:0,pending:null};
+const fragFrom=t=>{const m=String(t||'').trim().match(/#s=([01]\.[A-Za-z0-9_-]+)/)||String(t||'').trim().match(/^([01]\.[A-Za-z0-9_-]{8,})$/);return m?m[1]:null};
+async function openLinkDialog(){let clip='';try{clip=await navigator.clipboard.readText()}catch(e){}
+  const f=fragFrom(clip);if(f){openShared(f);return}
+  openDlg(`<h2>Open a share link</h2><p class="meta" style="margin:0">Paste a Cue share link someone sent you.</p>
+    <input type="text" id="olIn" placeholder="https://…#s=…" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:16px">
+    <div class="acts"><button class="btn" onclick="this.closest('dialog').close()">Cancel</button><button class="btn pri" id="olGo">Open</button></div>`);
+  const go=()=>{const f2=fragFrom($('olIn').value);if(!f2){toast('That isn\'t a Cue share link. It should contain #s=.');return}$('dlg').close();openShared(f2)};
+  $('olGo').onclick=go;$('olIn').addEventListener('keydown',e=>{if(e.key==='Enter')go()});setTimeout(()=>$('olIn')&&$('olIn').focus(),50)}
+async function copyText(text){
+  try{await navigator.clipboard.writeText(text);toast('Link copied');return true}catch(e){}
+  const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('aria-hidden','true');Object.assign(ta.style,{position:'fixed',left:'-9999px',top:'0',opacity:'0'});
+  ($('dlg').open?$('dlgBody'):document.body).appendChild(ta);ta.focus();ta.setSelectionRange(0,text.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();
+  toast(ok?'Link copied':'Couldn\'t copy automatically. Select the link and copy it.');return ok}
+async function shareDialog(){const sc=cur();
+  if(!sc.body.trim()){toast('Write something first, then share it.');return}
+  let url;try{url=await makeShareLink(sc)}catch(e){toast('Couldn\'t make a link for this script.');return}
+  const st=quickStats(sc.body,S.wpm),long=url.length>8000;
+  let qrSvg='';try{await loadScript('vendor/qrcode.js');const qr=qrcode(0,'L');qr.addData(url);qr.make();
+    const mc=qr.getModuleCount();if(mc<=89){const cell=Math.max(2,Math.floor(264/mc));qrSvg=qr.createSvgTag({cellSize:cell,margin:0}).replace('<svg ','<svg shape-rendering="crispEdges" ')}}catch(e){}
+  openDlg(`<h2>Share “${esc(sc.title||'Untitled script')}”</h2>
+    <p class="meta" style="margin:0">Anyone with this link can open the script in Cue and add it to their own scripts. The script is packed into the link itself. Cue doesn't upload it, but anyone who has the link can read it, including anyone it's forwarded to, and the app you send it with keeps a copy. For anything confidential, share it another way.</p>
+    <div class="tgt"><input type="text" id="shUrl" readonly value="${esc(url)}" style="font-size:14px;font-variant-numeric:normal"><button class="btn sm pri" id="shCopy">Copy link</button></div>
+    <p class="meta" style="margin:0">${fmtNum(st.words)} words, ${fmtNum(url.length)} characters.${long?' This link is long, so some apps may cut it off. If it doesn\'t open, send the script as a file with Download as text.':''}</p>
+    ${qrSvg?`<div class="pair"><div class="qr shqr" role="img" aria-label="QR code for the link">${qrSvg}</div><span class="meta">Scan to open on a phone.</span></div>`:'<p class="meta" style="margin:0">This script is too long for a QR code to scan reliably, so send the link instead.</p>'}
+    <div class="acts">${navigator.share?'<button class="btn" id="shShare">'+icon('share')+'Share…</button>':''}<button class="btn pri" onclick="this.closest('dialog').close()">Done</button></div>`);
+  $('shUrl').addEventListener('focus',e=>e.target.select());
+  $('shCopy').onclick=()=>copyText(url);
+  if($('shShare'))$('shShare').onclick=()=>{navigator.share({title:sc.title||'Script',url}).catch(()=>{})};
+}
+/* someone opened a share link */
+async function openShared(frag){
+  const link=location.origin+location.pathname+'#s='+frag;
+  if(location.hash)history.replaceState(null,'',location.pathname+location.search);   // don't leave the script in the address bar
+  let sh;try{sh=await readShareLink(frag)}catch(e){SHARE.err=Date.now();toast(/browser/.test(e.message)?e.message:'That share link is incomplete or damaged. Ask for it again.');return false}
+  const same=scripts.find(x=>x.body===sh.body&&(x.title||'')===sh.title);
+  const st=quickStats(sh.body,S.wpm);
+  const newPron=sh.pron&&!Array.isArray(sh.pron)?Object.entries(sh.pron).filter(([k,v])=>v&&typeof v.say==='string'&&typeof v.word==='string'&&k.length<=80&&k===pronKey(v.word)&&!Object.prototype.hasOwnProperty.call(PRON,k)):[];
+  const mergePron=()=>{if(!newPron.length)return;newPron.forEach(([k,v])=>{PRON[k]={word:v.word.slice(0,80),say:v.say.slice(0,120)}});store.set('pron',PRON);refreshDoc()};
+  const inSafariNotApp=isIOS&&!standalone;
+  const prev=sh.body.split('\n').map(x=>x.trim()).filter(Boolean).slice(0,6).join('\n');
+  openDlg(`<h2>Open “${esc(sh.title||'Untitled script')}”?</h2>
+    <p class="meta" style="margin:0">Someone shared this script with you. ${fmtNum(st.words)} words, about ${fmtClock(st.secs)} at ${S.wpm} wpm.${newPron.length?` It comes with ${newPron.length} pronunciation${newPron.length===1?'':'s'} for your guide.`:''}</p>
+    <pre class="shprev">${esc(prev)}${sh.body.split('\n').filter(x=>x.trim()).length>6?'\n…':''}</pre>
+    ${same?`<p class="meta" style="margin:0">You already have this script.${newPron.length?' Opening it adds the new pronunciations to your guide.':''}</p>`:''}
+    ${inSafariNotApp?'<p class="meta" style="margin:0">Using Cue from your Home Screen? This opened in Safari, which keeps separate scripts. Copy the link, then in the Home Screen app choose ⋯ › Open a share link. <button class="btn sm" id="shCopyApp" style="margin-top:6px">Copy link</button></p>':''}
+    <div class="acts"><button class="btn" onclick="this.closest('dialog').close()">Cancel</button>${same?'<button class="btn pri" id="shOpenExisting">Open it</button>':'<button class="btn" id="shAdd">Add to my scripts</button><button class="btn pri" id="shAddGo">'+icon('play')+'Add and start</button>'}</div>`);
+  const add=()=>{const s2={id:uid(),title:sh.title,body:sh.body,target:sh.target,created:Date.now(),updated:Date.now()};scripts.push(s2);saveScripts();
+    $('dlg').close();openScript(s2.id);mergePron();toast(`Added “${sh.title||'Untitled script'}”`)};
+  if($('shCopyApp'))$('shCopyApp').onclick=()=>copyText(link);
+  if(same)$('shOpenExisting').onclick=()=>{$('dlg').close();openScript(same.id);mergePron()};
+  else{$('shAdd').onclick=add;$('shAddGo').onclick=()=>{add();startPrompter()}}}
 async function readDocx(file){
   const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer);
   let e=buf.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('not a zip');
@@ -1209,7 +1294,7 @@ function closePrompter(fromPop){
   document.body.style.overflow='';
   if(!fromPop&&history.state&&history.state.cue==='prompter')history.back();
 }
-addEventListener('popstate',()=>{if(P.open)closePrompter(true)});
+addEventListener('popstate',()=>{if(P.open&&!/^#s=/.test(location.hash))closePrompter(true)});
 $('closeBtn').onclick=()=>closePrompter();
 $('startBtn').onclick=$('startBtn2').onclick=()=>startPrompter();
 $('practiceBtn').onclick=()=>practiceStart();$('practiceBtn2').onclick=()=>{toggleSheet(false);practiceStart()};
@@ -2073,7 +2158,7 @@ async function tkBlob(meta){let parts=[],lower=meta.id+':',open=false;
 function tkDelete(id){if(R.rec&&R.meta&&R.meta.id===id)return Promise.reject(new Error('recording'));
   return tkTx(['takes','chunks'],'readwrite',tx=>{tx.objectStore('takes').delete(id);tx.objectStore('chunks').delete(chunkRange(id))})}
 /* a take still marked "recording" with nobody holding its lock was cut short by a crash or reload */
-async function tkRecoverCheck(){try{const all=await tkList();
+async function tkRecoverCheck(){if(typeof SHARE!=='undefined'&&Date.now()-SHARE.err<4000){setTimeout(tkRecoverCheck,4000);return}try{const all=await tkList();
   let held=null;try{if(navigator.locks&&navigator.locks.query){const q=await navigator.locks.query();held=new Set([...(q.held||[]),...(q.pending||[])].map(l=>l.name))}}catch(e){}
   const lost=all.filter(m=>m.state==='recording'&&(held?!held.has('cue-rec-'+m.id):Date.now()-(m.alive||m.started)>15000));
   let kept=0;
@@ -2383,6 +2468,11 @@ openScript(curId);
 if(innerWidth<=760)document.body.dataset.view='lib';
 syncSheet();renderList();vCheckLocal();setTimeout(tkRecoverCheck,800);if(S.local)setTimeout(vProbeLocal,1500);
 const hashRemote=location.hash.match(/remote=(\d{6})/);if(hashRemote)openRemote(hashRemote[1]);
+const hashShare=location.hash.match(/^#s=([^&]+)/);if(hashShare)openShared(hashShare[1]);
+addEventListener('hashchange',()=>{const m=location.hash.match(/^#s=([^&]+)/);if(!m)return;
+  if(P.open||$('dlg').open||!$('remote').hidden){const f=m[1];history.replaceState(history.state,'',location.pathname+location.search);
+    toast('A shared script arrived.',{label:'Open it',fn:()=>{if(P.open)closePrompter();setTimeout(()=>openShared(f),300)}});return}
+  openShared(m[1])});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.__cue={P,V,S,parse,chooseMatch,onVoice,startPrompter,setMode,normTokens};
 </script>

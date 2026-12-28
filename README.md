@@ -24,6 +24,7 @@ A teleprompter for iPhone and Mac that follows your voice, or scrolls at the wor
 - **Eye line:** reading line position, narrow columns, and one-tap setups for phone selfie, laptop webcam, phone in front and prompter glass (mirrored).
 - **Float:** the prompter in an always-on-top window over Zoom, Meet or Photo Booth (Chrome on a Mac uses Document Picture-in-Picture; Safari uses video picture-in-picture).
 - **Control:** keyboard, presentation clickers, foot pedals, gamepads, or a second phone as a remote (pair with a QR code).
+- **Share links:** ⋯ → Share link… makes a link (and a QR code for shorter scripts) that opens the script in anyone's Cue, ready to add. The script is packed into the link itself after the `#`, so it isn't uploaded anywhere; anyone holding the link can read it.
 - **Scripts** stay on the device. Import `.docx`, `.md` or `.txt`; back up to JSON.
 
 Write `# Section` lines, `[stage directions]` that are never read aloud, `*stressed words*`, `↑` and `↓` where your voice rises or falls (or `[up]` / `[down]`), and `/` for a breath (`//` holds a little longer in Pace). The editor toolbar inserts all of these.
