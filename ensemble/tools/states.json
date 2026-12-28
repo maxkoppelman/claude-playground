@@ -1,0 +1,70 @@
+{
+  "_readme": "One entry per state. Run `python3 tools/build_state.py <key>` from ensemble/ to (re)build data/<key>/. See tools/README.md.",
+  "nc": {
+    "name": "North Carolina",
+    "abbr": "NC",
+    "seats": 13,
+    "repo": "https://github.com/mggg-states/NC-shapefiles",
+    "zip": "https://github.com/mggg-states/NC-shapefiles/raw/master/NC_VTD.zip",
+    "shapefile": "NC_VTD",
+    "unit": "voting tabulation district (VTD)",
+    "fields": { "id": "VTD_Key", "name": "VTD_Name", "county": "County", "pop": "TOTPOP" },
+    "elections": [
+      { "key": "PRES16", "label": "2016 President", "dem": "EL16G_PR_D", "rep": "EL16G_PR_R", "check": [2189316, 2362631] },
+      { "key": "SEN16",  "label": "2016 U.S. Senate", "dem": "EL16G_US_1", "rep": "EL16G_USS_", "check": [2128165, 2395376] },
+      { "key": "GOV16",  "label": "2016 Governor", "dem": "EL16G_GV_D", "rep": "EL16G_GV_R", "check": [2309157, 2298881] },
+      { "key": "SEN14",  "label": "2014 U.S. Senate", "dem": "EL14G_US_1", "rep": "EL14G_USS_", "check": [1377651, 1423259] },
+      { "key": "PRES12", "label": "2012 President", "dem": "EL12G_PR_D", "rep": "EL12G_PR_R", "check": [2178391, 2270395] },
+      { "key": "GOV12",  "label": "2012 Governor", "dem": "EL12G_GV_D", "rep": "EL12G_GV_R" },
+      { "key": "SEN10",  "label": "2010 U.S. Senate", "dem": "EL10G_USS_", "rep": "EL10G_US_1", "check": [1145074, 1458046] },
+      { "key": "SEN08",  "label": "2008 U.S. Senate", "dem": "EL08G_USS_", "rep": "EL08G_US_1" },
+      { "key": "GOV08",  "label": "2008 Governor", "dem": "EL08G_GV_D", "rep": "EL08G_GV_R", "check": [2146189, 2001168] }
+    ],
+    "plans": [
+      { "key": "oldplan", "label": "2011 enacted plan", "note": "Struck down as a racial gerrymander in Cooper v. Harris (2017)." },
+      { "key": "newplan", "label": "2016 enacted plan", "note": "Challenged as a partisan gerrymander in Rucho v. Common Cause (2019); the Supreme Court held such claims non-justiciable in federal court." },
+      { "key": "judge",   "label": "Retired judges' plan", "note": "Drawn by a bipartisan panel of retired judges in a 2016 Duke University simulation." },
+      { "key": "CD",      "label": "2019 remedial plan", "note": "Used for the 2020 election after Harper v. Lewis in state court." }
+    ],
+    "about": {
+      "year": "Population: 2010 Census. Elections: 2008 to 2016 general elections. Precincts: 2016 VTDs.",
+      "upstream": "North Carolina General Assembly, 2016 Redistricting Reference Data; demographics from NHGIS. Processed by MGGG.",
+      "rating": "MGGG rates this file A: all data from the state government, processed by MGGG staff."
+    }
+  },
+  "pa": {
+    "name": "Pennsylvania",
+    "abbr": "PA",
+    "seats": 18,
+    "repo": "https://github.com/mggg-states/PA-shapefiles",
+    "zip": "https://github.com/mggg-states/PA-shapefiles/raw/master/PA.zip",
+    "shapefile": "PA",
+    "unit": "voting tabulation district (VTD)",
+    "fields": { "id": "GEOID10", "name": "NAME10", "county": "COUNTYFP10", "pop": "TOTPOP" },
+    "elections": [
+      { "key": "PRES16", "label": "2016 President", "dem": "T16PRESD", "rep": "T16PRESR", "check": [2926441, 2970733] },
+      { "key": "SEN16",  "label": "2016 U.S. Senate", "dem": "T16SEND", "rep": "T16SENR", "check": [2865012, 2951702] },
+      { "key": "ATG16",  "label": "2016 Attorney General", "dem": "T16ATGD", "rep": "T16ATGR" },
+      { "key": "GOV14",  "label": "2014 Governor", "dem": "GOV14D", "rep": "GOV14R" },
+      { "key": "PRES12", "label": "2012 President", "dem": "PRES12D", "rep": "PRES12R", "check": [2990274, 2680434] },
+      { "key": "SEN12",  "label": "2012 U.S. Senate", "dem": "USS12D", "rep": "USS12R" },
+      { "key": "ATG12",  "label": "2012 Attorney General", "dem": "ATG12D", "rep": "ATG12R" },
+      { "key": "SEN10",  "label": "2010 U.S. Senate", "dem": "SEN10D", "rep": "SEN10R" },
+      { "key": "GOV10",  "label": "2010 Governor", "dem": "GOV10D", "rep": "GOV10R" }
+    ],
+    "plans": [
+      { "key": "CD_2011",  "label": "2011 enacted plan", "note": "Struck down as a partisan gerrymander under the state constitution in League of Women Voters v. Commonwealth (2018)." },
+      { "key": "REMEDIAL", "label": "2018 remedial plan", "note": "Adopted by the Pennsylvania Supreme Court in 2018." },
+      { "key": "GOV",      "label": "Governor's proposal (2018)" },
+      { "key": "TS",       "label": "Turzai–Scarnati proposal (2018)", "note": "Submitted by the Republican legislative leaders." },
+      { "key": "538DEM",   "label": "FiveThirtyEight: Democratic-favouring" },
+      { "key": "538GOP",   "label": "FiveThirtyEight: Republican-favouring" },
+      { "key": "538CMPCT", "label": "FiveThirtyEight: most compact" }
+    ],
+    "about": {
+      "year": "Population: 2010 Census. Elections: 2010 to 2016 general elections. Precincts: 2010 Census VTDs.",
+      "upstream": "U.S. Census Bureau TIGER/Line VTDs and 2010 Census blocks; election results compiled by a private individual and prorated onto VTDs by MGGG and the Voting Rights Data Institute.",
+      "rating": "MGGG rates this file C: election results were checked at state and county level, but sub-county errors are possible. Enacted plans are assigned to VTDs by majority area, so some come out slightly non-contiguous."
+    }
+  }
+}
