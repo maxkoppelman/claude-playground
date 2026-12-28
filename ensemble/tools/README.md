@@ -20,9 +20,17 @@ Everything here uses only the Python standard library. Run from `ensemble/`.
 
    It downloads the zip (or pass `--zip path`), writes `data/xx/` and adds the state to `data/states.json`, which feeds the app's state menu. Building North Carolina or Pennsylvania takes about five seconds.
 
-4. Add `./data/xx/meta.json`, `geometry.bin` and `graph.bin` to the precache list in `sw.js` only if the state should work offline before it is first opened, and bump `CACHE`.
+4. Draw its neutral maps in advance, so the state opens on an instant result. Set `featured` in its `states.json` entry to the plan it should open on (otherwise the first plan), then:
 
-5. Run the tests. They pick up only `nc` and `pa` by name; add the new key to the list near the end of `tests/recom.test.js`.
+   ```bash
+   /System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc tools/prebake.js -- xx > data/xx/baseline.json
+   ```
+
+   Rerun it whenever the state's data is rebuilt. Without `baseline.json` the app still works; the Result asks for a live run instead.
+
+5. Add `./data/xx/meta.json`, `geometry.bin`, `graph.bin` and `baseline.json` to the precache list in `sw.js` only if the state should work offline before it is first opened, and bump `CACHE` (also after rerunning the prebake).
+
+6. Run the tests. They pick up only `nc` and `pa` by name; add the new key to the list near the end of `tests/recom.test.js`.
 
 The adjacency graph is "rook": precincts are neighbours when they share a stretch of boundary. Islands and other pieces that touch nothing are joined to the nearest precinct, and the joins are listed under `bridges` in `meta.json` and mentioned in the About panel. Shapefiles in latitude and longitude get a simple equirectangular projection; projected ones are used as they are.
 

@@ -1,11 +1,11 @@
 // Ensemble offline support. Pages: network first, but fall back to the cached copy after 3 s so a weak
-// connection never stalls launch. Precinct data, fonts and vendor files: cache first (they change only
-// when the data is rebuilt, which also bumps CACHE). Bump CACHE on each release.
-const CACHE = 'ensemble-v1';
+// connection never stalls launch. Precinct data, the neutral maps drawn in advance, fonts and vendor files: cache
+// first (they change only when the data is rebuilt or tools/prebake.js is rerun, which also bumps CACHE). Bump CACHE on each release.
+const CACHE = 'ensemble-v2';
 const SHELL = ['./', './index.html', './recom.js', './worker.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-180.png',
   './vendor/earcut.min.js', './vendor/fonts/PublicSans-Regular.woff2', './vendor/fonts/PublicSans-Medium.woff2', './vendor/fonts/PublicSans-SemiBold.woff2',
   './vendor/fonts/texgyreschola-regular.otf', './vendor/fonts/texgyreschola-bold.otf', './vendor/fonts/texgyreschola-italic.otf',
-  './data/states.json', './data/nc/meta.json', './data/nc/geometry.bin', './data/nc/graph.bin'];
+  './data/states.json', './data/nc/meta.json', './data/nc/geometry.bin', './data/nc/graph.bin', './data/nc/baseline.json'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('ensemble-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 const put = (req, res) => { if (res && res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(req, cp)); } return res; };

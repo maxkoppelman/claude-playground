@@ -12,7 +12,7 @@ h1{font:700 20px/1.2 Georgia,serif}
 </head>
 <body>
 <h1>Ensemble: ReCom tests</h1>
-<p>Checks that every ReCom step keeps each district in one piece and within the population tolerance, on synthetic grids and on the shipped North Carolina and Pennsylvania precinct graphs. Headless: <code>jsc tests/run-jsc.js</code> from <code>ensemble/</code>.</p>
+<p>Checks that every ReCom step keeps each district in one piece and within the population tolerance, on synthetic grids and on the shipped North Carolina and Pennsylvania precinct graphs, and that the neutral maps drawn in advance are consistent and legal. Headless: <code>jsc tests/run-jsc.js</code> from <code>ensemble/</code>.</p>
 <pre id="out">Running…</pre>
 <script src="../recom.js"></script>
 <script src="recom.test.js"></script>
@@ -24,7 +24,8 @@ h1{font:700 20px/1.2 Georgia,serif}
     try {
       const meta = await (await fetch('../data/' + key + '/meta.json')).json();
       const buf = await (await fetch('../data/' + key + '/graph.bin')).arrayBuffer();
-      states[key] = { meta, G: Recom.graphFrom(meta, buf) };
+      const baseline = await fetch('../data/' + key + '/baseline.json').then(r => r.ok ? r.json() : null).catch(() => null);
+      states[key] = { meta, G: Recom.graphFrom(meta, buf), baseline };
     } catch (e) { states[key] = null; }
   }
   const log = line => {

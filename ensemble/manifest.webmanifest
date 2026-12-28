@@ -1,7 +1,7 @@
 {
   "name": "Ensemble \u2014 Is this map gerrymandered?",
   "short_name": "Ensemble",
-  "description": "Paint congressional districts on a real precinct map, then compare your map with thousands of random legal maps drawn in your browser.",
+  "description": "Is this congressional map gerrymandered? See a real map judged against thousands of maps drawn without looking at votes, then draw your own.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -32,6 +32,24 @@ function runTests(Recom, loadState, log) {
     return { n, adjStart, adj: Uint32Array.from(adj), pop };
   }
 
+  /** base64url and run-length decoding, as index.html reads saved maps and baseline samples. */
+  function fromB64u(str) {
+    const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', out = [];
+    let acc = 0, bits = 0;
+    for (let i = 0; i < str.length; i++) {
+      const v = A.indexOf(str[i]); if (v < 0) throw new Error('not base64url: ' + str[i]);
+      acc = ((acc << 6) | v) & 0xFFFFFF; bits += 6;
+      if (bits >= 8) { bits -= 8; out.push((acc >> bits) & 255); }
+    }
+    return Uint8Array.from(out);
+  }
+  function unrle(b, n) {
+    const a = new Uint8Array(n); let i = 0, p = 0;
+    while (p < b.length && i < n) { const v = b[p++]; let run = 0, sh = 0, c; do { c = b[p++]; run |= (c & 127) << sh; sh += 7; } while (c & 128); a.fill(v, i, Math.min(n, i + run)); i += run; }
+    if (i !== n) throw new Error('decoded ' + i + ' precincts, expected ' + n);
+    return a;
+  }
+
   /** Every check a legal plan must pass: all assigned, k districts, each one piece, populations in range. */
   function checkPlan(G, a, k, tol, label) {
     const pops = Recom.districtPops(G, a, k);
@@ -181,6 +199,35 @@ function runTests(Recom, loadState, log) {
     });
     test(key.toUpperCase() + ': a tight 0.5% tolerance still holds', () => {
       runChain(G, meta.seats, 0.005, 77, 30, key.toUpperCase() + ' 0.5%');
+    });
+
+    // the neutral maps drawn in advance (data/<key>/baseline.json, written by tools/prebake.js)
+    const B = st.baseline;
+    if (!B) { log('skip  ' + key + ' baseline: baseline.json not available in this environment'); return; }
+    test(key.toUpperCase() + ' baseline: seat counts add up and quantiles are in order', () => {
+      assert(B.format === 'ensemble-baseline' && B.state === key && B.seats === meta.seats, 'baseline is for another state');
+      assert(B.maps === B.method.chains * B.method.steps, 'map count ' + B.maps);
+      assert(meta.plans.some(p => p.key === B.featured), 'featured plan ' + B.featured + ' is not one of the state\'s plans');
+      assert(B.elections.length === meta.elections.length, 'one entry per election');
+      B.elections.forEach((el, e) => {
+        assert(el.key === meta.elections[e].key, 'elections out of order at ' + el.key);
+        assert(el.seats.length === meta.seats + 1, el.key + ': seat counts should run 0..' + meta.seats);
+        assert(el.seats.reduce((x, y) => x + y, 0) === B.maps, el.key + ': seat counts do not add up to ' + B.maps);
+        const rising = (v, what) => { for (let i = 1; i < v.length; i++) assert(v[i] >= v[i - 1], el.key + ' ' + what + ': quantile ' + i + ' is below quantile ' + (i - 1)); };
+        assert(el.eg.length === 1001 && el.mm.length === 1001, el.key + ': 1,001 quantiles each');
+        rising(el.eg, 'efficiency gap'); rising(el.mm, 'mean–median');
+        assert(el.ranks.length === meta.seats, el.key + ': one row per district rank');
+        el.ranks.forEach((r, i) => {
+          assert(r.length === 101, el.key + ': 101 percentiles per rank');
+          rising(r, 'rank ' + (i + 1));
+          // shares are sorted within every map, so each rank's percentiles sit at or above the rank below
+          if (i) for (let j = 0; j < 101; j++) assert(r[j] >= el.ranks[i - 1][j], el.key + ': rank ' + (i + 1) + ' is below rank ' + i + ' at percentile ' + j);
+        });
+      });
+    });
+    test(key.toUpperCase() + ' baseline: every stored neutral map is legal', () => {
+      assert(B.samples.length >= 10, 'only ' + B.samples.length + ' sample maps');
+      B.samples.forEach((code, i) => checkPlan(G, unrle(fromB64u(code), G.n), meta.seats, B.method.tolerance, 'sample ' + (i + 1)));
     });
   });
 

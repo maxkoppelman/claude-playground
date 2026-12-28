@@ -8,7 +8,9 @@ function loadState(key) {
     const meta = JSON.parse(readFile('data/' + key + '/meta.json'));
     const bytes = readFile('data/' + key + '/graph.bin', 'binary');
     const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-    return { meta, G: Recom.graphFrom(meta, buf) };
+    let baseline = null;
+    try { baseline = JSON.parse(readFile('data/' + key + '/baseline.json')); } catch (e) { }
+    return { meta, G: Recom.graphFrom(meta, buf), baseline };
   } catch (e) { return null; }
 }
 const r = runTests(Recom, loadState, print);

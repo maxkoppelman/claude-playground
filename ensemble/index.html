@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Ensemble">
-<meta name="description" content="Paint congressional districts on a real precinct map, then compare your map with thousands of random legal maps drawn in your browser.">
+<meta name="description" content="Is this congressional map gerrymandered? See a real map judged against thousands of maps drawn without looking at votes, then draw your own.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -23,8 +23,9 @@
            always travel with a D or R.
    TYPE: Century Schoolbook (TeX Gyre Schola), the face the U.S. Supreme Court requires for briefs, for findings
          and captions; Public Sans, the U.S. federal design system's Franklin descendant, for controls and figures.
-   LAYOUT: the map fills the sheet; the docket beside it holds Draw, Random maps and Verdict. On a phone the docket
-           sits under the map. */
+   LAYOUT: the map fills the sheet; the docket beside it holds Result, Try drawing and Check our work, in reading
+           order: a state opens on a real enacted map already judged against neutral maps drawn in advance, drawing
+           your own comes second, and the live chain is how you check the work. On a phone the docket sits under the map. */
 @font-face{font-family:Schola;src:url(vendor/fonts/texgyreschola-regular.otf) format("opentype");font-weight:400;font-display:swap}
 @font-face{font-family:Schola;src:url(vendor/fonts/texgyreschola-bold.otf) format("opentype");font-weight:700;font-display:swap}
 @font-face{font-family:Schola;src:url(vendor/fonts/texgyreschola-italic.otf) format("opentype");font-weight:400;font-style:italic;font-display:swap}
@@ -107,13 +108,14 @@ select{min-height:40px;padding:0 30px 0 10px;border-radius:6px;border:1px solid 
 .hovercard dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:6px 0 0}
 .hovercard dt{color:var(--ink2)}.hovercard dd{margin:0;text-align:right}
 .banner{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;background:var(--ink);color:#fff;border-radius:8px;font-size:14px;max-width:calc(100% - 24px)}
-.banner .btn{min-height:32px;background:#fff;color:var(--ink);border:0}
+.banner{flex-wrap:wrap;row-gap:6px}
+.banner .btn{min-height:32px;background:#fff;color:var(--ink);border:0;flex:none}
 .loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--collar);font-family:var(--serif);font-style:italic;font-size:18px;color:var(--ink2);text-align:center;padding:20px}
 
 /* ---------- docket ---------- */
 .docket{display:flex;flex-direction:column;border-left:1px solid var(--rule);background:var(--paper);min-height:0}
 .tabs{display:flex;gap:0;padding:0 20px;border-bottom:1px solid var(--rule)}
-.tabs button{border:0;background:transparent;padding:14px 2px 12px;margin-right:22px;font-weight:500;color:var(--ink2);border-bottom:2.5px solid transparent;margin-bottom:-1px}
+.tabs button{border:0;background:transparent;padding:14px 2px 12px;margin-right:22px;white-space:nowrap;font-weight:500;color:var(--ink2);border-bottom:2.5px solid transparent;margin-bottom:-1px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
 .tabs button .n{font-weight:400;color:var(--ink2);margin-left:5px;font-size:13px}
 .panel{flex:1;overflow:auto;padding:20px 20px calc(28px + var(--sab));-webkit-overflow-scrolling:touch}
@@ -191,7 +193,30 @@ details li{margin:0 0 6px;max-width:62ch}
 .exhibit td{height:28px}
 .mini{display:flex;justify-content:flex-end}
 .flip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.flip .who{flex:1;min-width:150px;font-family:var(--serif)}
+.who{font-family:var(--serif);margin:8px 0 0}
+
+/* result */
+.intro{font-family:var(--serif);font-size:16px;line-height:1.45;color:var(--ink2);margin:0 0 14px}
+.judge{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:0 0 4px}
+.judge .field{flex:1;min-width:220px;margin:0}
+.xel p{margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0;list-style:none}
+.chips button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 9px;border-radius:4px;border:1px solid var(--edge);background:var(--sheet);font-size:12.5px;color:var(--ink)}
+.chips button:hover{border-color:var(--ink2)}
+.chips button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--ink);border-color:var(--ink);font-weight:600}
+/* the level is carried by the glyph's fill and by the words, never by colour alone */
+.lv{width:11px;height:11px;border-radius:2px;border:1.5px solid var(--ink);flex:none;background:var(--sheet)}
+.lv.l1{background:linear-gradient(135deg,var(--ink) 50%,var(--sheet) 50%)}
+.lv.l2{background:var(--ink)}
+.cant{background:var(--sheet);border:1px solid var(--rule);border-radius:6px;padding:12px 14px 10px;margin:24px 0 0}
+.cant h3{margin:0 0 6px;font-size:16px}
+.cant ul{margin:0 0 6px;padding-left:18px}
+.cant li{margin:0 0 4px;font-size:14px;max-width:62ch}
+.linkish{border:0;background:none;padding:0;color:var(--dem);text-decoration:underline;font:inherit;font-size:13.5px;min-height:0}
+.source{font-size:13px;color:var(--ink2);margin:14px 0 0}
+.more{margin-top:20px}
+.more>summary{font-size:15px}
+.stage:not(.drawing) .draw-only,.stage:not(.drawing) .sizer{display:none!important}
 .empty{padding:28px 0;text-align:left}
 .empty p{font-family:var(--serif);font-size:17px}
 
@@ -218,6 +243,10 @@ dialog dt{color:var(--ink2)}dialog dd{margin:0}
   .stage{height:58svh;min-height:330px}
   .docket{border-left:0;border-top:1px solid var(--rule)}
   .tabs{position:sticky;top:0;background:var(--paper);z-index:3;padding:0 14px}
+  .tabs button{margin-right:18px}
+  .tabs button .n{display:none}
+  .intro{font-size:15px;margin-bottom:10px}
+  .app.wide .stage{height:40svh;min-height:250px}
   .panel{overflow:visible;padding:16px 14px calc(28px + var(--sab))}
   .tools{flex-direction:row;left:8px;top:auto;bottom:8px;flex-wrap:wrap;max-width:calc(100% - 16px)}
   .tools hr{border-top:0;border-left:1px solid var(--rule2);margin:4px 2px}
@@ -230,7 +259,8 @@ dialog dt{color:var(--ink2)}dialog dd{margin:0}
   dialog dl{grid-template-columns:1fr}
 }
 @media (pointer:coarse){
-  .btn,select,.seg span{min-height:44px}
+  .btn,select,.seg span,.chips button{min-height:44px}
+  .linkish{min-height:44px;padding:0 2px}
   .tools button{width:44px;height:44px}
   .modes button{min-height:40px}
   .sizer input{height:36px}
@@ -244,7 +274,7 @@ dialog dt{color:var(--ink2)}dialog dd{margin:0}
 <header class="bar">
   <div class="brand"><h1>Ensemble</h1><span>Is this map gerrymandered?</span></div>
   <label><span>State</span><select id="stateSel" aria-label="State"></select></label>
-  <label><span>Votes from</span><select id="elecSel" aria-label="Election used to count votes"></select></label>
+  <label><span>Count votes from</span><select id="elecSel" aria-label="Election used to count votes"></select></label>
   <div class="acts">
     <button class="btn quiet" id="aboutBtn" type="button"><span>About<span class="long"> the data</span></span></button>
     <button class="btn quiet" id="shareBtn" type="button">Share</button>
@@ -254,19 +284,19 @@ dialog dt{color:var(--ink2)}dialog dd{margin:0}
 
 <main class="app" id="app">
   <section class="stage" id="stage" aria-label="Precinct map">
-    <canvas id="map" tabindex="0" aria-label="Precinct map. Arrow keys pan, plus and minus zoom, space paints the precinct under the crosshair with the selected district." aria-describedby="mapHelp"></canvas>
-    <p class="sr" id="mapHelp">The district table in the Draw tab lists every district's population, deviation and vote share, and is the text equivalent of this map.</p>
+    <canvas id="map" tabindex="0" aria-label="Precinct map. Arrow keys pan, plus and minus zoom. In Try drawing, space paints the precinct under the crosshair with the selected district." aria-describedby="mapHelp"></canvas>
+    <p class="sr" id="mapHelp">The district table in the Try drawing tab lists every district's population, deviation and vote share, and is the text equivalent of this map.</p>
     <div class="labels" id="labels" aria-hidden="true"></div>
     <div class="cursor" id="cursor" hidden></div>
     <div class="cross" id="cross" hidden></div>
     <div class="tools" role="toolbar" aria-label="Map tools">
-      <div class="cur" id="curSw" title="District you are painting" aria-hidden="true">1</div>
-      <button type="button" data-tool="paint" aria-pressed="true" title="Paint (B)" aria-label="Paint"><svg class="i" viewBox="0 0 24 24"><path d="M4 20c2.5 0 4-1.2 4-3.5a2.5 2.5 0 0 0-5 0"/><path d="M8 16.5 19.5 5a1.8 1.8 0 0 0-2.5-2.5L5.5 14"/></svg></button>
-      <button type="button" data-tool="erase" aria-pressed="false" title="Erase (E)" aria-label="Erase"><svg class="i" viewBox="0 0 24 24"><path d="M9 20h11"/><path d="m4.5 14.5 9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 18H7.5z"/><path d="m9 10 5 5"/></svg></button>
-      <button type="button" data-tool="pan" aria-pressed="false" title="Move the map (H, or hold space)" aria-label="Move the map"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/></svg></button>
-      <hr>
-      <button type="button" id="undoBtn" title="Undo (Ctrl or ⌘ Z)" aria-label="Undo" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
-      <button type="button" id="redoBtn" title="Redo (Shift Ctrl or ⌘ Z)" aria-label="Redo" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <div class="cur draw-only" id="curSw" title="District you are painting" aria-hidden="true">1</div>
+      <button type="button" class="draw-only" data-tool="paint" aria-pressed="true" title="Paint (B)" aria-label="Paint"><svg class="i" viewBox="0 0 24 24"><path d="M4 20c2.5 0 4-1.2 4-3.5a2.5 2.5 0 0 0-5 0"/><path d="M8 16.5 19.5 5a1.8 1.8 0 0 0-2.5-2.5L5.5 14"/></svg></button>
+      <button type="button" class="draw-only" data-tool="erase" aria-pressed="false" title="Erase (E)" aria-label="Erase"><svg class="i" viewBox="0 0 24 24"><path d="M9 20h11"/><path d="m4.5 14.5 9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 18H7.5z"/><path d="m9 10 5 5"/></svg></button>
+      <button type="button" class="draw-only" data-tool="pan" aria-pressed="false" title="Move the map (H, or hold space)" aria-label="Move the map"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/></svg></button>
+      <hr class="draw-only">
+      <button type="button" class="draw-only" id="undoBtn" title="Undo (Ctrl or ⌘ Z)" aria-label="Undo" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button type="button" class="draw-only" id="redoBtn" title="Redo (Shift Ctrl or ⌘ Z)" aria-label="Redo" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
       <button type="button" id="fitBtn" title="Fit the state (F)" aria-label="Fit the state in view"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
     <div class="sizer"><label for="sizeIn">Brush</label><input id="sizeIn" type="range" min="1" max="80" value="14" aria-valuetext="14 pixels"><output id="sizeOut">14</output></div>
@@ -284,20 +314,104 @@ dialog dt{color:var(--ink2)}dialog dd{margin:0}
   </section>
 
   <aside class="docket" aria-label="Docket">
-    <div class="tabs" role="tablist" aria-label="Steps">
-      <button role="tab" id="t-draw" aria-controls="p-draw" aria-selected="true">Draw</button>
-      <button role="tab" id="t-ens" aria-controls="p-ens" aria-selected="false" tabindex="-1">Random maps</button>
-      <button role="tab" id="t-ver" aria-controls="p-ver" aria-selected="false" tabindex="-1">Verdict<span class="n" id="verN"></span></button>
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" id="t-res" aria-controls="p-res" aria-selected="true">Result</button>
+      <button role="tab" id="t-draw" aria-controls="p-draw" aria-selected="false" tabindex="-1">Try drawing</button>
+      <button role="tab" id="t-ens" aria-controls="p-ens" aria-selected="false" tabindex="-1">Check our work<span class="n" id="verN"></span></button>
     </div>
 
-    <section class="panel" role="tabpanel" id="p-draw" aria-labelledby="t-draw">
+    <section class="panel" role="tabpanel" id="p-res" aria-labelledby="t-res">
+      <p class="intro">Is this map gerrymandered? Ensemble compares a real congressional map with thousands of maps a computer drew without looking at any votes: only geography and equal population.</p>
+      <div class="judge">
+        <label class="field"><span>Map</span><select id="judgeSel"></select></label>
+      </div>
+      <div id="verEmpty" class="empty" hidden>
+        <p id="verEmptyText"></p>
+        <button class="btn pri" type="button" id="goEmpty"></button>
+      </div>
+      <div id="verBody">
+        <h2 class="sr">Result</h2>
+        <div id="rating"></div>
+        <p class="verdict" id="verdictText"></p>
+        <p class="meta" id="verdictSub"></p>
+        <p class="note" id="planNote" hidden></p>
+        <div class="xel" id="verdictCross" hidden>
+          <p id="crossText"></p>
+          <ul class="chips" id="chips" aria-label="The result under each election. Choose one to count votes from it."></ul>
+        </div>
+        <p class="note" id="verdictNote" hidden></p>
+
+        <figure class="exhibit" id="ex1">
+          <figcaption><span class="sticker">Exhibit 1</span><h3>Seats won, out of 100 neutral maps</h3><button class="btn quiet" type="button" data-png="ex1" aria-label="Save Exhibit 1 as a PNG image">Save PNG</button></figcaption>
+          <div class="chart" id="c1"></div>
+          <p class="reading" id="r1"></p>
+          <details><summary>Show as a table</summary><div id="t1"></div></details>
+        </figure>
+
+        <section class="exhibit" aria-labelledby="flipH">
+          <h3 id="flipH" style="margin:0 0 6px">See the neutral maps</h3>
+          <p class="reading" style="margin-top:0">Each was drawn without looking at votes. Watch how the seat count moves from one to the next.</p>
+          <div class="flip">
+            <button class="btn" type="button" id="prevS" aria-label="Previous neutral map">Previous</button>
+            <button class="btn pri" type="button" id="playS">Shuffle through them</button>
+            <button class="btn" type="button" id="nextS" aria-label="Next neutral map">Next</button>
+          </div>
+          <p class="who" id="sampleWho"></p>
+        </section>
+
+        <aside class="cant" aria-labelledby="cantH">
+          <h3 id="cantH">What this can't tell you</h3>
+          <ul>
+            <li><strong>Rare is not proof.</strong> A rare result says the map's partisan effect seldom happens by chance. Courts weigh it alongside other evidence.</li>
+            <li><strong>Real maps have rules these ignore.</strong> The neutral maps skip the Voting Rights Act, county lines and communities, which real maps must consider.</li>
+            <li><strong>Seats come from one statewide race,</strong> not real candidates, turnout or incumbents.</li>
+          </ul>
+          <button class="linkish" type="button" id="allLimits">Read all the limits</button>
+        </aside>
+        <p class="source" id="sourceLine"></p>
+
+        <details class="more" id="moreDetail">
+          <summary>More measures: packing and cracking, wasted votes, every election</summary>
+          <figure class="exhibit" id="ex2">
+            <figcaption><span class="sticker">Exhibit 2</span><h3>Packing and cracking check</h3><button class="btn quiet" type="button" data-png="ex2" aria-label="Save Exhibit 2 as a PNG image">Save PNG</button></figcaption>
+            <div class="chart" id="c2"></div>
+            <p class="reading" id="r2"></p>
+            <details><summary>Show as a table</summary><div id="t2"></div></details>
+          </figure>
+
+          <figure class="exhibit" id="ex3">
+            <figcaption><span class="sticker">Exhibit 3</span><h3>Wasted-vote gap (efficiency gap)</h3><button class="btn quiet" type="button" data-png="ex3" aria-label="Save Exhibit 3 as a PNG image">Save PNG</button></figcaption>
+            <div class="chart" id="c3"></div>
+            <p class="reading" id="r3"></p>
+            <details><summary>Show as a table</summary><div id="t3"></div></details>
+          </figure>
+
+          <figure class="exhibit" id="ex4">
+            <figcaption><span class="sticker">Exhibit 4</span><h3>Median-district tilt (mean–median)</h3><button class="btn quiet" type="button" data-png="ex4" aria-label="Save Exhibit 4 as a PNG image">Save PNG</button></figcaption>
+            <div class="chart" id="c4"></div>
+            <p class="reading" id="r4"></p>
+            <details><summary>Show as a table</summary><div id="t4"></div></details>
+          </figure>
+
+          <figure class="exhibit" id="ex5">
+            <figcaption><span class="sticker">Exhibit 5</span><h3>Every election in the data</h3><button class="btn quiet" type="button" data-png="ex5" aria-label="Save Exhibit 5 as a PNG image">Save PNG</button></figcaption>
+            <div class="chart" id="c5"></div>
+            <p class="reading" id="r5"></p>
+            <details><summary>Show as a table</summary><div id="t5"></div></details>
+          </figure>
+        </details>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-draw" aria-labelledby="t-draw" hidden>
       <h2>Your map</h2>
       <p class="lede" id="drawStatus">Choose a district in the table, then paint precincts on the map.</p>
       <div class="row" style="margin:12px 0 4px">
-        <label class="field" style="flex:1;margin:0"><span>Start from</span><select id="startSel"></select></label>
-        <button class="btn" id="startBtn" type="button" style="align-self:flex-end">Load</button>
+        <label class="field" style="flex:1;margin:0"><span>Open a map to edit</span><select id="startSel"></select></label>
+        <button class="btn" id="startBtn" type="button" style="align-self:flex-end">Open</button>
       </div>
-      <p class="note" id="planNote" hidden></p>
+      <p class="note" id="drawNote" hidden></p>
+      <button class="btn pri" type="button" id="judgeMine" hidden style="margin:6px 0 4px">See the result for your map</button>
       <ul class="warns" id="warns" aria-live="polite"></ul>
       <table class="returns" id="returns">
         <caption id="retCap">District returns</caption>
@@ -310,103 +424,49 @@ dialog dt{color:var(--ink2)}dialog dd{margin:0}
     </section>
 
     <section class="panel" role="tabpanel" id="p-ens" aria-labelledby="t-ens" hidden>
-      <h2>Random maps</h2>
-      <p class="lede">Your browser draws thousands of legal maps without looking at any votes, then counts how each would have voted. If your map's result is rare among them, something other than geography is shaping it.</p>
+      <h2>Check our work</h2>
+      <p class="lede" id="checkLede">The result compares maps with neutral maps drawn in advance. Draw your own here to check them, or to try a different rule for equal population.</p>
       <form id="runForm">
-        <fieldset><legend>Population tolerance: how far each district may stray from equal size</legend>
+        <fieldset><legend>How equal districts must be: each within this much of equal population</legend>
           <div class="seg" id="tolSeg"></div></fieldset>
         <fieldset><legend>How many maps</legend>
           <div class="seg" id="countSeg"></div></fieldset>
-        <div class="row"><button class="btn pri" id="runBtn" type="submit">Draw random maps</button><button class="btn" id="stopBtn" type="button" hidden>Stop</button></div>
+        <div class="row"><button class="btn pri" id="runBtn" type="submit">Draw neutral maps</button><button class="btn" id="stopBtn" type="button" hidden>Stop</button></div>
       </form>
       <div class="reporting" id="reporting" hidden>
         <div class="big" id="repBig"></div>
         <progress id="repBar" max="1" value="0"></progress>
         <div class="meta" id="repSub"></div>
-        <button class="btn" type="button" id="seeVerdict" style="margin-top:10px" hidden>See the verdict</button>
+        <p class="meta" id="repAgree" hidden style="margin-top:8px"></p>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" type="button" id="seeVerdict" hidden>See the result</button>
+          <button class="btn" type="button" id="useBase" hidden>Use the maps drawn in advance</button>
+        </div>
       </div>
       <p class="err" id="runErr" hidden role="alert"></p>
-      <details open>
-        <summary>What the random maps leave out</summary>
+      <details id="limits">
+        <summary>What the neutral maps leave out</summary>
         <ul>
           <li><strong>The Voting Rights Act.</strong> Real maps must protect minority voters' ability to elect candidates they prefer, which can require particular districts. These maps ignore race entirely.</li>
-          <li><strong>County and city splits.</strong> Many states ask maps to keep counties and towns whole. These maps split them freely. The Draw tab counts your splits, but nothing here compares them.</li>
+          <li><strong>County and city splits.</strong> Many states ask maps to keep counties and towns whole. These maps split them freely. Try drawing counts your splits, but nothing here compares them.</li>
           <li><strong>Compactness rules, communities of interest and incumbents.</strong> None are imposed, though ReCom tends to produce fairly compact districts on its own.</li>
-          <li><strong>Exact equality.</strong> Congressional districts are usually equal to within a person, drawn from census blocks. Whole precincts can't do that, so each random map only has to be within the tolerance you choose.</li>
+          <li><strong>Exact equality.</strong> Congressional districts are usually equal to within a person, drawn from census blocks. Whole precincts can't do that, so each neutral map only has to be within the tolerance above.</li>
           <li><strong>Real candidates and turnout.</strong> Seats are counted with one statewide race's votes, as experts commonly do. Incumbency, local candidates and turnout are not modelled.</li>
           <li><strong>Every possible map.</strong> ReCom samples a particular spread of maps, weighted by how many spanning trees each has. It is the method used in recent court cases, not a census of all maps.</li>
+          <li><strong>Proof of intent.</strong> A rare result means maps drawn without votes seldom do this well for one party. It is not the probability that the map was drawn on purpose.</li>
         </ul>
       </details>
       <details>
-        <summary>How ReCom draws a map</summary>
+        <summary>How the neutral maps are drawn</summary>
         <ol>
           <li>Start from a random legal map, cut from a random spanning tree of the precinct graph.</li>
           <li>Pick two neighbouring districts at random and merge them.</li>
           <li>Draw a uniformly random spanning tree through the merged precincts: a network linking them all with no loops.</li>
           <li>Find the links whose removal splits the tree into two halves both within the population tolerance, and cut one at random. Each half is connected, so districts stay in one piece.</li>
-          <li>Record the map and repeat. Several chains run at once, one per processor core, after 100 warm-up steps each.</li>
+          <li>Record the map and repeat. This is ReCom. <span id="methodNote">The maps drawn in advance come from 8 chains of 12,500 maps each, after 2,000 warm-up steps per chain, with fixed seeds.</span> Maps drawn here run one chain per processor core, after 500 warm-up steps each.</li>
         </ol>
         <p class="meta" style="margin-top:8px">DeFord, Duchin and Solomon, "Recombination: A Family of Markov Chains for Redistricting," Harvard Data Science Review (2021).</p>
       </details>
-    </section>
-
-    <section class="panel" role="tabpanel" id="p-ver" aria-labelledby="t-ver" hidden>
-      <div id="verEmpty" class="empty">
-        <p>The verdict compares your map with random maps. Draw some first.</p>
-        <button class="btn pri" type="button" id="goEns">Go to random maps</button>
-      </div>
-      <div id="verBody" hidden>
-        <h2 class="sr">Verdict</h2>
-        <div id="rating"></div>
-        <p class="verdict" id="verdictText"></p>
-        <p class="meta" id="verdictSub"></p>
-        <p class="xel" id="verdictCross" hidden></p>
-        <p class="note" id="verdictNote" hidden></p>
-
-        <figure class="exhibit" id="ex1">
-          <figcaption><span class="sticker">Exhibit 1</span><h3>Seats won by Democrats</h3><button class="btn quiet" type="button" data-png="ex1" aria-label="Save Exhibit 1 as a PNG image">Save PNG</button></figcaption>
-          <div class="chart" id="c1"></div>
-          <p class="reading" id="r1"></p>
-          <details><summary>Show as a table</summary><div id="t1"></div></details>
-        </figure>
-
-        <figure class="exhibit" id="ex2">
-          <figcaption><span class="sticker">Exhibit 2</span><h3>Districts ranked from least to most Democratic</h3><button class="btn quiet" type="button" data-png="ex2" aria-label="Save Exhibit 2 as a PNG image">Save PNG</button></figcaption>
-          <div class="chart" id="c2"></div>
-          <p class="reading" id="r2"></p>
-          <details><summary>Show as a table</summary><div id="t2"></div></details>
-        </figure>
-
-        <figure class="exhibit" id="ex3">
-          <figcaption><span class="sticker">Exhibit 3</span><h3>Efficiency gap</h3><button class="btn quiet" type="button" data-png="ex3" aria-label="Save Exhibit 3 as a PNG image">Save PNG</button></figcaption>
-          <div class="chart" id="c3"></div>
-          <p class="reading" id="r3"></p>
-          <details><summary>Show as a table</summary><div id="t3"></div></details>
-        </figure>
-
-        <figure class="exhibit" id="ex4">
-          <figcaption><span class="sticker">Exhibit 4</span><h3>Mean–median difference</h3><button class="btn quiet" type="button" data-png="ex4" aria-label="Save Exhibit 4 as a PNG image">Save PNG</button></figcaption>
-          <div class="chart" id="c4"></div>
-          <p class="reading" id="r4"></p>
-          <details><summary>Show as a table</summary><div id="t4"></div></details>
-        </figure>
-
-        <figure class="exhibit" id="ex5">
-          <figcaption><span class="sticker">Exhibit 5</span><h3>Every election in the data</h3><button class="btn quiet" type="button" data-png="ex5" aria-label="Save Exhibit 5 as a PNG image">Save PNG</button></figcaption>
-          <div class="chart" id="c5"></div>
-          <p class="reading" id="r5"></p>
-          <details><summary>Show as a table</summary><div id="t5"></div></details>
-        </figure>
-
-        <section class="exhibit" aria-labelledby="flipH">
-          <h3 id="flipH" style="margin:0 0 8px">Flip through random maps</h3>
-          <div class="flip">
-            <button class="btn" type="button" id="prevS" aria-label="Previous random map">Previous</button>
-            <span class="who" id="sampleWho" aria-live="polite"></span>
-            <button class="btn" type="button" id="nextS" aria-label="Next random map">Next</button>
-          </div>
-        </section>
-      </div>
     </section>
   </aside>
 </main>
@@ -416,11 +476,11 @@ dialog dt{color:var(--ink2)}dialog dd{margin:0}
   <div class="bd" id="aboutBody"></div>
 </dialog>
 <dialog id="shareDlg" aria-labelledby="shareH">
-  <div class="hd"><h2 id="shareH">Share your map</h2><button class="btn quiet" type="button" data-close>Close</button></div>
+  <div class="hd"><h2 id="shareH">Share</h2><button class="btn quiet" type="button" data-close>Close</button></div>
   <div class="bd">
-    <p>The link holds the whole map, so nothing is uploaded and there is no account. Anyone who opens it sees your districts and can run their own random maps.</p>
+    <p id="shareLead">The link holds the whole map, so nothing is uploaded and there is no account. Anyone who opens it sees your districts and their result.</p>
     <div class="row" style="margin-bottom:18px"><button class="btn pri" type="button" id="copyLink">Copy link</button><span class="meta" id="linkLen"></span></div>
-    <h3>Files</h3>
+    <h3>Files of your map</h3>
     <div class="row"><button class="btn" type="button" id="dlJson">Download plan (.json)</button><button class="btn" type="button" id="dlCsv">Download precinct list (.csv)</button></div>
     <h3>Open a plan</h3>
     <label class="meta" for="fileIn" style="display:block;margin-bottom:6px">An Ensemble .json file, or a .csv with a precinct ID column and a district column.</label>
@@ -464,7 +524,11 @@ const S = {
   e: 0, plan: null, shown: null, sample: -1, hist: [], fut: [], stroke: null,
   tool: 'paint', district: 1, brush: 14, mode: 'districts', tol: 0.01, count: 50000,
   ens: null, cam: { s: 1, tx: 0, ty: 0 }, hover: -1, kbd: false,
+  // base: the neutral maps drawn in advance (data/<state>/baseline.json); useBase: prefer them over a live run.
+  // judge: which map the Result judges, a plan key or 'mine'. tab: the open docket tab; painting only happens in t-draw.
+  base: null, baseCache: {}, useBase: false, judge: 'mine', tab: 't-res',
 };
+const drawing = () => S.tab === 't-draw';
 
 // ======================= WebGL =======================
 const canvas = $('map');
@@ -764,7 +828,7 @@ function brushAt(wx, wy, r, out) {
   }
 }
 function paintSegment(x0, y0, x1, y1) {
-  if (S.sample >= 0) return;
+  if (S.sample >= 0 || !drawing()) return;
   const to = S.tool === 'erase' ? 0 : S.district;
   const r = Math.max(0.5, S.brush / 2) / S.cam.s, set = new Set();
   const [ax, ay] = toWorld(x0, y0), [bx, by] = toWorld(x1, y1);
@@ -790,10 +854,16 @@ function endStroke() {
 function applyChange(c, back) {
   const v = back ? c.from : c.to;
   c.ids.forEach((p, i) => { S.plan[p] = v[i]; });
-  uploadAssign(S.plan); committed();
+  refreshMap(); committed();
 }
-function undo() { if (S.sample >= 0) return; const c = S.hist.pop(); if (c) { S.fut.push(c); applyChange(c, true); } }
-function redo() { if (S.sample >= 0) return; const c = S.fut.pop(); if (c) { S.hist.push(c); applyChange(c, false); } }
+function undo() { if (S.sample >= 0 || !drawing()) return; const c = S.hist.pop(); if (c) { S.fut.push(c); applyChange(c, true); } }
+function redo() { if (S.sample >= 0 || !drawing()) return; const c = S.fut.pop(); if (c) { S.hist.push(c); applyChange(c, false); } }
+/** The map the stage shows: a neutral map while one is on display, your map while drawing, otherwise the judged map. */
+function shownPlan() {
+  if (S.sample >= 0 && S.sampleArr) return S.sampleArr;
+  return drawing() ? S.plan : judgedPlan();
+}
+function refreshMap() { S.shown = shownPlan(); uploadAssign(S.shown); computeAnchors(); if (S.hover >= 0) { const h = S.hover; S.hover = -2; setHover(h); } }
 /** Replace the whole plan as one undoable change. */
 function setPlan(arr) {
   const ids = [], from = [], to = [];
@@ -824,7 +894,7 @@ canvas.addEventListener('pointerdown', e => {
     drag = { kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
     return;
   }
-  const panning = e.button === 1 || e.button === 2 || S.tool === 'pan' || spaceDown || S.sample >= 0;
+  const panning = e.button === 1 || e.button === 2 || S.tool === 'pan' || spaceDown || S.sample >= 0 || !drawing();
   if (panning) { drag = { kind: 'pan', x: e.offsetX, y: e.offsetY }; canvas.style.cursor = 'grabbing'; return; }
   if (e.button !== 0) return;
   drag = { kind: 'paint', x: e.offsetX, y: e.offsetY, t: performance.now() };
@@ -867,7 +937,7 @@ canvas.addEventListener('wheel', e => {
 }, { passive: false });
 function moveCursor(x, y) {
   const c = $('cursor');
-  if (S.tool === 'pan' || S.sample >= 0) { c.hidden = true; canvas.style.cursor = drag ? 'grabbing' : 'grab'; return; }
+  if (S.tool === 'pan' || S.sample >= 0 || !drawing()) { c.hidden = true; canvas.style.cursor = drag ? 'grabbing' : 'grab'; return; }
   canvas.style.cursor = 'crosshair';
   const d = Math.max(6, S.brush);
   c.hidden = false; c.style.left = x + 'px'; c.style.top = y + 'px'; c.style.width = c.style.height = d + 'px';
@@ -906,7 +976,7 @@ document.addEventListener('keydown', e => {
     if (map[e.key]) { e.preventDefault(); S.moved = true; S.cam.tx += map[e.key][0]; S.cam.ty += map[e.key][1]; showCross(); redraw(); return; }
     if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1.4); showCross(); return; }
     if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1 / 1.4); showCross(); return; }
-    if ((e.key === ' ' || e.key === 'Enter') && S.kbd) {
+    if ((e.key === ' ' || e.key === 'Enter') && S.kbd && drawing()) {
       e.preventDefault();
       const x = canvas.clientWidth / 2, y = canvas.clientHeight / 2;
       S.stroke = new Map(); paintSegment(x, y, x, y); endStroke(); hoverAt(x, y);
@@ -917,10 +987,11 @@ document.addEventListener('keydown', e => {
   if (e.key === ' ' && onMap) { e.preventDefault(); spaceDown = true; return; }
   if (t.closest && t.closest('button,a,summary') && (e.key === ' ' || e.key === 'Enter')) return;
   const k = e.key.toLowerCase();
+  if (k === 'f') { fit(); return; }
+  if (!drawing()) return;
   if (k === 'b') setTool('paint');
   else if (k === 'e') setTool('erase');
   else if (k === 'h') setTool('pan');
-  else if (k === 'f') fit();
   else if (k === '[') setBrush(S.brush - (S.brush > 20 ? 5 : 2));
   else if (k === ']') setBrush(S.brush + (S.brush >= 20 ? 5 : 2));
   else if (/^[0-9]$/.test(e.key) || (e.shiftKey && /^Digit[0-9]$/.test(e.code))) {
@@ -1049,29 +1120,38 @@ function tally() {
     if (p && Math.abs(dev) > tol) uneven.push(d);
   }
   if (broken.length) warns.push(`${broken.length === 1 ? 'District ' + broken[0] + ' is' : 'Districts ' + list(broken) + ' are'} in separate pieces. A district must be one connected area.`);
-  if (uneven.length) warns.push(`${uneven.length === 1 ? 'District ' + uneven[0] + ' is' : uneven.length + ' districts are'} outside ±${pct(tol, tol < 0.01 ? 1 : 0)} of equal population, the limit the random maps must meet.`);
+  if (uneven.length) warns.push(`${uneven.length === 1 ? 'District ' + uneven[0] + ' is' : uneven.length + ' districts are'} outside ±${pct(tol, tol < 0.01 ? 1 : 0)} of equal population, the limit the neutral maps must meet.`);
   $('footSeats').innerHTML = `Seats: <span class="win D">D ${seatsD}</span>, <span class="win R">R ${seatsR}</span>`;
   let TD = 0, TR = 0; for (let d = 0; d <= k; d++) { TD += st.D[d]; TR += st.R[d]; }
   $('footVote').textContent = `Statewide D ${pct(TD / (TD + TR))}`;
   $('idealNote').textContent = `Equal population is ${fmt.format(Math.round(st.ideal))} people per district. ${st.splits ? `Your map splits ${st.splits} of ${S.meta.counties} counties.` : ''}`;
   $('warns').innerHTML = warns.map(w => `<li>${esc(w)}</li>`).join('');
   const ds = $('drawStatus');
-  if (!drawn) ds.textContent = 'Choose a district in the table, then paint precincts on the map. Or start from an enacted plan.';
+  if (!drawn) ds.textContent = 'Choose a district in the table, then paint precincts on the map. Or open a map to edit.';
   else if (st.unassigned) ds.textContent = `${drawn} of ${k} districts started. ${fmt.format(st.unassigned)} ${st.unassigned === 1 ? 'precinct is' : 'precincts are'} not in a district yet.`;
   else ds.textContent = `Every precinct is in a district. Your map: Democrats ${seatsD}, Republicans ${seatsR}.`;
+  $('judgeMine').hidden = !st.complete;
+  renderJudge();
   renderVerdict();
 }
 
 // ======================= loading a state =======================
 async function loadState(key, opts = {}) {
-  stopRun(); S.ens = null;
+  stopRun(); stopShuffle(); S.ens = null; S.useBase = false;
   $('loading').hidden = false;
   const st = S.states.find(s => s.key === key);
   $('loading').textContent = `Loading ${st ? st.name : ''} precincts…`;
   try {
     const meta = await (await fetch(`data/${key}/meta.json`)).json();
-    const [gbuf, graph] = await Promise.all([fetch(`data/${key}/geometry.bin`).then(r => r.arrayBuffer()), fetch(`data/${key}/graph.bin`).then(r => r.arrayBuffer())]);
+    const [gbuf, graph, base] = await Promise.all([
+      fetch(`data/${key}/geometry.bin`).then(r => r.arrayBuffer()),
+      fetch(`data/${key}/graph.bin`).then(r => r.arrayBuffer()),
+      // the neutral maps drawn in advance; without them the Result asks for a live run instead
+      fetch(`data/${key}/baseline.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+    ]);
     S.key = key; S.meta = meta; S.graphBuf = graph; S.names = null; S.namesLoading = false;
+    S.base = base && base.format === 'ensemble-baseline' && base.state === key && base.seats === meta.seats && base.elections.length === meta.elections.length ? base : null;
+    S.baseCache = {};
     S.G = Recom.graphFrom(meta, graph);
     S.county = Recom.section(meta, graph, 'county');
     S.centroid = Recom.section(meta, graph, 'centroid');
@@ -1080,18 +1160,21 @@ async function loadState(key, opts = {}) {
     S.plans = {}; meta.plans.forEach(p => { S.plans[p.key] = Recom.section(meta, graph, 'plan_' + p.key); });
     S.geo = buildGeometry(meta, gbuf);
     uploadGeometry(S.geo);
-    S.plan = new Uint8Array(meta.precincts); S.shown = S.plan; S.sample = -1; S.hist = []; S.fut = []; $('banner').hidden = true;
+    S.plan = new Uint8Array(meta.precincts); S.shown = S.plan; S.sample = -1; S.sampleArr = null; S.hist = []; S.fut = []; $('banner').hidden = true;
     S.e = Math.max(0, meta.elections.findIndex(e => e.key === (opts.election || 'PRES16')));
     $('elecSel').innerHTML = meta.elections.map((e, i) => `<option value="${i}"${i === S.e ? ' selected' : ''}>${esc(e.label)}</option>`).join('');
-    $('startSel').innerHTML = '<option value="">Blank map</option>' + meta.plans.map(p => `<option value="${p.key}">${esc(p.label)}</option>`).join('');
+    $('startSel').innerHTML = '<option value="">Blank map</option>' + (S.base ? '<option value="@neutral">A neutral map, drawn without votes</option>' : '') + meta.plans.map(p => `<option value="${p.key}">${esc(p.label)}</option>`).join('');
     $('stateSel').value = key;
     localStorage.setItem('ensemble:state', key);
+    // answer first: open on the state's featured enacted map, already judged
+    const featured = S.base && S.plans[S.base.featured] ? S.base.featured : meta.plans.length ? meta.plans[0].key : 'mine';
+    S.judge = opts.judge && (opts.judge === 'mine' || S.plans[opts.judge]) ? opts.judge : featured;
     uploadVotes();
     buildTable();
     const restored = opts.plan || load();
     if (restored) S.plan.set(restored);
-    uploadAssign(S.plan);
-    computeAnchors(); committed(); fit();
+    selectTab(opts.tab || 't-res', true);
+    committed(); fit();
     $('loading').hidden = true;
     renderAbout(); resetEnsembleUI();
   } catch (err) {
@@ -1130,8 +1213,11 @@ async function decodePlan(code, n) {
 }
 function save() { try { localStorage.setItem('ensemble:plan:' + S.key, b64u(rle(S.plan))); } catch (e) { } }
 function load() { try { const s = localStorage.getItem('ensemble:plan:' + S.key); return s ? unrle(unb64u(s), S.meta.precincts) : null; } catch (e) { return null; } }
+/** A link to what is on screen: an enacted map's result is just its key (#nc/PRES16/@newplan); your own map travels in the link. */
+const sharingPlan = () => !drawing() && S.judge !== 'mine' && S.plans[S.judge];
 async function shareURL() {
-  return location.href.split('#')[0] + '#' + S.key + '/' + S.meta.elections[S.e].key + '/' + await encodePlan(S.plan);
+  const tail = sharingPlan() ? '@' + S.judge : await encodePlan(S.plan);
+  return location.href.split('#')[0] + '#' + S.key + '/' + S.meta.elections[S.e].key + '/' + tail;
 }
 function download(name, blob) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
@@ -1142,7 +1228,13 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = fals
 function announce(msg) { toast(msg); }
 async function needNames() { if (!S.names) { S.names = await (await fetch(`data/${S.key}/names.json`)).json(); } return S.names; }
 
-$('shareBtn').onclick = async () => { $('shareDlg').showModal(); $('fileErr').hidden = true; const u = await shareURL(); $('linkLen').textContent = `${fmt.format(u.length)} characters`; };
+$('shareBtn').onclick = async () => {
+  $('shareLead').textContent = sharingPlan()
+    ? `The link opens Ensemble on ${judgedName()} and its result, with ${S.meta.elections[S.e].label} votes.`
+    : 'The link holds your whole map, so nothing is uploaded and there is no account. Anyone who opens it sees your districts and their result.';
+  $('shareDlg').showModal(); $('fileErr').hidden = true;
+  const u = await shareURL(); $('linkLen').textContent = `${fmt.format(u.length)} characters`;
+};
 $('copyLink').onclick = async () => {
   const u = await shareURL();
   history.replaceState(null, '', u);
@@ -1187,7 +1279,7 @@ $('fileIn').onchange = async e => {
       }
     }
     if (!matched) throw new Error('None of the precinct IDs in this file match ' + S.meta.name + '.');
-    setPlan(arr); $('shareDlg').close();
+    setPlan(arr); S.judge = 'mine'; selectTab('t-draw'); $('shareDlg').close();
     toast(`Opened ${f.name}: ${fmt.format(matched)} precincts`);
   } catch (ex) { err.textContent = ex.message; err.hidden = false; }
   e.target.value = '';
@@ -1198,6 +1290,11 @@ let workers = [];
 function resetEnsembleUI() {
   $('reporting').hidden = true; $('runErr').hidden = true; $('runBtn').hidden = false; $('stopBtn').hidden = true;
   $('verN').textContent = '';
+  const B = S.base;
+  $('checkLede').textContent = B
+    ? `The result compares maps with ${fmt.format(B.maps)} neutral maps drawn in advance, each district within ±${pct(B.method.tolerance, 0)} of equal population. Draw your own here to check them, or to try a different rule for equal population.`
+    : 'No neutral maps were drawn in advance for this state. Draw some here to see a result.';
+  $('methodNote').textContent = B ? `The maps drawn in advance come from ${B.method.chains} chains of ${fmt.format(B.method.steps)} maps each, after ${fmt.format(B.method.burn)} warm-up steps per chain, with fixed seeds (tools/prebake.js).` : '';
   renderVerdict();
 }
 function segInit() {
@@ -1207,7 +1304,7 @@ function segInit() {
   $('countSeg').onchange = e => { S.count = +e.target.value; runLabel(); };
   runLabel();
 }
-function runLabel() { $('runBtn').textContent = `Draw ${fmt.format(S.count)} random maps`; }
+function runLabel() { $('runBtn').textContent = `Draw ${fmt.format(S.count)} neutral maps`; }
 function stopRun() { workers.forEach(w => w.terminate()); workers = []; if (S.ens && S.ens.running) { S.ens.running = false; S.ens.stopped = true; } }
 $('runForm').onsubmit = e => { e.preventDefault(); startRun(); };
 $('stopBtn').onclick = () => { stopRun(); updateRunUI(); renderVerdict(); };
@@ -1217,6 +1314,7 @@ function startRun() {
   const cores = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
   const W = Math.min(cores, Math.ceil(count / 250));
   S.ens = { key: S.key, k, E, count, tol: S.tol, N: 0, seats: new Uint8Array(count * E), eg: new Float32Array(count * E), mm: new Float32Array(count * E), shares: new Uint16Array(count * E * k), samples: [], running: true, started: performance.now(), W, done: 0 };
+  S.useBase = false; stopShuffle(); if (S.sample >= 0) leaveSample();
   $('runErr').hidden = true;
   const seed0 = (Math.random() * 2 ** 31) | 0;
   for (let w = 0; w < W; w++) {
@@ -1224,7 +1322,7 @@ function startRun() {
     const n = Math.floor(count / W) + (w < count % W ? 1 : 0);
     worker.onmessage = ev => onWorker(ev.data);
     worker.onerror = ev => { ev.preventDefault(); onWorker({ type: 'error', message: ev.message }); };
-    worker.postMessage({ type: 'run', meta, graph: S.graphBuf.slice(0), tol: S.tol, count: n, seed: seed0 + w * 7919, burn: 100, samples: Math.ceil(48 / W) });
+    worker.postMessage({ type: 'run', meta, graph: S.graphBuf.slice(0), tol: S.tol, count: n, seed: seed0 + w * 7919, burn: 500, samples: Math.ceil(48 / W) });
     workers.push(worker);
   }
   updateRunUI();
@@ -1244,7 +1342,7 @@ function onWorker(m) {
     if (!uiTimer) uiTimer = setTimeout(() => { uiTimer = 0; updateRunUI(); renderVerdict(); }, 300);
   } else if (m.type === 'done') {
     X.done++;
-    if (X.done === X.W) { X.running = false; workers.forEach(w => w.terminate()); workers = []; updateRunUI(); renderVerdict(); toast(`${fmt.format(X.N)} random maps drawn`); }
+    if (X.done === X.W) { X.running = false; workers.forEach(w => w.terminate()); workers = []; updateRunUI(); renderVerdict(); toast(`${fmt.format(X.N)} neutral maps drawn`); }
   } else if (m.type === 'error') {
     stopRun(); X.running = false;
     $('runErr').textContent = m.message.replace(/^Uncaught Error: /, ''); $('runErr').hidden = false;
@@ -1264,152 +1362,214 @@ function updateRunUI() {
   $('repBar').setAttribute('aria-label', 'Progress');
   $('repSub').textContent = X.running
     ? `${X.W} ${X.W === 1 ? 'chain' : 'chains'} running, one per processor core. About ${fmt.format(Math.round(X.N / Math.max(secs, 0.1)))} maps a second. Population within ±${pct(X.tol, X.tol < 0.01 ? 1 : 0)}.`
-    : `${X.stopped ? 'Stopped' : 'Finished'} in ${secs.toFixed(1)} seconds. Population within ±${pct(X.tol, X.tol < 0.01 ? 1 : 0)}.`;
+    : `${X.stopped ? 'Stopped' : 'Finished'} in ${secs.toFixed(1)} seconds. Population within ±${pct(X.tol, X.tol < 0.01 ? 1 : 0)}. ${S.useBase ? 'The result is using the maps drawn in advance.' : 'The result now uses these maps.'}`;
   $('seeVerdict').hidden = X.running || !X.N;
+  $('useBase').hidden = X.running || !X.N || !S.base;
+  $('useBase').textContent = S.useBase ? 'Use the maps you drew' : 'Use the maps drawn in advance';
+  // does this run agree with the maps drawn in advance? Same tolerance only; seat ranges for the current election
+  const agree = $('repAgree');
+  agree.hidden = !(S.base && X.N && Math.abs(X.tol - S.base.method.tolerance) < 1e-9);
+  if (!agree.hidden) {
+    const r = v => { const s = Array.from(v.seats).sort((a, b) => a - b); return { m: Math.round(q(s, 0.5)), lo: Math.round(q(s, 0.05)), hi: Math.round(q(s, 0.95)) }; };
+    const a = r(ensView(S.e)), b = r(baseView(S.e)), same = a.m === b.m && a.lo === b.lo && a.hi === b.hi;
+    agree.textContent = `Check, with ${S.meta.elections[S.e].label} votes: these maps give Democrats a median of ${a.m} seats, with 90% from ${a.lo} to ${a.hi}. The maps drawn in advance give ${b.m}, and ${b.lo} to ${b.hi}. ${same ? 'They agree.' : X.running ? 'Keep drawing; small runs wander.' : 'They differ slightly, which can happen with fewer maps.'}`;
+  }
 }
+$('useBase').onclick = () => {
+  S.useBase = !S.useBase; stopShuffle(); if (S.sample >= 0) leaveSample(); updateRunUI(); renderVerdict();
+  toast(S.useBase ? 'Using the maps drawn in advance' : 'Using the maps you drew');
+};
 
-// ======================= the verdict =======================
+// ======================= the result =======================
+/* One election's view of a set of neutral maps, the same shape whichever set it comes from:
+     N maps; seats (Democratic seats on each map); eg and mm (sorted); rank(r) (sorted Democratic shares of the
+     r-th least Democratic district); w, how many maps each entry of eg, mm and rank stands for.
+   A live run keeps every map, so w is 1. The maps drawn in advance keep exact seat counts but only quantiles of
+   the rest (tools/prebake.js), so each quantile stands for N / 1,001 maps. */
 function ensView(e) {
   const X = S.ens, N = X.N, E = X.E, k = X.k;
   const seats = new Uint8Array(N), eg = new Float64Array(N), mm = new Float64Array(N);
   for (let i = 0; i < N; i++) { seats[i] = X.seats[i * E + e]; eg[i] = X.eg[i * E + e]; mm[i] = X.mm[i * E + e]; }
-  return { N, k, seats, eg, mm, rank: r => { const v = new Float64Array(N); for (let i = 0; i < N; i++) v[i] = X.shares[(i * E + e) * k + r] / 65535; return v.sort(); } };
+  return { N, k, seats, eg: eg.sort(), mm: mm.sort(), w: 1, rank: r => { const v = new Float64Array(N); for (let i = 0; i < N; i++) v[i] = X.shares[(i * E + e) * k + r] / 65535; return v.sort(); } };
+}
+function baseView(e) {
+  if (S.baseCache[e]) return S.baseCache[e];
+  const B = S.base, el = B.elections[e], k = B.seats, N = B.maps, seats = new Uint8Array(N);
+  let i = 0; el.seats.forEach((c, n) => { seats.fill(n, i, i + c); i += c; });
+  const eg = Float64Array.from(el.eg, v => v / 1e5), mm = Float64Array.from(el.mm, v => v / 1e5), ranks = el.ranks.map(a => Float64Array.from(a, v => v / 1e4));
+  return (S.baseCache[e] = { N, k, seats, eg, mm, w: N / eg.length, rank: r => ranks[r] });
+}
+/** The neutral maps the result uses: the ones this browser just drew, unless the user went back to the ones drawn in advance. */
+function source() {
+  const X = S.ens;
+  if (X && X.N > 0 && X.key === S.key && !(S.useBase && S.base)) return { live: true, N: X.N, tol: X.tol, running: X.running, view: ensView, samples: X.samples.length };
+  if (S.base) return { live: false, N: S.base.maps, tol: S.base.method.tolerance, running: false, view: baseView, samples: S.base.samples.length };
+  return null;
 }
 const q = (sorted, p) => { if (!sorted.length) return NaN; const x = (sorted.length - 1) * p, i = Math.floor(x), f = x - i; return sorted[i] + ((sorted[i + 1] ?? sorted[i]) - sorted[i]) * f; };
-function tail(values, mine) { // share of the ensemble at least as extreme as mine, on the side mine falls
+function tail(values, mine) { // share of the maps at least as extreme as mine, on the side mine falls
   let le = 0, ge = 0; for (const v of values) { if (v <= mine + 1e-12) le++; if (v >= mine - 1e-12) ge++; }
   return le <= ge ? { p: le / values.length, side: 'low', n: le } : { p: ge / values.length, side: 'high', n: ge };
 }
+const LEVELS = ['Normal range', 'Unusual', 'Far outside the normal range'];
+const levelOf = p => p < 0.01 ? 2 : p < 0.05 ? 1 : 0;
+
+// ---- the map being judged ----
+function judgedMeta() { return S.judge !== 'mine' ? S.meta.plans.find(p => p.key === S.judge) || null : null; }
+function judgedPlan() { return judgedMeta() ? S.plans[S.judge] : S.plan; }
+/** "the 2016 enacted plan", "the FiveThirtyEight Democratic-favouring map", or "your map". */
+function judgedName() {
+  const p = judgedMeta(); if (!p) return 'your map';
+  const l = p.label.includes(':') ? p.label.replace(': ', ' ') + ' map' : p.label;
+  return 'the ' + l.replace(/^Retired /, 'retired '); // a description, not a title; proper names (Governor's, FiveThirtyEight) keep their capitals
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function renderJudge() {
+  if (!S.meta) return;
+  const done = !!(S.stats && S.stats.complete), sel = $('judgeSel');
+  const html = S.meta.plans.map(p => `<option value="${p.key}">${esc(p.label)}</option>`).join('') + `<option value="mine"${done ? '' : ' disabled'}>${done ? 'Your map' : 'Your map (finish it in Try drawing)'}</option>`;
+  if (sel.dataset.sig !== html) { sel.innerHTML = html; sel.dataset.sig = html; }
+  sel.value = S.judge;
+  const p = judgedMeta(), note = $('planNote');
+  note.hidden = !p;
+  note.textContent = p ? `${p.note ? p.note + ' ' : ''}Drawn from census blocks and assigned to precincts by MGGG, so at precinct level it can be slightly unequal or in pieces.` : '';
+}
+$('judgeSel').onchange = e => { S.judge = e.target.value; if (S.sample >= 0) leaveSample(); refreshMap(); renderJudge(); renderVerdict(); };
+
 let verTimer = 0;
 function renderVerdict() { if (!verTimer) verTimer = setTimeout(() => { verTimer = 0; renderVerdictNow(); }, 80); }
 function renderVerdictNow() {
-  const X = S.ens, has = X && X.N > 0 && X.key === S.key;
-  $('verEmpty').hidden = has; $('verBody').hidden = !has;
-  if (!has) return;
-  const e = S.e, V = ensView(e), k = V.k, st = S.stats || planStats(S.plan), mine = st.score, el = S.meta.elections[e];
-  let TD = 0, TR = 0; for (let d = 1; d <= k; d++) { TD += st.D[d]; TR += st.R[d]; }
-  const statewide = S.meta.elections[e].dem / (S.meta.elections[e].dem + S.meta.elections[e].rep);
-  const seatCounts = new Array(k + 1).fill(0); for (const s of V.seats) seatCounts[s]++;
-  const sortedSeats = Array.from(V.seats).sort((a, b) => a - b);
-  const lo = q(sortedSeats, 0.05), hi = q(sortedSeats, 0.95);
-  const mode = seatCounts.indexOf(Math.max(...seatCounts));
-  const range = Math.round(lo) === Math.round(hi) ? `${Math.round(lo)}` : `${Math.round(lo)} to ${Math.round(hi)}`;
-  const NN = fmt.format(V.N), SF = X.running ? ' so far' : '';
+  if (!S.meta) return;
+  renderJudge();
+  const src = source(), J = judgedPlan(), mineJ = J === S.plan, empty = $('verEmpty'), body = $('verBody');
+  const st = mineJ ? (S.stats || planStats(S.plan)) : planStats(J);
+  const showEmpty = (text, label, tab) => { empty.hidden = false; body.hidden = true; $('verEmptyText').textContent = text; $('goEmpty').textContent = label; $('goEmpty').onclick = () => { selectTab(tab); $(tab).focus(); }; };
+  if (!src) return showEmpty('No neutral maps were drawn in advance for this state, so there is nothing to compare with yet.', 'Draw neutral maps', 't-ens');
+  if (!st.complete) return showEmpty(st.unassigned === S.meta.precincts ? "You haven't drawn a map yet. Draw one, or open an enacted map to edit, and its result appears here." : st.unassigned ? `Your map isn't finished: ${fmt.format(st.unassigned)} ${st.unassigned === 1 ? 'precinct is' : 'precincts are'} not in a district yet.` : 'Your map isn\'t finished: every district needs at least one precinct.', 'Go to Try drawing', 't-draw');
+  empty.hidden = true; body.hidden = false;
+  S.who = mineJ ? 'Your map' : 'This map';
+  const e = S.e, V = src.view(e), k = V.k, mine = st.score, el = S.meta.elections[e];
+  const statewide = el.dem / (el.dem + el.rep), NN = fmt.format(V.N), SF = src.running ? ' so far' : '';
+  const counts = new Array(k + 1).fill(0); for (const s of V.seats) counts[s]++;
+  const sorted = Uint8Array.from(V.seats).sort();
+  const lo = Math.round(q(sorted, 0.05)), hi = Math.round(q(sorted, 0.95)), med = Math.round(q(sorted, 0.5));
+  // the normal range: seat counts from the 5th to the 95th percentile. Seats are whole numbers, so it usually holds
+  // more than 90% of maps; say the real share rather than "90%".
+  let inside = 0; for (let n = lo; n <= hi; n++) inside += counts[n];
+  const insideTxt = Math.round(inside / V.N * 100) + '%';
 
-  // the finding
-  let rating = '', text, sub;
-  if (mine) {
-    const t = tail(V.seats, mine.seatsD);
-    const few = t.side === 'low';
-    text = `Your map gives Democrats ${mine.seatsD} of ${k} seats with ${pct(statewide)} of the two-party vote. `;
-    if (t.n === 0) text += `None of the ${NN} random maps${SF} gives them as ${few ? 'few' : 'many'}.`;
-    else text += `${t.p < 0.001 ? 'Fewer than 0.1%' : pct(t.p)} of ${NN} random maps${SF} give them ${mine.seatsD} or ${few ? 'fewer' : 'more'}.`;
-    const level = t.p < 0.01 ? 2 : t.p < 0.05 ? 1 : 0;
-    rating = [`<span class="rating">Typical</span>`, `<span class="rating">Unusual</span>`, `<span class="rating hot">Extreme outlier</span>`][level];
-    sub = [`Most random maps give Democrats ${mode} seats, and 90% give ${range}. Maps drawn without looking at votes often land where yours does, so the seat count alone is no sign of a gerrymander.`,
-      `Most random maps give Democrats ${mode} seats, and 90% give ${range}. Your map is unusual but not unheard of; experts would look at the other exhibits before drawing conclusions.`,
-      `Most random maps give Democrats ${mode} seats, and 90% give ${range}. Results this rare almost never come from drawing districts without regard to party. Experts and courts treat them as strong evidence of partisan design, alongside other evidence.`][level];
-  } else {
-    text = `Most random maps give Democrats ${mode} of ${k} seats, and 90% give ${range}, with ${pct(statewide)} of the two-party vote.`;
-    sub = st.unassigned ? `Finish your map to compare it: ${fmt.format(st.unassigned)} ${st.unassigned === 1 ? 'precinct is' : 'precincts are'} not in a district yet.` : 'Finish your map to compare it: every district needs at least one precinct.';
-  }
-  const off = mine ? (() => { let m = 0; for (let d = 1; d <= k; d++) m = Math.max(m, Math.abs(st.pop[d] - st.ideal) / st.ideal); return m; })() : 0;
-  const pieces = mine ? st.pieces.slice(1).filter(x => x > 1).length : 0;
-  const caveats = [];
-  if (mine && off > X.tol + 1e-9) caveats.push(`Your map strays up to ${pct(off, 2)} from equal population, more than the ±${pct(X.tol, X.tol < 0.01 ? 1 : 0)} the random maps had to meet.`);
-  if (pieces) caveats.push(`${pieces} of your districts ${pieces === 1 ? 'is' : 'are'} not contiguous, which the random maps never are.`);
-  if (X.tol !== S.tol) caveats.push(`These maps were drawn at ±${pct(X.tol, X.tol < 0.01 ? 1 : 0)}; draw again to use ±${pct(S.tol, S.tol < 0.01 ? 1 : 0)}.`);
-  $('rating').innerHTML = rating;
+  // the finding, said for the party the map favours, in counts of maps
+  const t = tail(V.seats, mine.seatsD), level = levelOf(t.p), favR = t.side === 'low';
+  const P = favR ? 'Republicans' : 'Democrats', adj = favR ? 'Republican' : 'Democratic';
+  const seatsP = favR ? k - mine.seatsD : mine.seatsD, medP = favR ? k - med : med, loP = favR ? k - hi : lo, hiP = favR ? k - lo : hi;
+  let text = `${cap(judgedName())} gives ${P} ${seatsP} of ${k} seats with ${pct(favR ? 1 - statewide : statewide)} of the two-party vote. `;
+  const diff = seatsP - medP;
+  text += t.n === 0 ? `None of the ${NN} neutral maps${SF} gives them that many.`
+    : diff === 0 ? `That is what the typical one of ${NN} neutral maps${SF} gives.`
+    : `Of ${NN} neutral maps${SF}, ${fmt.format(Math.round(t.n))} (${t.p < 0.001 ? 'under 0.1%' : pct(t.p)}) give them ${seatsP} or more.`;
+  const sub = [
+    `${diff === 0 ? '' : `The typical neutral map gives ${P} ${medP}. `}${diff === 0 ? cap(insideTxt) : insideTxt} of neutral maps give ${P} ${loP === hiP ? loP : loP + ' to ' + hiP}: that is the normal range.`,
+    diff > 0 ? `${cap(judgedName())} gives them ${diff} more ${adj} ${diff === 1 ? 'seat' : 'seats'} than the typical neutral map.` : '',
+    ['Maps drawn without looking at votes often land here, so the seat count alone is no sign of a gerrymander.',
+      'That is unusual but not unheard of; experts would look at the other measures and elections before drawing conclusions.',
+      'Results this rare almost never come from drawing districts without regard to party. Courts treat them as strong evidence of partisan design, alongside other evidence.'][level],
+    `Votes: ${el.label}.`].filter(Boolean).join(' ');
+  $('rating').innerHTML = `<span class="rating${level === 2 ? ' hot' : ''}">${LEVELS[level]}</span>`;
   $('verdictText').textContent = text;
-  $('verdictSub').textContent = sub + ` Votes: ${el.label}.`;
-  $('verdictNote').hidden = !caveats.length; $('verdictNote').textContent = caveats.join(' ');
+  $('verdictSub').textContent = sub;
 
-  // Exhibit 1: seats histogram
-  const yours = mine ? mine.seatsD : null;
-  $('c1').innerHTML = histSVG(seatCounts.map((c, i) => ({ x: i, label: String(i), v: c / V.N })), yours, { xTitle: `Democratic seats of ${k}`, yFmt: v => pct(v, 0) });
-  $('r1').textContent = `Each bar is the share of random maps that give Democrats that many seats.` + (mine ? ` Your map, marked, gives them ${mine.seatsD}.` : '');
-  $('t1').innerHTML = table(['Democratic seats', 'Republican seats', 'Random maps', 'Share'], seatCounts.map((c, i) => [i + (i === yours ? ' (your map)' : ''), k - i, fmt.format(c), pct(c / V.N)]).filter((r, i) => seatCounts[i] || i === yours));
+  const off = (() => { let m = 0; for (let d = 1; d <= k; d++) m = Math.max(m, Math.abs(st.pop[d] - st.ideal) / st.ideal); return m; })();
+  const pieces = st.pieces.slice(1).filter(x => x > 1).length, tolTxt = x => '±' + pct(x, x < 0.01 ? 1 : 0);
+  const caveats = [];
+  if (off > src.tol + 1e-9) caveats.push(`${cap(judgedName())} strays up to ${pct(off, 2)} from equal population${mineJ ? '' : ' at precinct level'}, more than the ${tolTxt(src.tol)} the neutral maps had to meet.`);
+  if (pieces) caveats.push(mineJ ? `${pieces} of your districts ${pieces === 1 ? 'is' : 'are'} not in one piece, which the neutral maps never are.` : `${pieces} of its districts ${pieces === 1 ? 'is' : 'are'} in more than one piece at precinct level; the neutral maps never are.`);
+  const liveAt = S.ens && S.ens.N && S.ens.key === S.key && !S.ens.running && Math.abs(S.ens.tol - S.tol) < 1e-9;
+  if (Math.abs(src.tol - S.tol) > 1e-9) caveats.push(src.live ? `These neutral maps were drawn at ${tolTxt(src.tol)}; draw again in Check our work to use ${tolTxt(S.tol)}.` : liveAt ? `The neutral maps drawn in advance keep every district within ${tolTxt(src.tol)}. To use the ${tolTxt(S.tol)} maps you drew, choose "Use the maps you drew" in Check our work.` : `The neutral maps drawn in advance keep every district within ${tolTxt(src.tol)}; to use ${tolTxt(S.tol)}, draw your own in Check our work.`);
+  $('verdictNote').hidden = !caveats.length; $('verdictNote').textContent = caveats.join(' ');
+  $('sourceLine').textContent = src.live
+    ? `Compared with the ${NN} neutral maps your browser drew${SF} in Check our work, each district within ${tolTxt(src.tol)} of equal population.`
+    : `Compared with ${NN} neutral maps drawn in advance, each district within ${tolTxt(src.tol)} of equal population. You can draw your own in Check our work.`;
+
+  // Exhibit 1: 100 dots, each one in a hundred neutral maps
+  $('c1').innerHTML = dotSVG(counts, V.N, mine.seatsD, k, lo, hi);
+  $('r1').textContent = `Each dot stands for 1 in 100 neutral maps, placed at the number of seats Democrats win on it; Republicans win the rest. The band marks the normal range, ${lo === hi ? lo : lo + ' to ' + hi} Democratic seats: from the 5th to the 95th percentile of neutral maps, holding ${insideTxt} of them. ${S.who} gives Democrats ${mine.seatsD}.`;
+  $('t1').innerHTML = table(['Democratic seats', 'Republican seats', 'Neutral maps', 'Share', 'Normal range'], counts.map((c, i) => [i + (i === mine.seatsD ? ` (${S.who.toLowerCase()})` : ''), k - i, fmt.format(c), pct(c / V.N), i >= lo && i <= hi ? 'yes' : '']).filter((r, i) => counts[i] || i === mine.seatsD));
 
   // Exhibit 2: ranked districts
-  const ranks = Array.from({ length: k }, (_, r) => V.rank(r));
-  const boxes = ranks.map(v => ({ p1: q(v, 0.01), p25: q(v, 0.25), p50: q(v, 0.5), p75: q(v, 0.75), p99: q(v, 0.99) }));
-  $('c2').innerHTML = boxSVG(boxes, mine ? mine.shares : null);
-  let packed = '', cracked = '';
-  if (mine) {
-    const hiR = [], midR = [];
-    mine.shares.forEach((s, r) => { if (s > boxes[r].p99) hiR.push(r + 1); if (s < boxes[r].p1) midR.push(r + 1); });
-    if (hiR.length) packed = ` Your districts ranked ${list(hiR)} are more Democratic than in 99% of random maps.`;
-    if (midR.length) cracked = ` Your districts ranked ${list(midR)} are less Democratic than in 99% of random maps.`;
-  }
-  $('r2').textContent = `Each district's Democratic share, sorted from least to most Democratic. Boxes hold the middle half of random maps; whiskers reach the 1st and 99th percentiles. A gerrymander packs one party's voters into a few lopsided districts and spreads the rest thinly, so its dots sit above the boxes at the top and below them in the middle.` + packed + cracked;
-  $('t2').innerHTML = table(['Rank', 'Random maps, middle half', 'Median', 'Your map'], boxes.map((b, r) => [r + 1, `${pct(b.p25)} to ${pct(b.p75)}`, pct(b.p50), mine ? pct(mine.shares[r]) : '—']));
+  const boxes = Array.from({ length: k }, (_, r) => { const v = V.rank(r); return { p1: q(v, 0.01), p25: q(v, 0.25), p50: q(v, 0.5), p75: q(v, 0.75), p99: q(v, 0.99) }; });
+  $('c2').innerHTML = boxSVG(boxes, mine.shares);
+  const hiR = [], midR = [], their = mineJ ? 'Your' : "This map's";
+  mine.shares.forEach((s, r) => { if (s > boxes[r].p99) hiR.push(r + 1); if (s < boxes[r].p1) midR.push(r + 1); });
+  $('r2').textContent = `Each district's Democratic share, sorted from least to most Democratic. Boxes hold the middle half of neutral maps; whiskers reach the 1st and 99th percentiles. A gerrymander packs one party's voters into a few lopsided districts and spreads the rest thinly (cracking), so its dots sit above the boxes at the top and below them in the middle.`
+    + (hiR.length ? ` ${their} districts ranked ${list(hiR)} are more Democratic than in 99% of neutral maps.` : '') + (midR.length ? ` ${their} districts ranked ${list(midR)} are less Democratic than in 99% of neutral maps.` : '');
+  $('t2').innerHTML = table(['Rank', 'Neutral maps, middle half', 'Median', S.who], boxes.map((b, r) => [r + 1, `${pct(b.p25)} to ${pct(b.p75)}`, pct(b.p50), pct(mine.shares[r])]));
 
-  // Exhibits 3 and 4: efficiency gap, mean–median
-  metricExhibit(3, V.eg, mine ? mine.eg : null, 'Efficiency gap',
-    `The efficiency gap counts wasted votes: every vote for a losing candidate, and every winning vote beyond the 50% needed. When one party wastes far more than the other, the map is working against it. A gap of 8% means one party wasted 8% more of all votes cast.`);
-  metricExhibit(4, V.mm, mine ? mine.mm : null, 'Mean–median difference',
-    `Line up the districts from least to most Democratic and look at the middle one. If Democrats do worse in that median district than in the average district, their voters have been packed into a few lopsided seats, and the map favours Republicans; the reverse favours Democrats.`);
-  const cross = crossElections(st);
-  const vc = $('verdictCross'); vc.hidden = !cross.mineCount;
-  if (cross.mineCount) vc.textContent = cross.extreme + cross.unusual === 0
-    ? `Under all ${cross.rows.length} elections in the data, your map's seat count is within the usual range of random maps (Exhibit 5).`
-    : `Under all ${cross.rows.length} elections in the data, your map is beyond 99% of random maps in ${cross.extreme} and beyond 95% in ${cross.extreme + cross.unusual} (Exhibit 5).`;
+  // Exhibits 3 and 4: wasted-vote gap, median-district tilt
+  metricExhibit(3, V.eg, V.w, mine.eg, 'Wasted-vote gap',
+    `The wasted-vote gap, or efficiency gap, counts every vote for a losing candidate and every winning vote beyond the 50% needed. When one party wastes far more than the other, the map is working against it. A gap of 8% means one party wasted 8% more of all votes cast.`);
+  metricExhibit(4, V.mm, V.w, mine.mm, 'Median-district tilt',
+    `Line up the districts from least to most Democratic and look at the middle one. If Democrats do worse in that median district than in the average district, their voters have been packed into a few lopsided seats and the map favours Republicans; the reverse favours Democrats. This is the mean–median difference.`);
+
+  // every election: the chips under the finding, and Exhibit 5
+  const cross = crossElections(st, J, src);
+  const far = cross.rows.filter(r => r.level === 2).length, out = cross.rows.filter(r => r.level >= 1).length, E = cross.rows.length;
+  $('verdictCross').hidden = false;
+  $('crossText').textContent = out === 0 ? `Within the normal range under all ${E} elections in the data.`
+    : `Outside the normal range under ${out} of ${E} elections in the data${far ? `, far outside under ${far}` : ''}.`;
+  const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('#chips button') ? document.activeElement.dataset.e : null;
+  $('chips').innerHTML = cross.byOrder.map(r => `<li><button type="button" data-e="${r.e}" aria-pressed="${r.e === e}"><span class="lv l${r.level}" aria-hidden="true"></span>${esc(r.label)}: ${['normal', 'unusual', 'far outside'][r.level]}${r.level ? (r.t.side === 'low' ? ', favours R' : ', favours D') : ''}</button></li>`).join('');
+  if (focused != null) { const b = $('chips').querySelector(`[data-e="${focused}"]`); if (b) b.focus(); }
   updateSample();
+  if (S.ens && !S.ens.running) updateRunUI(); // the agreement line names the current election
 }
-/** Exhibit 5: the seat verdict under every election in the file. */
-function crossElections(st) {
-  const X = S.ens, k = X.k, E = X.E, N = X.N, rows = [];
-  let extreme = 0, unusual = 0, mineCount = 0;
+$('chips').onclick = ev => { const b = ev.target.closest('button[data-e]'); if (!b) return; S.e = +b.dataset.e; $('elecSel').value = S.e; uploadVotes(); tally(); };
+
+/** Exhibit 5 and the chips: the seat finding under every election in the file. */
+function crossElections(st, J, src) {
+  const k = S.meta.seats, rows = [];
   S.meta.elections.forEach((el, e) => {
-    const seats = new Uint8Array(N); for (let i = 0; i < N; i++) seats[i] = X.seats[i * E + e];
-    const sorted = Uint8Array.from(seats).sort();
-    let mine = null, t = null;
-    if (st.complete) {
-      mine = Recom.score(Recom.tally(S.G, S.plan, k, S.D[e]), Recom.tally(S.G, S.plan, k, S.R[e]), k).seatsD;
-      t = tail(seats, mine); mineCount++;
-      if (t.p < 0.01) extreme++; else if (t.p < 0.05) unusual++;
-    }
-    rows.push({ label: el.label, share: el.dem / (el.dem + el.rep), p5: q(sorted, 0.05), p50: q(sorted, 0.5), p95: q(sorted, 0.95), lo: sorted[0], hi: sorted[N - 1], mine, t, current: e === S.e });
+    const V = src.view(e), sorted = Uint8Array.from(V.seats).sort(), N = sorted.length;
+    const mine = Recom.score(Recom.tally(S.G, J, k, S.D[e]), Recom.tally(S.G, J, k, S.R[e]), k).seatsD;
+    const t = tail(V.seats, mine);
+    rows.push({ e, label: el.label, share: el.dem / (el.dem + el.rep), p5: Math.round(q(sorted, 0.05)), p50: Math.round(q(sorted, 0.5)), p95: Math.round(q(sorted, 0.95)), lo: sorted[0], hi: sorted[N - 1], mine, t, level: levelOf(t.p), current: e === S.e });
   });
-  rows.sort((a, b) => a.share - b.share);
-  $('c5').innerHTML = electionsSVG(rows, k);
-  $('r5').textContent = `One election can mislead: a map may look ordinary under one race and extreme under another. Each row counts seats with a different statewide race, from the most Republican year to the most Democratic. Bars show the middle 90% of random maps, with a tick at the median.` + (mineCount ? ` Your map is beyond 99% of random maps in ${extreme} of ${rows.length} elections, and beyond 95% in ${extreme + unusual}.` : '');
-  $('t5').innerHTML = table(['Election', 'Democratic share', 'Random maps, middle 90%', 'Median', 'Your map', 'Random maps as extreme'],
-    rows.map(r => [r.label, pct(r.share), `${r.p5} to ${r.p95}`, r.p50, r.mine ?? '—', r.t ? (r.t.n ? pct(r.t.p) : 'none') : '—']));
-  return { rows, extreme, unusual, mineCount };
+  const byShare = rows.slice().sort((a, b) => a.share - b.share);
+  $('c5').innerHTML = electionsSVG(byShare, k);
+  const far = rows.filter(r => r.level === 2).length, out = rows.filter(r => r.level >= 1).length;
+  $('r5').textContent = `One election can mislead: a map may look ordinary under one race and extreme under another. Each row counts seats with a different statewide race, from the most Republican year to the most Democratic. Bars show the normal range of neutral maps (5th to 95th percentile of seats), with a tick at the median. ${S.who} is outside the normal range in ${out} of ${rows.length} elections, and far outside in ${far}.`;
+  $('t5').innerHTML = table(['Election', 'Democratic share', 'Neutral maps, normal range', 'Median', S.who, 'Neutral maps as extreme'],
+    byShare.map(r => [r.label, pct(r.share), `${r.p5} to ${r.p95}`, r.p50, r.mine, r.t.n ? (r.t.p < 0.001 ? 'under 0.1%' : pct(r.t.p)) : 'none']));
+  return { rows: byShare, byOrder: rows };
 }
 function electionsSVG(rows, k) {
   const RH = 28, T = 30, B = 34, L = 178, R = 52, H = T + rows.length * RH + B, x = v => L + (CW - L - R) * v / k;
-  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Democratic seats under each election. ${rows.map(r => `${r.label}: random maps ${r.p5} to ${r.p95}${r.mine != null ? ', your map ' + r.mine : ''}`).join('; ')}.">`;
+  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Democratic seats under each election. ${rows.map(r => `${r.label}: neutral maps ${r.p5} to ${r.p95}, ${S.who.toLowerCase()} ${r.mine}`).join('; ')}.">`;
   for (let v = 0; v <= k; v += k > 13 ? 3 : 2) s += `<line x1="${x(v)}" x2="${x(v)}" y1="${T - 6}" y2="${H - B + 4}" stroke="#E2E7E9"/><text x="${x(v)}" y="${H - B + 18}" text-anchor="middle">${v}</text>`;
   s += `<text x="${CW - 4}" y="${T - 12}" text-anchor="end">as extreme</text>`;
-  if (rows.some(r => r.mine != null)) s += `<circle cx="6" cy="${T - 16}" r="4.6" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/><text x="15" y="${T - 12}" style="fill:#1E2733">Your map</text><rect x="78" y="${T - 21}" width="22" height="9" fill="#C9D2DA" stroke="#5D6B78"/><text x="105" y="${T - 12}" style="fill:#1E2733">Random maps</text>`;
+  s += `<circle cx="6" cy="${T - 16}" r="4.6" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/><text x="15" y="${T - 12}" style="fill:#1E2733">${esc(S.who)}</text><rect x="78" y="${T - 21}" width="22" height="9" fill="#C9D2DA" stroke="#5D6B78"/><text x="105" y="${T - 12}" style="fill:#1E2733">Neutral maps</text>`;
   rows.forEach((r, i) => {
     const cy = T + i * RH + RH / 2;
     if (r.current) s += `<rect x="0" y="${cy - RH / 2 + 1}" width="${CW}" height="${RH - 2}" fill="#FFFFFF"/>`;
     s += `<text x="0" y="${cy + 4}" style="fill:#1E2733${r.current ? ';font-weight:600' : ''}">${esc(r.label)}</text><text x="${L - 8}" y="${cy + 4}" text-anchor="end">D ${pct(r.share, 0)}</text>`;
     s += `<rect x="${x(r.p5) - 3}" y="${cy - 5}" width="${Math.max(6, x(r.p95) - x(r.p5) + 6)}" height="10" fill="#C9D2DA" stroke="#5D6B78"/>`;
     s += `<line x1="${x(r.p50)}" x2="${x(r.p50)}" y1="${cy - 7}" y2="${cy + 7}" stroke="#1E2733" stroke-width="1.5"/>`;
-    if (r.mine != null) s += `<circle cx="${x(r.mine)}" cy="${cy}" r="5" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/>`;
-    if (r.t) s += `<text x="${CW - 4}" y="${cy + 4}" text-anchor="end" style="fill:#1E2733${r.t.p < 0.01 ? ';font-weight:600' : ''}">${r.t.n ? (r.t.p < 0.001 ? '<0.1%' : pct(r.t.p)) : 'none'}</text>`;
+    s += `<circle cx="${x(r.mine)}" cy="${cy}" r="5" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/>`;
+    s += `<text x="${CW - 4}" y="${cy + 4}" text-anchor="end" style="fill:#1E2733${r.t.p < 0.01 ? ';font-weight:600' : ''}">${r.t.n ? (r.t.p < 0.001 ? '<0.1%' : pct(r.t.p)) : 'none'}</text>`;
   });
   s += `<text x="${L + (CW - L - R) / 2}" y="${H - 4}" text-anchor="middle" style="fill:#1E2733">Democratic seats of ${k}</text></svg>`;
   return s;
 }
 const list = a => a.length === 1 ? String(a[0]) : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 function lean(v) { return Math.abs(v) < 0.0005 ? 'favours neither party' : `favours ${v > 0 ? 'Republicans' : 'Democrats'} by ${pct(Math.abs(v))}`; }
-function metricExhibit(n, values, mine, name, explain) {
-  const sorted = Float64Array.from(values).sort();
+function metricExhibit(n, sorted, w, mine, name, explain) {
   const lo = q(sorted, 0.05), hi = q(sorted, 0.95), med = q(sorted, 0.5);
   $('c' + n).innerHTML = metricSVG(sorted, mine);
-  let tx = explain + ` Across random maps the median ${lean(med)}, and 90% fall between ${sgnPct(lo)} and ${sgnPct(hi)} (positive favours Republicans).`;
-  if (mine != null) {
-    const t = tail(sorted, mine);
-    tx += ` Your map ${lean(mine)}; ${t.n === 0 ? 'no random map is that far out' : `${pct(t.p)} of random maps are at least that far toward ${t.side === 'high' ? 'Republicans' : 'Democrats'}`}.`;
-  }
+  let tx = explain + ` Across neutral maps the median ${lean(med)}, and 90% fall between ${sgnPct(lo)} and ${sgnPct(hi)} (positive favours Republicans).`;
+  const t = tail(sorted, mine);
+  tx += ` ${cap(judgedName())} ${lean(mine)}; ${t.n === 0 ? 'no neutral map is that far out' : `${t.p < 0.001 ? 'under 0.1%' : pct(t.p)} of neutral maps are at least that far toward ${t.side === 'high' ? 'Republicans' : 'Democrats'}`}.`;
   $('r' + n).textContent = tx;
   const bins = metricBins(sorted, mine);
-  $('t' + n).innerHTML = table([name + ' (positive favours R)', 'Random maps', 'Share'], bins.bins.filter(b => b.c || b.mine).map(b => [`${sgnPct(b.a)} to ${sgnPct(b.b)}${b.mine ? ' (your map)' : ''}`, fmt.format(b.c), pct(b.c / sorted.length)]));
+  $('t' + n).innerHTML = table([name + ' (positive favours R)', 'Neutral maps', 'Share'], bins.bins.filter(b => b.c || b.mine).map(b => [`${sgnPct(b.a)} to ${sgnPct(b.b)}${b.mine ? ` (${S.who.toLowerCase()})` : ''}`, (w === 1 ? '' : 'about ') + fmt.format(Math.round(b.c * w)), pct(b.c / sorted.length)]));
 }
 function table(head, rows) {
   return `<table><thead><tr>${head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -1421,32 +1581,36 @@ function sticker(x, y, text) {
   const w = text.length * 6.4 + 14, x0 = Math.max(2, Math.min(CW - w - 4, x - w / 2));
   return `<g transform="rotate(-2 ${x} ${y})"><rect x="${x0}" y="${y - 13}" width="${w}" height="18" rx="2" fill="#F4C542" stroke="#1E273366"/><text x="${x0 + w / 2}" y="${y}" text-anchor="middle" style="font-weight:600;fill:#1E2733;font-size:11.5px">${esc(text)}</text></g>`;
 }
-function histSVG(bars, yours, o) {
-  const H = 210, L = 34, R = 8, T = 30, B = 36, w = (CW - L - R) / bars.length, max = Math.max(...bars.map(b => b.v), 0.0001);
-  const y = v => T + (H - T - B) * (1 - v / max);
-  const ticks = [0, max / 2, max];
-  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Histogram. ${bars.filter(b => b.v).map(b => `${b.label} seats: ${pct(b.v)}`).join('; ')}.${yours != null ? ` Your map: ${yours} seats.` : ''}">`;
-  ticks.forEach(t => { s += `<line x1="${L}" x2="${CW - R}" y1="${y(t)}" y2="${y(t)}" stroke="#E2E7E9"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${o.yFmt(t)}</text>`; });
-  bars.forEach((b, i) => {
-    const x = L + i * w, me = b.x === yours;
-    if (b.v > 0) s += `<rect x="${x + 2}" y="${y(b.v)}" width="${w - 4}" height="${y(0) - y(b.v)}" fill="${me ? '#46515F' : '#717F8C'}"/>`;
-    if (bars.length <= 20 || i % 2 === 0) s += `<text x="${x + w / 2}" y="${H - B + 15}" text-anchor="middle">${b.label}</text>`;
-    if (me) {
-      s += `<rect x="${x + 0.5}" y="${T - 4}" width="${w - 1}" height="${y(0) - T + 4}" fill="none" stroke="#1E2733" stroke-width="1.5" stroke-dasharray="3 2"/>`;
-      s += sticker(x + w / 2, T - 10, 'Your map');
+/** A quantile dot plot: 100 dots, each the seat count of one percentile of the neutral maps, stacked over 0..k.
+    Counting dots ("3 in 100") reads more reliably than judging bar heights; the band is the middle 90%. */
+function dotSVG(counts, N, yours, k, lo, hi) {
+  const L = 8, R = 8, T = 56, B = 38, cw = (CW - L - R) / (k + 1), D = 8.4, per = Math.max(1, Math.floor((cw - 2) / D));
+  const dots = new Array(k + 1).fill(0);
+  let cum = 0, s = 0;
+  for (let i = 0; i < 100; i++) { const target = (i + 0.5) / 100 * N; while (s < k && cum + counts[s] < target) { cum += counts[s]; s++; } dots[s]++; }
+  const rows = Math.max(4, ...dots.map(n => Math.ceil(n / per))), H = T + rows * D + B, base = T + rows * D;
+  const cx = i => L + i * cw + cw / 2;
+  let svg = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Out of 100 neutral maps: ${dots.map((n, i) => n ? `${n} ${n === 1 ? 'gives' : 'give'} Democrats ${i} ${i === 1 ? 'seat' : 'seats'}` : '').filter(Boolean).join(', ')}. Normal range ${lo} to ${hi}. ${esc(S.who)}: ${yours} ${yours === 1 ? 'seat' : 'seats'}.">`;
+  svg += `<rect x="${L + lo * cw}" y="${T - 8}" width="${(hi - lo + 1) * cw}" height="${base - T + 8}" fill="#E8EDF0" stroke="#808B95" stroke-dasharray="4 3"/>`;
+  svg += `<text x="${L + (lo + hi + 1) / 2 * cw}" y="${T - 12}" text-anchor="middle" style="fill:#46515F">Normal range</text>`;
+  for (let i = 0; i <= k; i++) {
+    for (let j = 0; j < dots[i]; j++) {
+      const row = Math.floor(j / per), col = j % per, n = Math.min(per, dots[i] - row * per);
+      svg += `<circle cx="${cx(i) + (col - (n - 1) / 2) * D}" cy="${base - D / 2 - row * D}" r="${D / 2 - 0.9}" fill="#5D6B78"/>`;
     }
-  });
-  s += `<line x1="${L}" x2="${CW - R}" y1="${y(0)}" y2="${y(0)}" stroke="#1E2733" stroke-width="1.2"/>`;
-  s += `<text x="${L + (CW - L - R) / 2}" y="${H - 4}" text-anchor="middle" style="fill:#1E2733">${esc(o.xTitle)}</text></svg>`;
-  return s;
+    svg += `<text x="${cx(i)}" y="${base + 15}" text-anchor="middle">${i}</text>`;
+  }
+  svg += `<line x1="${L}" x2="${CW - R}" y1="${base}" y2="${base}" stroke="#1E2733" stroke-width="1.2"/>`;
+  svg += `<rect x="${L + yours * cw + 0.5}" y="${T - 28}" width="${cw - 1}" height="${base - T + 28}" fill="none" stroke="#1E2733" stroke-width="1.5" stroke-dasharray="3 2"/>` + sticker(cx(yours), T - 34, S.who);
+  svg += `<text x="${L + (CW - L - R) / 2}" y="${H - 4}" text-anchor="middle" style="fill:#1E2733">Democratic seats of ${k} (Republicans win the rest)</text></svg>`;
+  return svg;
 }
 function boxSVG(boxes, mine) {
   const k = boxes.length, H = 250, L = 38, R = 8, T = 30, B = 34;
-  let lo = Math.min(...boxes.map(b => b.p1)), hi = Math.max(...boxes.map(b => b.p99));
-  if (mine) { lo = Math.min(lo, ...mine); hi = Math.max(hi, ...mine); }
+  let lo = Math.min(...boxes.map(b => b.p1), ...mine), hi = Math.max(...boxes.map(b => b.p99), ...mine);
   lo = Math.max(0, Math.floor((lo - 0.03) * 10) / 10); hi = Math.min(1, Math.ceil((hi + 0.03) * 10) / 10);
   const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), w = (CW - L - R) / k;
-  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Box plot of Democratic vote share in each district, ranked. ${mine ? 'Your map: ' + mine.map(v => pct(v, 0)).join(', ') + '.' : ''}">`;
+  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Box plot of Democratic vote share in each district, ranked. ${esc(S.who)}: ${mine.map(v => pct(v, 0)).join(', ')}.">`;
   for (let t = lo; t <= hi + 1e-9; t += 0.1) s += `<line x1="${L}" x2="${CW - R}" y1="${y(t)}" y2="${y(t)}" stroke="#E2E7E9"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${Math.round(t * 100)}%</text>`;
   if (lo < 0.5 && hi > 0.5) s += `<line x1="${L}" x2="${CW - R}" y1="${y(0.5)}" y2="${y(0.5)}" stroke="#1E2733" stroke-dasharray="4 3"/>`;
   s += `<line x1="${CW - R - 118}" x2="${CW - R - 100}" y1="${T - 14}" y2="${T - 14}" stroke="#1E2733" stroke-dasharray="4 3"/><text x="${CW - R}" y="${T - 10}" text-anchor="end" style="fill:#1E2733">50%: D wins above</text>`;
@@ -1456,9 +1620,9 @@ function boxSVG(boxes, mine) {
     s += `<rect x="${cx - bw / 2}" y="${y(b.p75)}" width="${bw}" height="${Math.max(1, y(b.p25) - y(b.p75))}" fill="#C9D2DA" stroke="#5D6B78"/>`;
     s += `<line x1="${cx - bw / 2}" x2="${cx + bw / 2}" y1="${y(b.p50)}" y2="${y(b.p50)}" stroke="#1E2733" stroke-width="1.5"/>`;
     if (k <= 13 || i % 2 === 0 || i === k - 1) s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle">${i + 1}</text>`;
-    if (mine) s += `<circle cx="${cx}" cy="${y(mine[i])}" r="4.6" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/>`;
+    s += `<circle cx="${cx}" cy="${y(mine[i])}" r="4.6" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/>`;
   });
-  if (mine) s += `<circle cx="${L + 6}" cy="${T - 14}" r="4.6" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/><text x="${L + 15}" y="${T - 10}" style="fill:#1E2733">Your map</text><rect x="${L + 86}" y="${T - 20}" width="12" height="12" fill="#C9D2DA" stroke="#5D6B78"/><text x="${L + 103}" y="${T - 10}" style="fill:#1E2733">Random maps</text>`;
+  s += `<circle cx="${L + 6}" cy="${T - 14}" r="4.6" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/><text x="${L + 15}" y="${T - 10}" style="fill:#1E2733">${esc(S.who)}</text><rect x="${L + 86}" y="${T - 20}" width="12" height="12" fill="#C9D2DA" stroke="#5D6B78"/><text x="${L + 103}" y="${T - 10}" style="fill:#1E2733">Neutral maps</text>`;
   s += `<text x="${L + (CW - L - R) / 2}" y="${H - 4}" text-anchor="middle" style="fill:#1E2733">District rank, least to most Democratic</text></svg>`;
   return s;
 }
@@ -1473,43 +1637,61 @@ function metricBins(sorted, mine) {
 function metricSVG(sorted, mine) {
   const { lo, hi, bins } = metricBins(sorted, mine), H = 190, L = 12, R = 12, T = 30, B = 40;
   const max = Math.max(...bins.map(b => b.c), 1), x = v => L + (CW - L - R) * (v - lo) / (hi - lo), y = c => T + (H - T - B) * (1 - c / max);
-  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Histogram across random maps from ${sgnPct(lo)} to ${sgnPct(hi)}.${mine != null ? ' Your map: ' + sgnPct(mine) + '.' : ''}">`;
+  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Histogram across neutral maps from ${sgnPct(lo)} to ${sgnPct(hi)}. ${esc(S.who)}: ${sgnPct(mine)}.">`;
   bins.forEach(b => { if (b.c) s += `<rect x="${x(b.a) + 0.5}" y="${y(b.c)}" width="${Math.max(0.5, x(b.b) - x(b.a) - 1)}" height="${y(0) - y(b.c)}" fill="#717F8C"/>`; });
   s += `<line x1="${L}" x2="${CW - R}" y1="${y(0)}" y2="${y(0)}" stroke="#1E2733" stroke-width="1.2"/>`;
   if (lo < 0 && hi > 0) s += `<line x1="${x(0)}" x2="${x(0)}" y1="${T - 4}" y2="${y(0) + 5}" stroke="#1E2733" stroke-dasharray="3 2"/><text x="${x(0)}" y="${y(0) + 16}" text-anchor="middle" style="fill:#1E2733">0</text>`;
   const step = (hi - lo) > 0.2 ? 0.1 : (hi - lo) > 0.08 ? 0.05 : 0.02;
   for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) if (Math.abs(t) > 1e-9 && Math.abs(x(t) - x(0)) > 22) s += `<text x="${x(t)}" y="${y(0) + 16}" text-anchor="middle">${sgnPct(t, 0)}</text>`;
   s += `<text x="${L}" y="${H - 6}" style="fill:#1E2733">◂ favours Democrats</text><text x="${CW - R}" y="${H - 6}" text-anchor="end" style="fill:#1E2733">favours Republicans ▸</text>`;
-  if (mine != null) { const mx = x(mine); s += `<line x1="${mx}" x2="${mx}" y1="${T - 6}" y2="${y(0)}" stroke="#1E2733" stroke-width="2"/>` + sticker(mx, T - 10, `Your map ${sgnPct(mine)}`); }
+  const mx = x(mine); s += `<line x1="${mx}" x2="${mx}" y1="${T - 6}" y2="${y(0)}" stroke="#1E2733" stroke-width="2"/>` + sticker(mx, T - 10, `${S.who} ${sgnPct(mine)}`);
   return s + '</svg>';
 }
 
-// ---- random maps on the map ----
-let sampleIdx = 0;
+// ---- neutral maps on the map ----
+let sampleIdx = 0, shuffleT = 0;
+function sampleArray(i) {
+  const src = source(); if (!src || i >= src.samples) return null;
+  if (src.live) return S.ens.samples[i];
+  const c = S.baseCache.samples || (S.baseCache.samples = []);
+  return c[i] || (c[i] = unrle(unb64u(S.base.samples[i]), S.meta.precincts));
+}
+function describeSample(i, a) {
+  const k = S.meta.seats, sc = Recom.score(Recom.tally(S.G, a, k, S.D[S.e]), Recom.tally(S.G, a, k, S.R[S.e]), k);
+  return `Neutral map ${i + 1} of ${source().samples}: Democrats ${sc.seatsD}, Republicans ${k - sc.seatsD}`;
+}
 function updateSample() {
-  const X = S.ens, who = $('sampleWho');
-  if (!X || !X.samples.length) { who.textContent = 'No sample maps yet.'; $('prevS').disabled = $('nextS').disabled = true; return; }
-  sampleIdx = Math.min(sampleIdx, X.samples.length - 1);
-  $('prevS').disabled = $('nextS').disabled = false;
-  const a = X.samples[sampleIdx], k = S.meta.seats;
-  const sc = Recom.score(Recom.tally(S.G, a, k, S.D[S.e]), Recom.tally(S.G, a, k, S.R[S.e]), k);
-  who.textContent = `Random map ${sampleIdx + 1} of ${X.samples.length}: Democrats ${sc.seatsD}, Republicans ${k - sc.seatsD}`;
-  if (S.sample >= 0) showSample(sampleIdx);
+  const src = source(), n = src ? src.samples : 0;
+  $('prevS').disabled = $('nextS').disabled = $('playS').disabled = !n;
+  if (!n) { $('sampleWho').textContent = 'No neutral maps to show yet.'; return; }
+  sampleIdx = Math.min(sampleIdx, n - 1);
+  if (S.sample >= 0) showSample(sampleIdx, true);
+  else $('sampleWho').textContent = `${n} neutral maps to look through. The map goes back to ${judgedName()} when you're done.`;
 }
-function showSample(i) {
-  const X = S.ens; if (!X || !X.samples[i]) return;
-  S.sample = i; S.shown = X.samples[i];
-  $('banner').hidden = false; $('bannerText').textContent = `Random map ${i + 1}. Your map is kept.`;
+function showSample(i, quiet) {
+  const a = sampleArray(i); if (!a) return;
+  S.sample = i; S.sampleArr = a;
+  const txt = describeSample(i, a);
+  $('banner').hidden = false; $('bannerText').textContent = txt;
+  if (!quiet || $('sampleWho').textContent !== txt) $('sampleWho').textContent = txt;
+  $('backBtn').textContent = drawing() || S.judge === 'mine' ? 'Back to your map' : 'Back to this map';
   $('cursor').hidden = true;
-  uploadAssign(S.shown); computeAnchors();
+  refreshMap();
 }
-function backToMine() { S.sample = -1; S.shown = S.plan; $('banner').hidden = true; uploadAssign(S.plan); computeAnchors(); }
-$('prevS').onclick = () => { const n = S.ens.samples.length; sampleIdx = (sampleIdx - 1 + n) % n; updateSample(); showSample(sampleIdx); };
-$('nextS').onclick = () => { const n = S.ens.samples.length; sampleIdx = (sampleIdx + 1) % n; updateSample(); showSample(sampleIdx); };
-$('backBtn').onclick = backToMine;
-$('copySample').onclick = () => { const a = Uint8Array.from(S.shown); backToMine(); setPlan(a); toast('Copied into your map. Undo to go back.'); };
-$('goEns').onclick = () => selectTab('t-ens');
-$('seeVerdict').onclick = () => { selectTab('t-ver'); $('t-ver').focus(); };
+function leaveSample() { S.sample = -1; S.sampleArr = null; stopShuffle(); $('banner').hidden = true; if (S.meta) { refreshMap(); updateSample(); } }
+function stepSample(d) { const src = source(), n = src ? src.samples : 0; if (!n) return; if (S.sample >= 0) sampleIdx = (sampleIdx + d + n) % n; showSample(sampleIdx); }
+/* While shuffling, the banner stops being a live region: a step every 1.1 s would otherwise be read out continuously.
+   Starting and pausing are each announced once instead. */
+function startShuffle() { if (!source()) return; $('playS').textContent = 'Pause shuffle'; $('banner').setAttribute('aria-live', 'off'); stepSample(1); shuffleT = setInterval(() => stepSample(1), 1100); announce('Shuffling through neutral maps'); }
+function stopShuffle() { const was = !!shuffleT; if (shuffleT) clearInterval(shuffleT); shuffleT = 0; $('playS').textContent = 'Shuffle through them'; $('banner').removeAttribute('aria-live'); if (was && S.sample >= 0) announce('Paused on ' + $('bannerText').textContent); }
+$('prevS').onclick = () => { stopShuffle(); stepSample(-1); };
+$('nextS').onclick = () => { stopShuffle(); stepSample(1); };
+$('playS').onclick = () => shuffleT ? stopShuffle() : startShuffle();
+$('backBtn').onclick = leaveSample;
+$('copySample').onclick = () => { const a = Uint8Array.from(S.sampleArr); leaveSample(); selectTab('t-draw'); setPlan(a); toast('Copied into your map. Undo to go back.'); };
+$('seeVerdict').onclick = () => { selectTab('t-res'); $('t-res').focus(); };
+$('allLimits').onclick = () => { selectTab('t-ens'); const d = $('limits'); d.open = true; d.scrollIntoView({ block: 'start' }); d.querySelector('summary').focus(); };
+$('judgeMine').onclick = () => { S.judge = 'mine'; selectTab('t-res'); $('t-res').focus(); };
 
 // ======================= export PNG =======================
 async function fontFaceCSS() {
@@ -1552,7 +1734,7 @@ async function exhibitPNG(ids) {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#1E2733'; ctx.font = '700 40px Schola, Georgia'; ctx.fillText(`${S.meta.name}: your map against ${fmt.format(S.ens.N)} random maps`, 56, 84);
+  ctx.fillStyle = '#1E2733'; ctx.font = '700 40px Schola, Georgia'; ctx.fillText(`${S.meta.name}: ${judgedName()} against ${fmt.format(source().N)} neutral maps`, 56, 84);
   ctx.font = '400 22px Schola, Georgia'; ctx.fillStyle = '#46515F';
   let y = wrap(ctx, $('verdictText').textContent, 56, 124, W - 112, 30) + 46;
   for (const p of parts) {
@@ -1568,7 +1750,7 @@ async function exhibitPNG(ids) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-png]'); if (!b) return;
-  if (!S.ens || !S.ens.N) { $('pngNote').textContent = 'Draw random maps first; the exhibits compare your map with them.'; return; }
+  if (!source() || $('verBody').hidden) { $('pngNote').textContent = 'The exhibits need a finished map and neutral maps to compare it with.'; return; }
   exhibitPNG(b.dataset.png === 'all' ? ['ex1', 'ex2', 'ex3', 'ex4', 'ex5'] : [b.dataset.png]);
 });
 $('pngMap').onclick = async () => {
@@ -1578,7 +1760,7 @@ $('pngMap').onclick = async () => {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#1E2733'; ctx.font = '700 44px Schola, Georgia';
-  ctx.fillText(S.sample >= 0 ? `${S.meta.name}: random map ${S.sample + 1}` : `${S.meta.name}: congressional districts`, 56, 86);
+  ctx.fillText(S.sample >= 0 ? `${S.meta.name}: neutral map ${S.sample + 1}` : `${S.meta.name}: ${drawing() ? 'your map' : judgedName()}`, 56, 86);
   const st = planStats(S.shown);
   let sd = 0; for (let d = 1; d <= st.k; d++) if (st.D[d] + st.R[d] && st.D[d] > st.R[d]) sd++;
   ctx.font = '400 24px Schola, Georgia'; ctx.fillStyle = '#46515F';
@@ -1606,7 +1788,7 @@ $('pngMap').onclick = async () => {
   footer(ctx, W, H - 40);
   c.toBlob(b => download(`ensemble-${S.key}-map.png`, b), 'image/png');
 };
-$('exportBtn').onclick = () => { $('pngNote').textContent = S.ens && S.ens.N ? '' : 'Exhibits need random maps; draw some in the Random maps tab first.'; $('exportDlg').showModal(); };
+$('exportBtn').onclick = () => { $('pngNote').textContent = source() && !$('verBody').hidden ? '' : 'The exhibits need a finished map and neutral maps to compare it with.'; $('exportDlg').showModal(); };
 
 // ======================= about =======================
 function renderAbout() {
@@ -1623,6 +1805,7 @@ function renderAbout() {
       <dt>Population</dt><dd>${fmt.format(m.population)}, ${m.seats} congressional seats</dd>
       <dt>Elections</dt><dd>${m.elections.map(e => esc(e.label)).join('; ')}</dd>
       <dt>Enacted plans</dt><dd>${m.plans.map(p => esc(p.label)).join('; ')}</dd>
+      <dt>Neutral maps</dt><dd>${S.base ? `${fmt.format(S.base.maps)} drawn in advance with ReCom, each district within ±${pct(S.base.method.tolerance, 0)} of equal population (${S.base.method.chains} chains, fixed seeds; <code>tools/prebake.js</code>)` : 'None drawn in advance; draw them in Check our work'}</dd>
     </dl>
     <h3>How it was prepared</h3>
     <p>The <code>ensemble/tools/build_state.py</code> script reads the MGGG shapefile and writes compact binary files. Two precincts count as neighbours when they share a stretch of boundary, not just a corner, measured on the full-detail outlines${m.bridges.length ? `; ${m.bridges.length} island${m.bridges.length > 1 ? 's were' : ' was'} joined to the nearest precinct` : ''}. Outlines are then simplified for display, identically on both sides of every shared boundary. Votes are two-party totals; third-party votes are left out.</p>
@@ -1634,15 +1817,21 @@ $('aboutBtn').onclick = () => $('aboutDlg').showModal();
 document.querySelectorAll('dialog').forEach(d => { d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); });
 
 // ======================= tabs & header =======================
-const TABS = ['t-draw', 't-ens', 't-ver'];
-function selectTab(id) {
+const TABS = ['t-res', 't-draw', 't-ens'];
+function selectTab(id, quiet) {
+  if (id !== S.tab) { stopShuffle(); if (id === 't-draw' && S.sample >= 0) { S.sample = -1; S.sampleArr = null; $('banner').hidden = true; } }
+  S.tab = id;
   TABS.forEach(t => {
     const on = t === id, b = $(t);
     b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
     $(b.getAttribute('aria-controls')).hidden = !on;
   });
-  $('app').classList.toggle('wide', id === 't-ver');
-  renderVerdict();
+  $('app').classList.toggle('wide', id === 't-res');
+  $('stage').classList.toggle('drawing', id === 't-draw');
+  if (id !== 't-draw') $('cursor').hidden = true;
+  canvas.style.cursor = id === 't-draw' && S.tool !== 'pan' ? 'crosshair' : 'grab';
+  if (S.meta && S.geo) refreshMap();
+  if (!quiet) renderVerdict();
 }
 TABS.forEach((t, i) => {
   $(t).onclick = () => selectTab(t);
@@ -1652,13 +1841,22 @@ TABS.forEach((t, i) => {
   };
 });
 $('elecSel').onchange = e => { S.e = +e.target.value; uploadVotes(); tally(); };
-$('stateSel').onchange = e => { if (S.ens && S.ens.running && !confirm('Switching states stops the random maps being drawn. Switch anyway?')) { e.target.value = S.key; return; } history.replaceState(null, '', location.pathname + location.search); loadState(e.target.value); };
+$('stateSel').onchange = e => { if (S.ens && S.ens.running && !confirm('Switching states stops the neutral maps being drawn. Switch anyway?')) { e.target.value = S.key; return; } history.replaceState(null, '', location.pathname + location.search); loadState(e.target.value); };
 $('startBtn').onclick = () => {
-  const k = $('startSel').value;
-  setPlan(k ? S.plans[k] : new Uint8Array(S.meta.precincts));
-  const p = S.meta.plans.find(x => x.key === k), note = $('planNote');
-  note.hidden = !p; note.textContent = p ? `${p.label}. ${p.note || ''} Assigned to precincts from census blocks by MGGG.` : '';
-  if (S.sample >= 0) backToMine();
+  const k = $('startSel').value, n = S.meta.precincts;
+  let arr = new Uint8Array(n), note = '';
+  if (k === '@neutral' && S.base) {
+    const i = (Math.random() * S.base.samples.length) | 0;
+    arr = unrle(unb64u(S.base.samples[i]), n);
+    note = 'A neutral map, drawn by computer without looking at votes. Edit it, or see its result as it is.';
+  } else if (k && S.plans[k]) {
+    const p = S.meta.plans.find(x => x.key === k);
+    arr = Uint8Array.from(S.plans[k]);
+    note = `${p.label}. ${p.note || ''} Drawn from census blocks and assigned to precincts by MGGG.`;
+  }
+  if (S.sample >= 0) leaveSample();
+  setPlan(arr);
+  $('drawNote').hidden = !note; $('drawNote').textContent = note;
 };
 let lastSize = null;
 new ResizeObserver(() => {
@@ -1668,14 +1866,23 @@ new ResizeObserver(() => {
 }).observe($('stage'));
 addEventListener('hashchange', () => fromHash());
 async function fromHash() {
-  const m = location.hash.match(/^#([a-z]{2})\/([A-Z0-9]+)\/([zr][A-Za-z0-9_-]+)$/);
+  const m = location.hash.match(/^#([a-z]{2})\/([A-Z0-9]+)\/([zr][A-Za-z0-9_-]+|@[A-Za-z0-9_]+)$/);
   if (!m || !S.states.some(s => s.key === m[1])) return false;
   try {
     if (S.key !== m[1]) await loadState(m[1], { election: m[2] });
-    const a = await decodePlan(m[3], S.meta.precincts);
     const ei = S.meta.elections.findIndex(e => e.key === m[2]);
     if (ei >= 0 && ei !== S.e) { S.e = ei; $('elecSel').value = ei; uploadVotes(); }
-    setPlan(a); toast('Opened a shared map');
+    if (S.sample >= 0) leaveSample();
+    if (m[3][0] === '@') {
+      const key = m[3].slice(1);
+      if (!S.plans[key]) throw new Error(`${S.meta.name} has no map called ${key}.`);
+      S.judge = key; selectTab('t-res'); tally();
+      toast(`Opened ${judgedName()}`);
+    } else {
+      const a = await decodePlan(m[3], S.meta.precincts);
+      setPlan(a); S.judge = 'mine'; selectTab('t-res'); tally();
+      toast('Opened a shared map');
+    }
   } catch (e) { toast('That link could not be read: ' + e.message); }
   return true;
 }
