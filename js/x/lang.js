@@ -19,12 +19,12 @@ const css = document.createElement('style'); css.id = 'x-lang-css';
 css.textContent = `
 #langS .sheet{width:min(460px,100%)}
 #langS .body{display:flex;flex-direction:column;gap:12px;min-height:0}
-#langQ{height:var(--tap);border:1px solid var(--rule);border-radius:9px;padding:0 12px;background:var(--soft);color:var(--ink);font-size:15px;width:100%}
-#langQ:focus-visible{outline:2px solid var(--pencil);outline-offset:1px}
+#langQ{height:var(--tap);border:1px solid var(--field);border-radius:9px;padding:0 12px;background:var(--soft);color:var(--ink);font-size:15px;width:100%}
+#langQ:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 #langL{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;overflow:auto;min-height:0;max-height:min(52vh,420px)}
 #langL button{display:flex;align-items:baseline;gap:10px;width:100%;min-height:var(--tap);padding:6px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font-size:14.5px;text-align:start}
 #langL button:hover{background:var(--soft)}
-#langL button:focus-visible{outline:2px solid var(--pencil);outline-offset:-2px}
+#langL button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 #langL button[aria-current=true]{background:var(--soft);font-weight:600}
 #langL .le{color:var(--mute);font-size:13px;flex:1;min-width:0}
 #langL .lc{color:var(--mute);font:12px var(--mono);flex:none}

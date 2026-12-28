@@ -49,7 +49,7 @@ const css = `
 .xundo{position:fixed;left:50%;bottom:calc(52px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:61;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--pane);padding:7px 8px 7px 18px;border-radius:10px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:calc(100vw - 32px);line-height:1.4}
 .xundo button{border:1px solid color-mix(in srgb,var(--pane) 45%,transparent);background:transparent;color:var(--pane);border-radius:8px;min-height:var(--tap);padding:0 14px;font-weight:600;font-size:14px;flex:none}
 .xundo button:hover{background:color-mix(in srgb,var(--pane) 14%,transparent)}
-.xundo button:focus-visible{outline:2px solid var(--pencil);outline-offset:2px}
+.xundo button:focus-visible{outline:2px solid var(--pane);outline-offset:2px}
 @media (max-width:600px){
  .xbar{gap:5px;padding:7px}
  .xbar .xcount{flex:1 0 100%;margin:0 2px 2px}

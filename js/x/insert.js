@@ -255,12 +255,12 @@ function uniqueLabel(prefix, base) {
   return name;
 }
 function segHTML(name, label, opts, val) {
-  return `<div class="seg" role="radiogroup" aria-label="${esc(label)}" data-seg="${name}">${opts.map(([v, t, aria]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${v === val}" aria-pressed="${v === val}"${aria ? ` aria-label="${esc(aria)}"` : ''} tabindex="${v === val ? 0 : -1}">${esc(t)}</button>`).join('')}</div>`;
+  return `<div class="seg" role="radiogroup" aria-label="${esc(label)}" data-seg="${name}">${opts.map(([v, t, aria]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${v === val}"${aria ? ` aria-label="${esc(aria)}"` : ''} tabindex="${v === val ? 0 : -1}">${esc(t)}</button>`).join('')}</div>`;
 }
 /* radio-style segmented control: click or arrow keys choose; calls onPick(value) */
 function wireSeg(root, onPick, onEnter) {
   root.querySelectorAll('[data-seg]').forEach(seg => {
-    const set = b => { seg.querySelectorAll('button').forEach(x => { const on = x === b; x.setAttribute('aria-pressed', on); x.setAttribute('aria-checked', on); x.tabIndex = on ? 0 : -1; }); onPick(seg.dataset.seg, b.dataset.v); };
+    const set = b => { seg.querySelectorAll('button').forEach(x => { const on = x === b; x.setAttribute('aria-checked', on); x.tabIndex = on ? 0 : -1; }); onPick(seg.dataset.seg, b.dataset.v); };
     seg.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) set(b); });
     seg.addEventListener('keydown', e => {
       const bs = [...seg.querySelectorAll('button:not(:disabled)')]; const i = bs.indexOf(document.activeElement); if (i < 0) return;
@@ -271,7 +271,7 @@ function wireSeg(root, onPick, onEnter) {
     });
   });
 }
-function setSeg(root, name, v) { root.querySelectorAll(`[data-seg="${name}"] button`).forEach(x => { const on = x.dataset.v === v; x.setAttribute('aria-pressed', on); x.setAttribute('aria-checked', on); x.tabIndex = on ? 0 : -1; }); }
+function setSeg(root, name, v) { root.querySelectorAll(`[data-seg="${name}"] button`).forEach(x => { const on = x.dataset.v === v; x.setAttribute('aria-checked', on); x.tabIndex = on ? 0 : -1; }); }
 
 /* Size picker: a grid of cells to hover or arrow through. o: {max:[rows, cols], get() -> [r, c], set(r, c), label} */
 function sizePicker(el, sizeEl, o) {

@@ -41,7 +41,8 @@ document.querySelectorAll('.scrim').forEach(s => s.addEventListener('mousedown',
 // keep keyboard focus inside an open sheet
 document.addEventListener('keydown', e => {
   if (e.key !== 'Tab') return; const s = document.querySelector('.scrim.show'); if (!s) return;
-  const f = [...s.querySelectorAll('button:not([disabled]),input:not([disabled]),select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(x => x.offsetParent !== null);
+  // tabIndex >= 0 leaves out roving-tabindex items (a symbol grid, a radio group's unchosen options) that Tab never reaches
+  const f = [...s.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]')].filter(x => x.tabIndex >= 0 && x.offsetParent !== null);
   if (!f.length) return; const first = f[0], last = f[f.length - 1];
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
@@ -97,14 +98,15 @@ const stem = () => (Exp && Exp.slug ? Exp.slug(Lib.entry(state.id)?.title || 'do
 /* ───────────── library view ───────────── */
 function showLibrary() {
   if (state.id) { flushSave(); Lib.lastOpened = null; }
-  const leftForm = state.form;
+  const leftForm = state.form, leftDoc = state.id;
   if (state.form) { closeForm(); Lib.lastOpened = null; }
   state.id = null; document.body.dataset.mode = 'lib'; closePop(); hideFind();
   document.title = 'Galley';
   drawLibrary(); $('libQ').value && $('libQ').focus();
   emit('library');
-  // back from a form: keyboard focus lands on its card
-  if (leftForm && !$('libQ').value) { const c = document.querySelector(`[data-open="${CSS.escape(leftForm)}"]`); if (c) { c.focus({ preventScroll: true }); c.scrollIntoView({ block: 'nearest' }); } }
+  // back from a document or a form: keyboard focus lands on its card, not on the page itself
+  const left = leftForm || leftDoc;
+  if (left && !$('libQ').value) { const c = document.querySelector(`[data-open="${CSS.escape(left)}"]`) || $('newBtn'); c.focus({ preventScroll: true }); c.scrollIntoView?.({ block: 'nearest' }); }
 }
 /* A card thumbnail follows the document's look (Lib's "style|accent|font"): report, résumé and letter set
    their title left-aligned in their own way, in the accent colour, and Source Sans documents in a sans face. */
@@ -115,7 +117,7 @@ function miniLook(look) {
   return { cls: 'st-' + S.style + (S.font === 'sans' ? ' f-sans' : S.style === 'report' && S.font === 'serif' ? ' h-sans' : ''), css: S.style === 'article' ? '' : `--acc:${S.accent}` };
 }
 function miniSheet(title, preview, cls = '', css = '') {
-  return `<span class="mini ${cls}"${css ? ` style="${css}"` : ''}><span class="mt" dir="auto">${esc(title)}</span>${preview != null ? `<span class="pv" dir="auto">${esc(preview)}</span>` : '<span class="ln"></span><span class="ln"></span><span class="ln s"></span><span class="ln h"></span><span class="ln"></span><span class="ln"></span><span class="ln s"></span>'}</span>`;
+  return `<span class="mini ${cls}"${css ? ` style="${css}"` : ''} aria-hidden="true"><span class="mt" dir="auto">${esc(title)}</span>${preview != null ? `<span class="pv" dir="auto">${esc(preview)}</span>` : '<span class="ln"></span><span class="ln"></span><span class="ln s"></span><span class="ln h"></span><span class="ln"></span><span class="ln"></span><span class="ln s"></span>'}</span>`;
 }
 const PDF_CARD = Forms ? `<button class="tcard" data-act="pdf" title="Add a PDF that already has fields to fill in, like a tax or application form."><span class="mini newpdf" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg><b>PDF</b></span><span class="lb">Fill a PDF form</span></button>` : '';
 function drawTemplates() {
@@ -145,6 +147,10 @@ function formMini(e) {
   if (t) return `<span class="mini pdfm" data-thumb="${esc(e.id)}"${st}><img src="${esc(t)}" alt="">${PDF_BADGE}</span>`;
   return `<span class="mini pdfm ph" data-thumb="${esc(e.id)}"${st} aria-hidden="true"><span class="pfl"></span><span class="pfb"></span><span class="pfl"></span><span class="pfb s"></span><span class="pfl"></span><span class="pfb"></span>${PDF_BADGE}</span>`;
 }
+/* Tell screen readers about a change the library shows only by redrawing (the card's badge appears, say). */
+const say = msg => { const s = $('libStat'); s.textContent = ''; setTimeout(() => { s.textContent = msg; }, 60); };
+/* A card's name is its visible title and line, then what only its picture or badge shows (kept for screen readers). */
+const cardExtra = parts => { const t = parts.filter(Boolean).join(', '); return t ? `<span class="vh">, ${esc(t)}</span>` : ''; };
 function drawLibrary() {
   if (document.body.dataset.mode !== 'lib') return;
   const trash = state.filter === 'trash', formsOnly = state.filter === 'forms';
@@ -153,8 +159,8 @@ function drawLibrary() {
   $('cPin').textContent = (Lib.list().filter(e => e.pinned).length + (Forms ? Forms.list().filter(e => e.pinned).length : 0)) || '';
   $('cForms').textContent = fCount(false) || ''; document.querySelector('.lnk[data-f=forms]').hidden = !Forms;
   const tags = Lib.tags();
-  $('tagList').innerHTML = tags.map(t => `<button class="lnk${state.filter === 'tag' && state.tag === t ? ' on' : ''}" data-f="tag" data-tag="${esc(t)}"><span>${esc(t)}</span></button>`).join('');
-  document.querySelectorAll('.lside > .lnk').forEach(b => b.classList.toggle('on', b.dataset.f === state.filter));
+  $('tagList').innerHTML = tags.map(t => `<button class="lnk${state.filter === 'tag' && state.tag === t ? ' on' : ''}" data-f="tag" data-tag="${esc(t)}"${state.filter === 'tag' && state.tag === t ? ' aria-current="true"' : ''}><span>${esc(t)}</span></button>`).join('');
+  document.querySelectorAll('.lside > .lnk').forEach(b => { const on = b.dataset.f === state.filter; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   $('libTitle').textContent = trash ? 'Trash' : state.filter === 'pinned' ? 'Pinned' : formsOnly ? 'PDF forms' : state.filter === 'tag' ? '#' + state.tag : 'Documents';
   $('tplSec').hidden = trash || state.filter !== 'all' || !!$('libQ').value.trim();
   // in PDF forms, the header's main button adds one
@@ -172,6 +178,8 @@ function drawLibrary() {
   $('docsH').textContent = trash ? 'In the trash' : q.trim() ? `Matching “${q.trim()}”` : state.filter === 'pinned' ? 'Pinned' : formsOnly ? 'PDF forms' : state.filter === 'tag' ? '#' + state.tag : 'Everything';
   document.querySelector('.lside .lnk.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   const grid = $('docGrid');
+  // a search says how many it found, for screen readers (the grid changes silently)
+  $('libStat').textContent = q.trim() ? (list.length ? `${plural(list.length, 'match', 'matches')}` : 'No matches') : '';
   if (!list.length) {
     grid.innerHTML = q.trim() ? `<div class="lempty"><p>Nothing in your ${formsOnly ? 'PDF forms' : 'library'} mentions “${esc(q.trim())}”.</p><button class="tb" data-act="clearq">Clear search</button></div>`
       : trash ? `<div class="lempty"><p>The trash is empty. Documents and forms you delete stay here until you empty it.</p></div>`
@@ -181,8 +189,8 @@ function drawLibrary() {
     return;
   }
   grid.innerHTML = (trash ? `<div style="grid-column:1/-1"><button class="tb" data-act="empty">Empty trash</button></div>` : '') + list.map(e => e.kind === 'form'
-    ? `<div class="dcard" data-id="${esc(e.id)}" data-kind="form">${e.pinned && !trash ? '<span class="pin">Pinned</span>' : ''}<button class="open" data-open="${esc(e.id)}" aria-label="Open ${esc(e.title)}, PDF form, ${esc(filledText(e))}">${formMini(e)}<span class="nm">${esc(e.title)}</span><span class="meta">${trash ? 'Deleted ' + ago(e.updated) : `Edited ${ago(e.updated)}, ${e.fields ? `${(e.filled || 0).toLocaleString()} of ${e.fields.toLocaleString()} filled` : 'no fields'}`}</span></button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(e.title)}">⋯</button></div>`
-    : `<div class="dcard" data-id="${esc(e.id)}"${e.template ? ' data-kind="template"' : ''}>${e.pinned && !trash ? '<span class="pin">Pinned</span>' : ''}<button class="open" data-open="${esc(e.id)}" aria-label="Open ${e.template ? 'template ' : ''}${esc(nameOf(e))}">${(L => miniSheet(e.title, e.preview || '', L.cls, L.css))(miniLook(e.look))}<span class="nm">${esc(nameOf(e))}</span><span class="meta">${e.template ? 'Template, deleted ' + ago(e.updated) : trash ? 'Deleted ' + ago(e.updated) : 'Edited ' + ago(e.updated)}${e.words ? `, ${plural(e.words, 'word', 'words')}` : ''}</span></button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${e.template ? 'template ' : ''}${esc(nameOf(e))}">⋯</button></div>`).join('');
+    ? `<div class="dcard" data-id="${esc(e.id)}" data-kind="form">${e.pinned && !trash ? '<span class="pin">Pinned</span>' : ''}<button class="open" data-open="${esc(e.id)}"${trash ? ' aria-haspopup="menu"' : ''}>${formMini(e)}<span class="nm">${esc(e.title)}</span><span class="meta">${trash ? 'Deleted ' + ago(e.updated) : `Edited ${ago(e.updated)}, ${e.fields ? `${(e.filled || 0).toLocaleString()} of ${e.fields.toLocaleString()} filled` : 'no fields'}`}</span>${cardExtra(['PDF form', e.pinned && !trash && 'pinned'])}</button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(e.title)}">⋯</button></div>`
+    : `<div class="dcard" data-id="${esc(e.id)}"${e.template ? ' data-kind="template"' : ''}>${e.pinned && !trash ? '<span class="pin">Pinned</span>' : ''}<button class="open" data-open="${esc(e.id)}"${trash ? ' aria-haspopup="menu"' : ''}>${(L => miniSheet(e.title, e.preview || '', L.cls, L.css))(miniLook(e.look))}<span class="nm">${esc(nameOf(e))}</span><span class="meta">${e.template ? 'Template, deleted ' + ago(e.updated) : trash ? 'Deleted ' + ago(e.updated) : 'Edited ' + ago(e.updated)}${e.words ? `, ${plural(e.words, 'word', 'words')}` : ''}</span>${cardExtra([e.pinned && !trash && 'pinned'])}</button><button class="more" data-menu="${esc(e.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="More for ${e.template ? 'template ' : ''}${esc(nameOf(e))}">⋯</button></div>`).join('');
   watchThumbs(); emit('librarydrawn');
 }
 
@@ -267,7 +275,8 @@ function newFromTemplate(k) {
 const menu = $('cardMenu'); let menuFor = null;
 function closeMenu() { if (!menu.hidden) { menu.hidden = true; document.querySelector(`[data-menu="${CSS.escape(menuFor || '')}"]`)?.setAttribute('aria-expanded', 'false'); menuFor = null; } }
 function refocusCard(id) {
-  requestAnimationFrame(() => { const el = document.querySelector(`[data-menu="${CSS.escape(id)}"]`) || document.querySelector('.dcard .open'); el?.focus(); });
+  // the card may be gone (trashed, restored, deleted): then the next card, else what the emptied grid offers, else the current filter
+  requestAnimationFrame(() => { const el = document.querySelector(`[data-menu="${CSS.escape(id)}"]`) || document.querySelector('.dcard .open') || document.querySelector('#docGrid button') || document.querySelector('.lside .lnk.on'); el?.focus(); });
 }
 function cardMenu(id, anchor) {
   if (menuFor === id && !menu.hidden) return closeMenu();
@@ -309,12 +318,12 @@ menu.addEventListener('click', async e => {
   if (k === 'open') openDoc(id);
   if (k === 'rename') { const raw = (d.src.match(/^---\s*\n[\s\S]*?^title:\s*(.+)$/m) || [])[1]; const t = await askText('Rename document', raw ? raw.trim().replace(/^(["'])(.*)\1$/, '$2') : d.title); if (t != null && t.trim()) { Lib.save(id, setMetaIn(d.src, 'title', t.trim())); toast('Renamed.'); } }
   if (k === 'dup') { try { Lib.duplicate(id); toast('Duplicated.'); } catch (err) { toast(err.message, 5000); } }
-  if (k === 'pin') Lib.pin(id, !d.pinned);
+  if (k === 'pin') { const was = !!d.pinned; Lib.pin(id, !was); say(was ? 'Unpinned' : 'Pinned to top'); }
   refocusCard(id);
   if (k === 'dlsrc') { try { await saveFile((Exp ? Exp.slug(d.title) : 'document') + '.md', d.src); toast('Downloaded.'); } catch (err) { toast(err.message, 4000); } }
   if (k === 'trash') { Lib.trash(id); toast('Moved to the trash. You can restore it from there.', 3500); refocusCard(''); }
   if (k === 'restore') { Lib.restore(id); toast('Restored.'); }
-  if (k === 'purge') { if (await ask({ title: `Delete “${d.template ? d.tname || d.title : d.title}” for good?`, body: 'It will be removed with its images and history. This can’t be undone.', yes: 'Delete for good', danger: true })) Lib.purge(id); }
+  if (k === 'purge') { if (await ask({ title: `Delete “${d.template ? d.tname || d.title : d.title}” for good?`, body: 'It will be removed with its images and history. This can’t be undone.', yes: 'Delete for good', danger: true })) Lib.purge(id); refocusCard(''); }
 });
 /** Keep a document as one of the viewer's own templates, under a name they choose. Resolves the template's id, or null. */
 async function saveAsTemplate(id) {
@@ -334,12 +343,12 @@ async function formMenu(id, k) {
   if (k === 'open') return openForm(id);
   if (k === 'rename') { const t = await askText('Rename form', f.title); if (t != null && t.trim() && t.trim() !== f.title) { Forms.rename(id, t.trim()); toast('Renamed.'); } }
   if (k === 'dup') { try { Forms.duplicate(id); toast('Duplicated.'); } catch (err) { toast(err.message, 5000); } }
-  if (k === 'pin') Forms.pin(id, !f.pinned);
+  if (k === 'pin') { const was = !!f.pinned; Forms.pin(id, !was); say(was ? 'Unpinned' : 'Pinned to top'); }
   refocusCard(id);
   if (k === 'dlfilled' || k === 'dlorig') await downloadForm(id, k === 'dlorig' ? 'orig' : 'filled', { say: m => toast(m, 6000) });
   if (k === 'trash') { Forms.trash(id); toast('Moved to the trash. You can restore it from there.', 3500); refocusCard(''); }
   if (k === 'restore') { Forms.restore(id); toast('Restored.'); }
-  if (k === 'purge') { if (await ask({ title: `Delete “${f.title}” for good?`, body: 'The PDF and your answers will be removed. This can’t be undone.', yes: 'Delete for good', danger: true })) Forms.purge(id); }
+  if (k === 'purge') { if (await ask({ title: `Delete “${f.title}” for good?`, body: 'The PDF and your answers will be removed. This can’t be undone.', yes: 'Delete for good', danger: true })) Forms.purge(id); refocusCard(''); }
 }
 function askText(title, value) {
   return new Promise(res => {
@@ -849,7 +858,9 @@ function drawTools() {
     if (t[0] === '|') return '<span class="sep" role="separator"></span>';
     if (t[0] === 'sel:heading') return `<select id="hSel" aria-label="Text style" title="Text style"><option value="0">Paragraph</option><option value="1">Section</option><option value="2">Subsection</option><option value="3">Subsubsection</option></select>`;
     if (t[0] === 'sel:env') return `<select id="envSel" aria-label="Insert a theorem-like block" title="Theorem, definition, proof…"><option value="">Theorem…</option>${ENVS.map(e => `<option value="${e}">${e[0].toUpperCase() + e.slice(1)}</option>`).join('')}</select>`;
-    return `<button type="button" data-tool="${k}" class="${t[0]}" title="${esc(t[2])}${t[3] ? ` (${esc(t[3])})` : ''}" aria-label="${esc(t[2])}">${esc(t[1])}</button>`;
+    // a button that shows a word is named with that word first, so speech control can say what it sees (“Ref”)
+    const name = /^\p{L}{2,}$/u.test(t[1]) && !new RegExp(`\\b${t[1]}\\b`, 'i').test(t[2]) ? `${t[1]} (${t[2].toLowerCase()})` : t[2];
+    return `<button type="button" data-tool="${k}" class="${t[0]}" title="${esc(t[2])}${t[3] ? ` (${esc(t[3])})` : ''}" aria-label="${esc(name)}">${esc(t[1])}</button>`;
   }).join('');
   $('hSel').onchange = e => { setHeading(+e.target.value); };
   $('envSel').onchange = e => {
@@ -879,7 +890,7 @@ function syncToolState() {
 
 /* ───────────── completion popup ───────────── */
 const P = { open: false, items: [], idx: 0, from: 0, kind: '' };
-function closePop() { P.open = false; pop.classList.remove('show'); ta.removeAttribute('aria-activedescendant'); ta.setAttribute('aria-expanded', 'false'); }
+function closePop() { P.open = false; pop.classList.remove('show'); ta.removeAttribute('aria-activedescendant'); }
 function fuzzy(list, q, key) {
   q = q.toLowerCase(); if (!q) return list.slice();
   const a = [], b = [];
@@ -940,7 +951,6 @@ function checkTrigger() {
 function openPop(kind, from, items) {
   if (!items.length) return closePop();
   Object.assign(P, { open: true, kind, from, items, idx: 0, nav: false });
-  ta.setAttribute('aria-expanded', 'true');
   const head = kind === 'slash' ? 'Insert a block' : kind === 'ref' ? 'Refer to' : kind === 'bib' ? 'Cite' : 'Commands';
   pop.innerHTML = `<div class="hd2">${head}<span class="kh">↑↓ to choose, Enter to insert</span></div>` + items.map((it, k) => `<div class="it${k ? '' : ' on'}" role="option" id="po${k}" aria-selected="${!k}" data-k="${k}"><span class="gl">${it.glyph ? tex(it.glyph, false, null) : ''}</span><span class="lb">${esc(it.label)}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span><span class="ht">${esc(it.hint || '')}</span></div>`).join('');
   pop.querySelectorAll('.gl').forEach((g, k) => { if (!items[k].glyph) g.textContent = items[k].icon || (kind === 'ref' ? '@' : kind === 'bib' ? '[1]' : ''); });
@@ -1204,6 +1214,13 @@ function setView(v) {
 $('vWrite').onclick = () => setView('write'); $('vSplit').onclick = () => setView('split'); $('vProof').onclick = () => setView('proof');
 function setRail(on) { work.classList.toggle('rail', on); $('railBtn').setAttribute('aria-pressed', String(on)); store.set('galley.rail', on ? '1' : '0'); requestAnimationFrame(applyZoom); }
 $('railBtn').onclick = () => setRail(!work.classList.contains('rail'));
+// as a drawer over the editor (narrow windows), the outline closes when keyboard focus moves on past it,
+// so focus never lands on toolbar buttons hidden underneath
+$('rail').addEventListener('focusout', e => {
+  if (innerWidth > 900 || !work.classList.contains('rail')) return;
+  const to = e.relatedTarget; if (!to || $('rail').contains(to) || to === $('railBtn')) return;
+  setRail(false);
+});
 
 /* ───────────── find & replace ───────────── */
 const F = { list: [], i: -1 };
@@ -1580,7 +1597,7 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'k' && !e.shiftKey) { e.preventDefault(); if ($('palS').classList.contains('show')) closeSheets(); else { closeSheets(false); openPal(); } return; }
   // Escape the editor already used (closing a suggestion list or a preview), or one that ends an IME composition, does nothing more
   if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing) {
-    if (!menu.hidden) return; if (document.body.dataset.mode === 'ed' && innerWidth <= 900 && work.classList.contains('rail')) { setRail(false); return; }
+    if (!menu.hidden) return; if (document.body.dataset.mode === 'ed' && innerWidth <= 900 && work.classList.contains('rail')) { const inRail = $('rail').contains(document.activeElement); setRail(false); if (inRail) $('railBtn').focus(); return; }
     if (document.querySelector('.scrim.show')) { e.preventDefault(); closeSheets(); return; }
     if (findOpen() && document.body.dataset.mode === 'ed') { hideFind(); ta.focus(); }
     // in a form: Escape in a field moves focus to the pages (so a screen reader keeps its place). Like the

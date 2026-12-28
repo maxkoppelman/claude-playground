@@ -34,7 +34,7 @@ body.x-drag-on,body.x-drag-on *{cursor:grabbing!important;user-select:none!impor
 #hPrev.x-diff .dl.rm>span:last-child{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--err) 70%,transparent)}
 #hPrev.x-diff del,#hPrev.x-diff ins{text-decoration:none;border-radius:2px}
 #hPrev.x-diff del{background:var(--x-rmhi);text-decoration:line-through;text-decoration-color:var(--err)}
-#hPrev.x-diff ins{background:var(--x-addhi)}
+#hPrev.x-diff ins{background:var(--x-addhi);text-decoration:underline;text-decoration-color:var(--x-add)}
 #hPrev.x-diff .gap{display:block;color:var(--mute);font-style:italic;padding:4px 12px 4px 2.2em;border-block:1px dashed var(--rule);margin:2px 0;font-family:var(--ui);font-size:12.5px}
 .x-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (forced-colors:active){#hPrev.x-diff del,#hPrev.x-diff ins{border:1px solid CanvasText}.x-drop{border-top-color:Highlight}}

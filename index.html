@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <link rel="stylesheet" href="css/page.css?v=8ec61560">
-<link rel="stylesheet" href="css/forms.css?v=3455b643">
+<link rel="stylesheet" href="css/forms.css?v=ad10d743">
 <style>
 :root{color-scheme:light dark;
 --desk:light-dark(#1D3547,#12324A);
@@ -25,6 +25,8 @@
 --mute:light-dark(#4F6073,#9AACBC);
 --rule:light-dark(#DFE4E9,#2A3D4F);
 --line:light-dark(#B9C3CD,#4A5E70);
+/* text fields and selects: an edge of at least 3:1 against the pane and soft backgrounds (WCAG 1.4.11) */
+--field:light-dark(#7A8A9A,#6A7F92);
 --focus:light-dark(#1C6FAE,#7CC3EE);
 --soft:light-dark(#F1F4F7,#16242F);
 --pencil:#4FA8E0;
@@ -67,18 +69,18 @@ header.top{display:flex;align-items:center;gap:8px;min-height:56px;padding:8px m
 .seg{display:inline-flex;border:1px solid var(--rule);border-radius:9px;padding:2px;gap:2px;background:var(--soft);flex:none}
 .seg button{border:0;background:none;padding:0 11px;border-radius:7px;font-size:13.5px;color:var(--mute);min-height:calc(var(--tap) - 6px);display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .seg button:hover{color:var(--ink)}
-.seg button[aria-pressed=true]{background:var(--seg-on);color:var(--ink);box-shadow:0 1px 2px rgba(15,30,45,.14),0 0 0 1px color-mix(in srgb,var(--rule) 70%,transparent)}
+.seg button:is([aria-pressed=true],[aria-checked=true]){background:var(--seg-on);color:var(--ink);box-shadow:0 1px 2px rgba(15,30,45,.14),0 0 0 1px var(--field)}
 .tb{border:1px solid var(--line);background:var(--pane);border-radius:9px;padding:0 13px;min-height:var(--tap);font-size:13.5px;font-weight:500;white-space:nowrap;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background-color .12s,border-color .12s}
 .tb:hover{background:var(--soft)}
 .tb.pri{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
 .tb.pri:hover{background:var(--pri2);border-color:var(--pri2)}
 .tb:disabled,.tb:disabled:hover{opacity:.45;background:var(--pane);color:var(--mute);border-color:var(--line)}
 .tb.pri:disabled,.tb.pri:disabled:hover{background:var(--soft);color:var(--mute);border-color:var(--rule);opacity:1}
-.tb[aria-pressed=true]{background:var(--sel);border-color:color-mix(in srgb,var(--focus) 45%,var(--rule))}
+.tb[aria-pressed=true]{background:var(--sel);border-color:var(--focus)}
 .tb.danger,.tb .danger{color:var(--err)}
 #askYes.danger{background:var(--err);border-color:var(--err);color:var(--on-err)}
 #askYes.danger:hover{background:color-mix(in srgb,var(--err) 88%,var(--ink))}
-.askin{width:100%;height:44px;border:1px solid var(--line);border-radius:9px;padding:0 12px;font-size:16px;background:var(--pane)}
+.askin{width:100%;height:44px;border:1px solid var(--field);border-radius:9px;padding:0 12px;font-size:16px;background:var(--pane)}
 .askin:focus{outline:2px solid var(--focus);outline-offset:-1px;border-color:transparent}
 .tb kbd{font:500 11.5px var(--mono);color:var(--mute);margin-left:2px;padding:1px 5px;border:1px solid var(--rule);border-radius:5px;background:var(--soft)}
 .tb.pri kbd{color:inherit;opacity:.7}
@@ -138,7 +140,7 @@ main.rail #rail{display:block}
 .pop{position:absolute;z-index:20;background:var(--pane);border:1px solid var(--rule);border-radius:10px;box-shadow:var(--shadow);min-width:min(280px,calc(100% - 24px));max-width:min(380px,calc(100% - 24px));max-height:300px;overflow:auto;padding:4px;display:none;font-family:var(--ui);overscroll-behavior:contain}
 .pop.show{display:block}
 .pop .it{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;min-height:38px}
-.pop .it.on{background:var(--sel)}
+.pop .it.on{background:var(--sel);box-shadow:inset 3px 0 0 var(--focus)}
 .pop .it:hover{background:var(--soft)}.pop .it.on:hover{background:var(--sel)}
 .pop .lb small{display:block;font-size:12.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
 .pop .hd2 .kh{float:right;color:var(--mute);font-size:11.5px}
@@ -186,7 +188,7 @@ footer.st span{font-variant-numeric:tabular-nums}
 #pal input::placeholder{color:var(--mute);opacity:1}
 #pal .list{overflow:auto;padding:6px;overscroll-behavior:contain}
 #pal .it{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:14.5px;min-height:40px}
-#pal .it:hover{background:var(--soft)}#pal .it.on{background:var(--sel)}
+#pal .it:hover{background:var(--soft)}#pal .it.on{background:var(--sel);box-shadow:inset 3px 0 0 var(--focus)}
 #pal .it span:last-child{color:var(--mute);font-size:13px;flex:none;white-space:nowrap}
 #pal .it .sc{font:12px var(--mono);color:var(--mute);margin-left:auto;padding-left:12px}
 #pal .empty{font-size:14px}
@@ -196,6 +198,7 @@ footer.st span{font-variant-numeric:tabular-nums}
 .guide td code{font:12.5px/1.5 var(--mono);white-space:pre-wrap;color:var(--ink)}
 .guide td:first-child{font-weight:500;width:22%}
 .scroll{overflow-x:auto;margin:0 -4px;padding:0 4px}
+.sheet .body:focus-visible,.out:focus-visible{outline-offset:-2px}
 .scroll .guide{min-width:560px}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 18px;margin:4px 0 18px;font-size:13.5px}
 .keys>div{display:flex;align-items:baseline;gap:8px}
@@ -238,7 +241,7 @@ button.mark:hover{background:var(--soft)}
 .libhead h1{font-size:17px;font-weight:600;margin:0 0 0 4px;white-space:nowrap}
 .search{position:relative;flex:0 1 auto;display:block}
 .search::before{content:"";position:absolute;left:11px;top:50%;width:16px;height:16px;margin-top:-8px;background:var(--mute);pointer-events:none;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 5 5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 5 5'/%3E%3C/svg%3E") center/contain no-repeat}
-.search input{height:var(--tap);border:1px solid var(--rule);border-radius:9px;padding:0 12px 0 34px;width:min(280px,32vw);background:var(--soft);font-size:15px}
+.search input{height:var(--tap);border:1px solid var(--field);border-radius:9px;padding:0 12px 0 34px;width:min(280px,32vw);background:var(--soft);font-size:15px}
 .search input::placeholder{color:var(--mute);opacity:1}
 .search input:focus{outline:2px solid var(--focus);outline-offset:-1px;border-color:transparent;background:var(--pane)}
 .tb.wide{width:100%;justify-content:flex-start}
@@ -279,7 +282,7 @@ button.mark:hover{background:var(--soft)}
 .docshead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;min-height:var(--tap)}
 .docshead h2{margin:0}
 .lmain .seg{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}
-.lmain .seg button{color:#C9D7E2}.lmain .seg button:hover{color:#fff}.lmain .seg button[aria-pressed=true]{background:#fff;color:#152331;box-shadow:none}
+.lmain .seg button{color:#C9D7E2}.lmain .seg button:hover{color:#fff}.lmain .seg button:is([aria-pressed=true],[aria-checked=true]){background:#fff;color:#152331;box-shadow:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:30px 22px}
 .grid>.lempty,.grid>div:not(.dcard){grid-column:1/-1}
 .dcard{position:relative;min-width:0}
@@ -345,19 +348,19 @@ button.mark:hover{background:var(--soft)}
 /* ── editor column ── */
 #editp{display:flex;flex-direction:column}
 .edw{position:relative;flex:1 1 auto;min-height:0}
-.tools{display:flex;align-items:center;gap:2px;padding:5px 10px;border-bottom:1px solid var(--rule);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:none;overscroll-behavior-x:contain;
+.tools{display:flex;align-items:center;gap:2px;padding:5px 10px;border-bottom:1px solid var(--rule);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:none;overscroll-behavior-x:contain;scroll-padding-inline:28px;
  background:linear-gradient(to right,var(--pane) 40%,transparent) left/28px 100% no-repeat local,linear-gradient(to left,var(--pane) 40%,transparent) right/28px 100% no-repeat local,linear-gradient(to right,color-mix(in srgb,var(--ink) 24%,transparent),transparent) left/18px 100% no-repeat scroll,linear-gradient(to left,color-mix(in srgb,var(--ink) 24%,transparent),transparent) right/18px 100% no-repeat scroll,var(--pane)}
 .tools::-webkit-scrollbar{display:none}
 .tools button,.tools select{border:0;background:none;min-width:var(--tap);height:var(--tap);padding:0 8px;border-radius:7px;font-size:14px;color:var(--ink);flex:none;white-space:nowrap}
 .tools button:hover,.tools select:hover{background:var(--soft)}
 .tools button:focus-visible,.tools select:focus-visible{outline-offset:-2px}
-.tools select{border:1px solid var(--rule);padding:0 6px;font-size:13.5px;margin-right:4px;background:var(--pane)}
+.tools select{border:1px solid var(--field);padding:0 6px;font-size:13.5px;margin-right:4px;background:var(--pane)}
 .tools .sep{width:1px;height:20px;background:var(--rule);margin:0 5px;flex:none}
 .tools .b{font-weight:700}.tools .i{font-style:italic;font-family:Georgia,serif}.tools .m{font-family:KaTeX_Main,Georgia,serif;font-style:italic}
 
 /* find bar: one row when the editor is wide, two tidy rows when it is narrow */
 .find{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid var(--rule);background:var(--soft);flex:none}
-.find input:not([type=checkbox]){height:var(--tap);border:1px solid var(--line);border-radius:7px;padding:0 10px;background:var(--pane);font-size:14px;flex:1 1 200px;max-width:260px;min-width:0}
+.find input:not([type=checkbox]){height:var(--tap);border:1px solid var(--field);border-radius:7px;padding:0 10px;background:var(--pane);font-size:14px;flex:1 1 200px;max-width:260px;min-width:0}
 .find input:not([type=checkbox]):focus{outline:2px solid var(--focus);outline-offset:-1px;border-color:transparent}
 .find input::placeholder{color:var(--mute);opacity:1}
 .fb{border:1px solid var(--line);background:var(--pane);height:var(--tap);min-width:var(--tap);border-radius:7px;font-size:14px;flex:none}
@@ -368,7 +371,7 @@ button.mark:hover{background:var(--soft)}
 .fo{position:relative;font:12.5px var(--mono);color:var(--mute);display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;height:var(--tap);min-width:var(--tap);border:1px solid transparent;border-radius:7px;cursor:pointer;flex:none;user-select:none}
 .fo:hover{background:var(--pane);color:var(--ink)}
 .fo input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.fo:has(input:checked){background:var(--sel);color:var(--ink);border-color:color-mix(in srgb,var(--focus) 40%,var(--rule))}
+.fo:has(input:checked){background:var(--sel);color:var(--ink);border-color:var(--focus)}
 .fo:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:1px}
 .fc{font-size:13px;color:var(--mute);min-width:0;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;padding:0 2px}
 .fc:empty{display:none}
@@ -450,7 +453,7 @@ button.mark:hover{background:var(--soft)}
  .titlein{width:auto;flex:1 1 auto;min-width:4ch}
  .savest:not(.bad){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  body[data-mode=lib] .search{flex:1 1 auto}.search input{width:100%}
- .libhead{display:none}
+ .libhead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  /* library: side nav turns into a strip of filters */
  #lib{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
  .lside{flex-direction:row;align-items:center;gap:6px;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--rule);padding:8px max(10px,env(safe-area-inset-left,0px));scrollbar-width:none;overscroll-behavior-x:contain;
@@ -475,7 +478,7 @@ button.mark:hover{background:var(--soft)}
  /* side by side does not fit: a split view left over from a wider window shows as Write */
  main[data-view=split]{grid-template-columns:var(--railw,0px) minmax(0,1fr) 0}
  main[data-view=split] #proofp{display:none}
- .seg.vw:has(#vSplit[aria-pressed=true]) #vWrite{background:var(--seg-on);color:var(--ink);box-shadow:0 1px 2px rgba(15,30,45,.14),0 0 0 1px color-mix(in srgb,var(--rule) 70%,transparent)}
+ .seg.vw:has(#vSplit[aria-pressed=true]) #vWrite{background:var(--seg-on);color:var(--ink);box-shadow:0 1px 2px rgba(15,30,45,.14),0 0 0 1px var(--field)}
  /* sheets rise from the bottom edge on phones */
  .scrim{align-items:flex-end;padding:12px 0 0}
  #palS{align-items:flex-start;padding:10px 8px 8px}
@@ -550,7 +553,7 @@ button.mark:hover{background:var(--soft)}
   <claude-share></claude-share>
 </header>
 
-<section id="lib" aria-label="Your documents">
+<main id="lib" aria-label="Your documents">
   <nav class="lside" aria-label="Library">
     <button class="lnk on" data-f="all"><span>Everything</span><span class="c" id="cAll"></span></button>
     <button class="lnk" data-f="pinned"><span>Pinned</span><span class="c" id="cPin"></span></button>
@@ -579,9 +582,10 @@ button.mark:hover{background:var(--soft)}
     <section class="docs" aria-labelledby="docsH">
       <div class="docshead"><h2 id="docsH">Everything</h2><div class="seg" role="group" aria-label="Sort"><button id="sortRecent" aria-pressed="true">Recent</button><button id="sortTitle" aria-pressed="false">A–Z</button></div></div>
       <div class="grid" id="docGrid"></div>
+      <p class="vh" id="libStat" role="status"></p>
     </section>
   </div>
-</section>
+</main>
 
 <main id="work" data-view="split">
   <nav id="rail" aria-label="Outline">
@@ -603,9 +607,9 @@ button.mark:hover{background:var(--soft)}
       <button class="fb" id="fClose" aria-label="Close find">×</button>
     </div>
     <div class="edw" id="edw">
-      <pre id="hl" class="src" aria-hidden="true"></pre>
-      <div id="mirror" class="src mirror" aria-hidden="true"></div>
-      <textarea id="ta" class="src" spellcheck="true" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Document source" aria-autocomplete="list" aria-controls="pop" aria-expanded="false"></textarea>
+      <pre id="hl" class="src" aria-hidden="true" tabindex="-1"></pre>
+      <div id="mirror" class="src mirror" aria-hidden="true" tabindex="-1"></div>
+      <textarea id="ta" class="src" spellcheck="true" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Document source" aria-autocomplete="list" aria-controls="pop"></textarea>
       <div class="pop" id="pop" role="listbox" aria-label="Suggestions"></div>
       <div class="slip" id="slip" aria-hidden="true"></div>
     </div>
@@ -633,7 +637,7 @@ button.mark:hover{background:var(--soft)}
 
 <div class="scrim" id="palS"><div class="sheet" id="pal" role="dialog" aria-label="Commands"><input id="palIn" placeholder="Find a command, block or heading" autocomplete="off" role="combobox" aria-controls="palList" aria-expanded="true"><div class="list" id="palList" role="listbox"></div></div></div>
 
-<div class="scrim" id="guideS"><div class="sheet wide" role="dialog" aria-labelledby="gT"><header><h2 id="gT">Syntax help</h2><button class="x" data-close aria-label="Close">×</button></header><div class="body">
+<div class="scrim" id="guideS"><div class="sheet wide" role="dialog" aria-labelledby="gT"><header><h2 id="gT">Syntax help</h2><button class="x" data-close aria-label="Close">×</button></header><div class="body" tabindex="0" role="region" aria-labelledby="gT">
 <div class="keys" id="keyList"></div>
 <div class="scroll"><table class="guide"><thead><tr><th>To get</th><th>Write</th><th>Or, in LaTeX</th></tr></thead><tbody id="guideRows"></tbody></table></div>
 </div></div></div>
@@ -650,13 +654,13 @@ button.mark:hover{background:var(--soft)}
   <div class="expstate" id="expState" role="status"></div>
   <details class="copybox" id="copyBox"><summary>Copy as text instead</summary>
     <div class="seg" role="group" aria-label="Text format" id="copyFmts"><button data-cf="tex" aria-pressed="true">LaTeX</button><button data-cf="md" aria-pressed="false">Markdown</button><button data-cf="src" aria-pressed="false">Galley source</button><button data-cf="txt" aria-pressed="false">Plain text</button></div>
-    <pre class="out" id="expOut"></pre>
+    <pre class="out" id="expOut" tabindex="0" aria-label="Text to copy"></pre>
     <div class="row"><button class="tb pri" id="expCopy">Copy</button><span id="expMsg" class="mutetext"></span></div>
   </details>
 </div></div></div>
 
 <div class="scrim" id="histS"><div class="sheet wide" role="dialog" aria-labelledby="hT"><header><h2 id="hT">History</h2><button class="tb" id="snapBtn"><span class="lg">Save a version now</span><span class="sm">Save version</span></button><button class="x" data-close aria-label="Close">×</button></header>
-<div class="hist"><div class="hlist" id="hList" role="listbox" aria-label="Versions"></div><div class="hprev"><pre class="out" id="hPrev"></pre><div class="row"><button class="tb pri" id="hRestore" disabled>Restore this version</button><span id="hNote" class="mutetext"></span></div></div></div>
+<div class="hist"><div class="hlist" id="hList" role="listbox" aria-label="Versions"></div><div class="hprev"><pre class="out" id="hPrev" tabindex="0" aria-label="Version text"></pre><div class="row"><button class="tb pri" id="hRestore" disabled>Restore this version</button><span id="hNote" class="mutetext"></span></div></div></div>
 </div></div>
 
 <div class="scrim" id="askS"><div class="sheet small" role="alertdialog" aria-labelledby="askT" aria-describedby="askB"><header><h2 id="askT"></h2></header><div class="body"><p id="askB"></p><div class="row end"><button class="tb" id="askNo">Cancel</button><button class="tb pri" id="askYes"></button></div></div></div></div>
@@ -676,17 +680,17 @@ button.mark:hover{background:var(--soft)}
 <script src="js/forms.js?v=77514aaf"></script>
 <script src="js/import.js?v=663e50fa"></script>
 <script src="js/export.js?v=b685b38e"></script>
-<script src="js/app.js?v=3172217c"></script>
+<script src="js/app.js?v=f449cb68"></script>
 <script src="js/x/prefs.js?v=89c856c7"></script>
 <script src="js/x/stats.js?v=51f8b073"></script>
-<script src="js/x/insert.js?v=2fe9b60b"></script>
-<script src="js/x/editing.js?v=f59b44be"></script>
-<script src="js/x/lang.js?v=18750480"></script>
+<script src="js/x/insert.js?v=404305d9"></script>
+<script src="js/x/editing.js?v=7e00d8e5"></script>
+<script src="js/x/lang.js?v=6874ec56"></script>
 <script src="js/x/exporters.js?v=4137839c"></script>
 <script src="js/x/importers.js?v=e2a5b321"></script>
-<script src="js/x/mytemplates.js?v=57d74952"></script>
+<script src="js/x/mytemplates.js?v=0e2e4549"></script>
 <script src="js/x/citedata.js?v=0a10be12"></script>
-<script src="js/x/cite.js?v=b45b11b7"></script>
+<script src="js/x/cite.js?v=aecf60dc"></script>
 <script src="js/x/pwa.js?v=ecfad794"></script>
 </body>
 </html>

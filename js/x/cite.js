@@ -321,7 +321,8 @@ const STYLE = `
 .xc{height:min(84vh,84dvh,760px)}
 .xc header{flex-wrap:wrap;row-gap:6px}
 .xc-style{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);flex:none}
-.xc-style select{font-size:13.5px;border:1px solid var(--line);border-radius:8px;background:var(--pane);color:var(--ink);min-height:calc(var(--tap) - 4px);padding:0 6px;max-width:190px}
+.xc-style select{font-size:13.5px;border:1px solid var(--field);border-radius:8px;background:var(--pane);color:var(--ink);min-height:calc(var(--tap) - 4px);padding:0 6px;max-width:190px}
+@media (pointer:coarse){.xc-style select,.xc-set select{min-height:44px}}
 .xc-tabs{display:flex;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--rule);flex:none;overflow-x:auto}
 .xc-tabs [role=tab]{border:0;background:none;padding:8px 12px 10px;font-size:14px;font-weight:500;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px;min-height:var(--tap);white-space:nowrap}
 .xc-tabs [role=tab]:hover{color:var(--ink)}
@@ -368,7 +369,7 @@ const STYLE = `
 .xc-ta:focus{outline:2px solid var(--focus);outline-offset:-1px;border-color:transparent}
 .xc-set{grid-template-columns:130px minmax(0,1fr);gap:10px 14px}
 .xc-set>label,.xc-set>.lab{font-size:14px;color:var(--mute)}
-.xc-set select{min-height:40px;border:1px solid var(--line);border-radius:9px;background:var(--pane);padding:0 8px;font-size:15px;justify-self:start;max-width:100%}
+.xc-set select{min-height:40px;border:1px solid var(--field);border-radius:9px;background:var(--pane);padding:0 8px;font-size:15px;justify-self:start;max-width:100%}
 .xc-set .askin{height:40px;font-size:15px}
 .xc-set .xc-hint2{grid-column:2;margin:-4px 0 0;font-size:12.5px;color:var(--mute)}
 .xc-ppl{display:grid;gap:6px}
