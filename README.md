@@ -57,3 +57,7 @@ Paint congressional districts on a real precinct map, and your browser draws tho
 - **Data:** MGGG-States precinct shapefiles with 2008–2016 election returns, preprocessed by `ensemble/tools/build_state.py`. See `ensemble/tools/README.md` to add a state.
 
 The random maps keep districts contiguous and within population tolerance, and nothing else: they don't model the Voting Rights Act, county or city splits, compactness rules or incumbency.
+
+## Galley — typeset documents (`galley/`)
+
+A document editor that sets Markdown and LaTeX as LaTeX-quality pages while you type, with a library of documents, templates, citations, version history, export to PDF, Word, LaTeX and more, and PDF form filling. It works offline once installed. See `galley/README.md`.
