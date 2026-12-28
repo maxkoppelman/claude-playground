@@ -97,7 +97,7 @@ export function createScene(stage, opts = {}) {
     rayLit: new THREE.LineBasicMaterial({ color: 0xf3b04b, fog: false }),
     rayShade: new THREE.LineDashedMaterial({ color: 0x7a80c4, dashSize: 1.2, gapSize: 1.2, fog: false }),
     spotA: new THREE.MeshBasicMaterial({ color: 0x3d4373 }),
-    spotB: new THREE.MeshBasicMaterial({ color: 0x2f837e }),
+    spotB: new THREE.MeshBasicMaterial({ color: 0x2b7b76 }),
   };
 
   const skyMat = new THREE.ShaderMaterial({
@@ -323,7 +323,7 @@ export function createScene(stage, opts = {}) {
       const ringM = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.9, 40), mat);
       ringM.position.copy(disc.position); ringM.quaternion.copy(disc.quaternion);
       const stemEnd = p.clone().addScaledVector(nrm, 4.5).add(new THREE.Vector3(0, s.normal ? 2 : 3, 0));
-      const stem = new THREE.Line(new THREE.BufferGeometry().setFromPoints([disc.position, stemEnd]), new THREE.LineBasicMaterial({ color: key === 'A' ? 0x3d4373 : 0x2f837e }));
+      const stem = new THREE.Line(new THREE.BufferGeometry().setFromPoints([disc.position, stemEnd]), new THREE.LineBasicMaterial({ color: key === 'A' ? 0x3d4373 : 0x2b7b76 }));
       spotsG.add(disc, ringM, stem);
       addLabel(stemEnd, key, 'mk mk' + key);
       const r = rays && rays[key];
@@ -411,7 +411,7 @@ export function createScene(stage, opts = {}) {
   }
   controls.addEventListener('start', () => { glide = null; });
   function view(name) {
-    const R = radius * 1.25, t = controls.target.clone();
+    const R = radius * 1.25, t = (glide ? glide.t1 : controls.target).clone();
     const preset = { south: [0, 0.55, 1], north: [0, 0.55, -1], top: [0, 1, 0.02], sun: null }[name];
     let pos;
     if (name === 'sun') {
@@ -480,7 +480,7 @@ export function createScene(stage, opts = {}) {
       g.font = `600 ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'bottom';
       g.fillStyle = l.cls === 'hour' ? '#7a4a00' : '#3d4373';
       if (l.cls.startsWith('mk')) {
-        g.fillStyle = l.cls === 'mk mkB' ? '#2f837e' : '#3d4373';
+        g.fillStyle = l.cls === 'mk mkB' ? '#2b7b76' : '#3d4373';
         g.beginPath(); g.arc(l.sx * k, l.sy * k - 12 * k, 11 * k, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(l.text, l.sx * k, l.sy * k - 12 * k);
       } else g.fillText(l.text, l.sx * k, l.sy * k - 3 * k);

@@ -44,10 +44,14 @@ const clock = t => formatClock(t, S.place.tz).replace(/\s?([AP])\.?M\.?/i, (m, x
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const round1 = x => Math.round(x * 10) / 10;
 // Friendlier figures for sentences: durations and clock times to the nearest 5 minutes.
-const dur = m => m > 0 && m < 5 ? 'a few minutes' : formatDuration(Math.round(m / 5) * 5);
+const round5 = m => Math.round(m / 5) * 5;
+const dur = m => m > 0 && m < 5 ? 'a few minutes' : formatDuration(round5(m));
 const clock5 = t => clock(Math.round(t / 300000) * 300000);
 // "Eastern Time" rather than "America/New_York", where the browser knows the name.
 function zoneName(tz) {
+  // Estimated zones are Etc/GMT±N, whose sign is inverted: Etc/GMT+5 is five hours behind GMT.
+  const etc = /^Etc\/GMT(?:([+-])(\d+))?$/.exec(tz);
+  if (etc) return etc[1] ? `GMT${etc[1] === '+' ? '−' : '+'}${etc[2]}` : 'GMT';
   try {
     const n = new Intl.DateTimeFormat(undefined, { timeZone: tz, timeZoneName: 'longGeneric' }).formatToParts(Date.now()).find(p => p.type === 'timeZoneName');
     if (n && !/^GMT|^UTC/.test(n.value)) return n.value;
@@ -103,11 +107,12 @@ async function openPlace(p, { spots, date, time, fromUrl } = {}) {
     const zp = S.place.tz && validZone(S.place.tz) ? Promise.resolve(S.place.tz) : lookupZone(p.lat, p.lon);
     const [raw, tz] = await Promise.all([p.sample ? Promise.resolve(p.sample) : loadArea(p.lat, p.lon, S.radius), zp]);
     if (tz) { S.place.tz = tz; S.place.tzNote = null; }
-    else { S.place.tz = zoneFromLongitude(p.lon); S.place.tzNote = 'We couldn’t look up the local time zone, so times may be an hour off. Connect to the internet once to fix this.'; }
+    else { S.place.tz = zoneFromLongitude(p.lon); S.place.tzNote = 'We couldn’t look up the local time zone, so times are a rough guess and could be off by an hour or more. Connect to the internet once to fix this.'; }
     const radius = p.sample ? p.sample.radius : S.radius;
     S.area = parseOverpass(raw, p.lat, p.lon, radius);
     S.areaMeta = { fetchedAt: raw.fetchedAt || raw.osm_base || (raw.osm3s && raw.osm3s.timestamp_osm_base), sample: !!p.sample };
     await loadEdits();
+    if (p.unnamed) await nameFromStreet(p.unnamed);
     let nightNow = false;
     if (!S.date) {
       const now = zonedParts(Date.now(), S.place.tz);
@@ -140,6 +145,17 @@ async function openPlace(p, { spots, date, time, fromUrl } = {}) {
     $('placeMeta').textContent = '';
     busy(e.message || 'We couldn’t load this place. Try again in a moment.', 'err');
   }
+}
+
+// Pins and device locations have no address: name them after the nearest named street, so saved places differ.
+async function nameFromStreet(prefix) {
+  let best = null, bd = Infinity;
+  for (const r of S.area.roads || []) if (r.name) for (const [e, n] of r.pts) { const d = Math.hypot(e, n); if (d < bd) { bd = d; best = r.name; } }
+  if (!best) return;
+  S.place.name = `${prefix} near ${best}`;
+  $('placeName').textContent = S.place.name;
+  const rec = (await store.getAll('areas')).find(a => a.key === store.areaKey(S.place.lat, S.place.lon, S.radius));
+  if (rec && rec.name !== S.place.name) { await store.put('areas', { ...rec, name: S.place.name }); renderSaved(); }
 }
 
 async function loadArea(lat, lon, radius, force = false) {
@@ -286,10 +302,10 @@ function daySentence(k, both) {
     const by = blockerPhrase(day, s);
     return `On ${date}, ${who} doesn’t get any sun.${by ? ` ${cap(by)} is in the way for most of the day.` : ''}`;
   }
-  const span = day.intervals.length === 1 ? `from ${clock5(day.first)} to ${clock5(day.last)}` : `on and off between ${clock5(day.first)} and ${clock5(day.last)}`;
+  const span = clock5(day.first) === clock5(day.last) ? `around ${clock5(day.first)}` : day.intervals.length === 1 ? `from ${clock5(day.first)} to ${clock5(day.last)}` : `on and off between ${clock5(day.first)} and ${clock5(day.last)}`;
   let s1 = `On ${date}, ${who} gets ${dur(day.lit)} of sun, ${span}.`;
   const lost = day.possible - day.lit;
-  if (lost >= 30) { const by = blockerPhrase(day, s); if (by) s1 += ` ${cap(by)} blocks ${dur(lost >= day.mainBlockerMinutes ? day.mainBlockerMinutes : lost)} of it.`; }
+  if (lost >= 30) { const by = blockerPhrase(day, s); const gap = round5(day.possible) - round5(day.lit); if (by && gap > 0) s1 += ` ${cap(by)} blocks ${formatDuration(Math.min(gap, round5(Math.min(lost, day.mainBlockerMinutes))))} of it.`; }
   return s1;
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -304,10 +320,10 @@ function renderAnswer() {
   if (both) {
     const a = S.day.A, b = S.day.B, date = fmtDate(S.date);
     const amt = m => m ? `${dur(m)} of sun` : 'no sun';
-    const diff = Math.abs(a.lit - b.lit);
+    const ra = round5(a.lit), rb = round5(b.lit), diff = Math.abs(ra - rb);
     let t;
-    if (diff < 5) t = `On ${date}, spots A and B get about the same: ${amt(Math.max(a.lit, b.lit))}.`;
-    else t = `On ${date}, spot A gets ${amt(a.lit)} and spot B gets ${b.lit ? dur(b.lit) : 'none'}, so ${a.lit > b.lit ? 'A' : 'B'} gets ${dur(diff)} more.`;
+    if (diff === 0 && (a.lit > 0) === (b.lit > 0)) t = `On ${date}, spots A and B both get ${amt(a.lit)}.`;
+    else t = `On ${date}, spot A gets ${amt(a.lit)} and spot B gets ${b.lit ? dur(b.lit) : 'none'}, so ${ra > rb || (ra === rb && a.lit > b.lit) ? 'A' : 'B'} gets ${diff ? formatDuration(diff) : 'a little'} more.`;
     el.textContent = t;
   } else el.textContent = daySentence(S.spots.A ? 'A' : 'B', false);
   if (el.textContent !== prev && !reduceMotion) { el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh'); }
@@ -323,6 +339,14 @@ function renderAnswer() {
   const tm = S.times;
   $('sunMeta').textContent = tm.alwaysUp ? 'The sun doesn’t set on this day.' : tm.alwaysDown ? 'The sun stays below the horizon all day.' :
     `Sunrise is at ${clock(tm.rise)} and sunset at ${clock(tm.set)}. At midday the sun is ${noonWords(tm.noonAltitude)}.`;
+}
+
+function placedHint(k, s) {
+  if (s.kind === 'ground') return `Spot ${k} is now on the ground.`;
+  const on = s.on ? nameOf(findBuilding(s.on)) : null;
+  if (s.kind === 'roof') return `Spot ${k} is now on the roof${on ? ` of ${on}` : ''}, ${round1(s.h)} m up.`;
+  const d = lowerFirst(spotDescription(s));
+  return `Spot ${k} is now on ${/^[aeiou]/.test(d) ? 'an' : 'a'} ${d}, ${round1(s.h)} m up.`;
 }
 
 function spotDescription(s) {
@@ -408,7 +432,7 @@ function updateTime() {
 function describeScene(t, pos, rays) {
   const n = S.area.buildings.length, tall = buildings().slice().sort((a, b) => b.height - a.height)[0];
   const parts = [`${S.place.name}. ${n} buildings nearby${tall ? `; the tallest is ${nameOf(tall) || 'an unnamed building'}, about ${Math.round(tall.height)} metres tall` : ''}.`];
-  if (S.boxes.length) parts.push(`You added ${S.boxes.length} shape${S.boxes.length > 1 ? 's' : ''} of your own.`);
+  if (S.boxes.length) { const tr = S.boxes.filter(b => b.kind === 'tree').length, bl = S.boxes.length - tr; parts.push(`You added ${[bl ? `${bl} building${bl > 1 ? 's' : ''}` : '', tr ? `${tr} tree${tr > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ')}.`); }
   parts.push(`${fmtDate(S.date)}, ${clock(t)}: ` + (pos.altitude > 0 ? `the sun is ${sunWords(pos.altitude, pos.azimuth)}, so shadows fall toward the ${compass(pos.azimuth + 180)} and are about ${shadowRatio(pos.altitude)} times as long as the buildings are tall.` : 'the sun is down.'));
   for (const k of ['A', 'B']) {
     const s = S.spots[k]; if (!s) continue;
@@ -455,7 +479,8 @@ function drawRibbon() {
   });
   // hour ticks
   const ticks = $('ticks'); ticks.innerHTML = '';
-  for (let hh = 0; hh <= 24; hh += 3) {
+  const every = w < 460 ? 6 : 3; // fewer labels on a narrow bar, so they never run together
+  for (let hh = 0; hh <= 24; hh += every) {
     if (hh === 0 || hh === 24) continue;
     const t = zonedToUTC(S.date.y, S.date.m, S.date.d, hh, 0, S.place.tz);
     const sp = document.createElement('span'); sp.style.left = (X(t) / w * 100) + '%'; sp.textContent = clock(t).replace(':00', '');
@@ -492,7 +517,7 @@ function onPick(hit) {
     S.spots[S.mode] = spot;
     const k = S.mode;
     recompute(); writeUrl();
-    hint(spot.kind === 'ground' ? `Spot ${k} is now on the ground.` : `Spot ${k} is now on ${spot.kind === 'roof' ? 'the roof' : 'a ' + lowerFirst(spotDescription(spot))}${spot.kind === 'roof' && spotDescription(spot).startsWith('Roof on') ? spotDescription(spot).slice(4) : ''}, ${round1(spot.h)} m up.`);
+    hint(placedHint(k, spot));
     return;
   }
   if (S.mode === 'select') { select(hit.kind === 'ground' ? null : hit.id); return; }
@@ -552,7 +577,7 @@ function renderEditor() {
   }
   $('editTitle').textContent = o.name || 'Unnamed building';
   const src = o.edited ? `You set this height. The map ${o.source === 'estimate' ? 'doesn’t list one; our estimate was' : 'says'} ${round1(o.osmHeight)} m.`
-    : o.source === 'tag' ? 'Height from OpenStreetMap.' : o.source === 'levels' ? `Estimated from its ${o.detail.replace(/levels?/, w => w === 'levels' ? 'floors' : 'floor')}.` : `The map doesn’t list a height or floor count, so this is the ${o.detail}. Change it if you know better.`;
+    : o.source === 'tag' ? 'Height from OpenStreetMap.' : o.source === 'levels' ? `Estimated from its ${o.detail.replace(/levels?/, w => w === 'levels' ? 'floors' : 'floor')}.` : `The map doesn’t list a height or floor count, so this is the ${o.detail.replace(/\ba ([aeiou])/i, 'an $1')}. Change it if you know better.`;
   $('editSource').textContent = src;
   f.innerHTML = `<label class="full">Height (m)<input type="number" id="hgt" min="1" max="900" step="0.5" value="${round1(o.height)}"></label>
     <div class="acts">${o.edited ? '<button class="btn" type="button" data-reset>Undo my change</button>' : ''}<a class="btn" href="https://www.openstreetmap.org/${o.osm}" target="_blank" rel="noopener">Open in OpenStreetMap</a></div>`;
@@ -614,7 +639,7 @@ async function readUrl() {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
   const r = parseInt(q.get('r'), 10); if ([150, 200, 275, 350].includes(r)) { S.radius = r; $('radius').value = r; }
   if (date) S.date = date;
-  await openPlace({ name: q.get('place') || 'Dropped pin', lat, lon, tz: q.get('tz') }, { spots, date, fromUrl: true });
+  await openPlace({ name: q.get('place') || 'Dropped pin', unnamed: q.get('place') ? null : 'Pin', lat, lon, tz: q.get('tz') }, { spots, date, fromUrl: true });
   if (time && /^\d{1,2}:\d{2}$/.test(time) && S.dayStart) { S.minutes = clockToMinutes(time); updateTime(); drawRibbon(); }
   return true;
 }
@@ -664,7 +689,7 @@ function hideResults() { $('results').hidden = true; }
 
 $('locBtn').onclick = async () => {
   busy('Finding your location…');
-  try { const p = await deviceLocation(); busy(null); openPlace({ name: 'Your location', lat: p.lat, lon: p.lon }); }
+  try { const p = await deviceLocation(); busy(null); openPlace({ name: 'Your location', unnamed: 'Your location', lat: p.lat, lon: p.lon }); }
   catch (e) { busy(e.message, 'err'); }
 };
 
@@ -679,7 +704,7 @@ $('pinBtn').onclick = () => {
 };
 $('zin').onclick = () => pm.zoomIn(); $('zout').onclick = () => pm.zoomOut();
 $('pinDlg').addEventListener('close', () => {
-  if ($('pinDlg').returnValue === 'ok' && pm.pin) openPlace({ name: 'Dropped pin', lat: pm.pin.lat, lon: pm.pin.lon });
+  if ($('pinDlg').returnValue === 'ok' && pm.pin) openPlace({ name: 'Dropped pin', unnamed: 'Pin', lat: pm.pin.lat, lon: pm.pin.lon });
 });
 
 $('exampleBtn').onclick = () => openExample();
@@ -799,7 +824,7 @@ $('saveGrid').onclick = () => {
     subtitle: `How much of each hour gets sun on the 21st of every month, on a clear day. Times in ${zoneName(S.place.tz)}.${entries.length === 1 ? ' ' + entries[0].label + '.' : ''}`,
     credit: 'Made with Daylight. Buildings © OpenStreetMap contributors (ODbL). Hills, clouds and unmapped trees aren’t included.',
     font: getComputedStyle(document.body).fontFamily,
-    colours: light ? { hatch: 'rgba(70,80,150,.22)', paper: '#FFFFFF', ink: '#262A33', mute: '#5F6573', sun: '#F3B04B', shade: '#D5D8F0', night: '#F1F2F6' } : { hatch: 'rgba(230,232,255,.18)', paper: '#15172A', ink: '#ECEDF6', mute: '#A9ADC9', sun: '#F6BE5E', shade: '#3B4180', night: '#1F2240' },
+    colours: light ? { hatch: 'rgba(61,67,115,.5)', paper: '#FFFFFF', ink: '#262A33', mute: '#5F6573', sun: '#F3B04B', shade: '#D5D8F0', night: '#F1F2F6' } : { hatch: 'rgba(230,232,255,.18)', paper: '#15172A', ink: '#ECEDF6', mute: '#A9ADC9', sun: '#F6BE5E', shade: '#3B4180', night: '#1F2240' },
   });
   download(c, `daylight-year-${slug(S.place.name)}-${S.date.y}.png`);
 };
