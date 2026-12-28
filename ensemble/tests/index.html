@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ensemble — ReCom tests</title>
+<style>
+body{margin:24px;font:14px/1.5 ui-monospace,Menlo,monospace;background:#F5F7F6;color:#1E2733}
+h1{font:700 20px/1.2 Georgia,serif}
+.ok{color:#1b6b3a}.fail{color:#a1121f;font-weight:700}
+</style>
+</head>
+<body>
+<h1>Ensemble: ReCom tests</h1>
+<p>Checks that every ReCom step keeps each district in one piece and within the population tolerance, on synthetic grids and on the shipped North Carolina and Pennsylvania precinct graphs. Headless: <code>jsc tests/run-jsc.js</code> from <code>ensemble/</code>.</p>
+<pre id="out">Running…</pre>
+<script src="../recom.js"></script>
+<script src="recom.test.js"></script>
+<script>
+(async () => {
+  const out = document.getElementById('out'); out.textContent = '';
+  const states = {};
+  for (const key of ['nc', 'pa']) {
+    try {
+      const meta = await (await fetch('../data/' + key + '/meta.json')).json();
+      const buf = await (await fetch('../data/' + key + '/graph.bin')).arrayBuffer();
+      states[key] = { meta, G: Recom.graphFrom(meta, buf) };
+    } catch (e) { states[key] = null; }
+  }
+  const log = line => {
+    const s = document.createElement('span');
+    s.className = line.startsWith('ok') ? 'ok' : line.startsWith('FAIL') ? 'fail' : '';
+    s.textContent = line + '\n'; out.appendChild(s);
+  };
+  const r = runTests(Recom, k => states[k], log);
+  log('\n' + r.passed + ' passed, ' + r.failed + ' failed');
+  document.title = (r.failed ? 'FAIL' : 'PASS') + ' — Ensemble tests';
+})();
+</script>
+</body>
+</html>

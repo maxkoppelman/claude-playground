@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daylight tests</title>
+<style>
+body{font:14px/1.45 system-ui,sans-serif;margin:24px;max-width:960px;color:#1E2328;background:#F3F5F4}
+h1{font-size:20px;margin:0 0 4px}
+table{border-collapse:collapse;width:100%;margin-top:16px}
+td,th{text-align:left;padding:5px 8px;border-top:1px solid #D2D8DA;vertical-align:top}
+.pass{color:#1d6b35}.fail{color:#a1281b;font-weight:600}
+code{font-size:12.5px}
+</style>
+</head>
+<body>
+<h1>Daylight tests</h1>
+<p id="summary">Running…</p>
+<p>Reference values: Meeus, <i>Astronomical Algorithms</i>, example 25.a; NREL Solar Position Algorithm report (Reda and Andreas, 2008), table A4.1;
+US Naval Observatory Astronomical Applications API (celestial navigation data and one-day rise/set tables, fetched 27 December 2026). Sample buildings: OpenStreetMap, bundled in <code>sample/</code>.</p>
+<table><thead><tr><th>Test</th><th>Result</th><th>Detail</th></tr></thead><tbody id="out"></tbody></table>
+<script type="module">
+import { sunEquatorial, sunPosition, sunTimes, dayBounds, zonedToUTC, zoneOffset, formatClock, zonedParts } from './js/sun.js';
+import { parseLength, buildingHeight, parseOverpass, pointInRing } from './js/osm.js';
+import { obstacles, hits, analyseDay, analyseYear, lightAt, compass } from './js/shade.js';
+
+const rows = [];
+let pass = 0, fail = 0;
+function check(name, ok, detail = '') {
+  ok ? pass++ : fail++;
+  rows.push(`<tr><td>${name}</td><td class="${ok ? 'pass' : 'fail'}">${ok ? 'pass' : 'FAIL'}</td><td><code>${detail}</code></td></tr>`);
+}
+const near = (a, b, tol) => Math.abs(a - b) <= tol;
+const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+const hm = (t, tz) => { const p = zonedParts(t, tz); return p.hour * 60 + p.minute + p.second / 60; };
+const mins = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+
+/* ---- Solar position against published values ---- */
+{
+  const r = sunEquatorial(2448908.5); // 1992 Oct 13.0 TD
+  check('Meeus 25.a apparent right ascension', near(r.ra, 198.38083, 0.002), `${r.ra.toFixed(5)}° vs 198.38083°`);
+  check('Meeus 25.a apparent declination', near(r.dec, -7.78507, 0.002), `${r.dec.toFixed(5)}° vs −7.78507°`);
+}
+{
+  // NREL SPA example: 2003-10-17 12:30:30 local, UTC−7; 39.742476 N, 105.1786 W; 820 hPa, 11 °C
+  const t = Date.UTC(2003, 9, 17, 19, 30, 30);
+  const p = sunPosition(t, 39.742476, -105.1786, { pressure: 820, temp: 11 });
+  check('NREL SPA topocentric zenith', near(90 - p.altitude, 50.11162, 0.02), `${(90 - p.altitude).toFixed(4)}° vs 50.11162°`);
+  check('NREL SPA azimuth', near(p.azimuth, 194.34024, 0.02), `${p.azimuth.toFixed(4)}° vs 194.34024°`);
+}
+for (const c of [
+  { at: '2026-06-21T17:00:00Z', lat: 42.3722, lon: -71.1167, hc: 70.853579, zn: 189.599216, dec: 23.437479, where: 'Cambridge MA, June' },
+  { at: '2026-12-21T14:00:00Z', lat: 42.3722, lon: -71.1167, hc: 14.256787, zn: 141.931721, dec: -23.4371, where: 'Cambridge MA, December' },
+  { at: '2026-09-01T06:15:00Z', lat: 51.5074, lon: -0.1278, hc: 8.687343, zn: 87.640537, dec: 8.253276, where: 'London, September' },
+]) {
+  const p = sunPosition(Date.parse(c.at), c.lat, c.lon, { refract: false });
+  check(`USNO altitude, ${c.where}`, near(p.geometric, c.hc, 0.02), `${p.geometric.toFixed(4)}° vs ${c.hc}°`);
+  check(`USNO azimuth, ${c.where}`, angDiff(p.azimuth, c.zn) <= 0.03, `${p.azimuth.toFixed(4)}° vs ${c.zn}°`);
+  check(`USNO declination, ${c.where}`, near(p.declination, c.dec, 0.003), `${p.declination.toFixed(4)}° vs ${c.dec}°`);
+}
+
+/* ---- Rise and set in local time, across daylight-saving changes ---- */
+for (const c of [
+  { d: [2026, 6, 21], lat: 42.3722, lon: -71.1167, tz: 'America/New_York', rise: '05:08', set: '20:25', noon: '12:46', note: 'Cambridge MA, summer solstice (EDT)' },
+  { d: [2026, 12, 21], lat: 42.3722, lon: -71.1167, tz: 'America/New_York', rise: '07:10', set: '16:15', noon: '11:43', note: 'Cambridge MA, winter solstice (EST)' },
+  { d: [2026, 3, 8], lat: 42.3722, lon: -71.1167, tz: 'America/New_York', rise: '07:08', set: '18:43', noon: '12:55', note: 'Cambridge MA, the day clocks go forward' },
+  { d: [2026, 11, 1], lat: 42.3722, lon: -71.1167, tz: 'America/New_York', rise: '06:18', set: '16:38', noon: '11:28', note: 'Cambridge MA, the day clocks go back' },
+  { d: [2026, 3, 29], lat: 51.5074, lon: -0.1278, tz: 'Europe/London', rise: '06:43', set: '19:29', noon: '13:05', note: 'London, the day BST starts' },
+  { d: [2026, 10, 4], lat: -33.8688, lon: 151.2093, tz: 'Australia/Sydney', rise: '06:29', set: '19:00', noon: '12:44', note: 'Sydney, the day AEDT starts' },
+]) {
+  const t = sunTimes(...c.d, c.lat, c.lon, c.tz);
+  for (const k of ['rise', 'set', 'noon']) {
+    const got = hm(t[k], c.tz);
+    check(`USNO ${k === 'noon' ? 'solar noon' : 'sun' + k}, ${c.note}`, Math.abs(got - mins(c[k])) <= 1.0, `${formatClock(t[k], c.tz, { second: '2-digit', hour12: false })} vs ${c[k]} (USNO, rounded to the minute)`);
+  }
+}
+
+/* ---- Time zones ---- */
+{
+  const ny = 'America/New_York';
+  const len = (y, m, d, tz) => { const b = dayBounds(y, m, d, tz); return (b.end - b.start) / 3600000; };
+  check('23-hour day when New York springs forward', len(2026, 3, 8, ny) === 23, `${len(2026, 3, 8, ny)} h`);
+  check('25-hour day when New York falls back', len(2026, 11, 1, ny) === 25, `${len(2026, 11, 1, ny)} h`);
+  check('Sydney spring-forward day is 23 hours', len(2026, 10, 4, 'Australia/Sydney') === 23, `${len(2026, 10, 4, 'Australia/Sydney')} h`);
+  check('Noon in New York in July is 16:00 UTC', zonedToUTC(2026, 7, 1, 12, 0, ny) === Date.UTC(2026, 6, 1, 16, 0), new Date(zonedToUTC(2026, 7, 1, 12, 0, ny)).toISOString());
+  check('Noon in New York in January is 17:00 UTC', zonedToUTC(2026, 1, 15, 12, 0, ny) === Date.UTC(2026, 0, 15, 17, 0), new Date(zonedToUTC(2026, 1, 15, 12, 0, ny)).toISOString());
+  check('Kolkata offset is +5:30', zoneOffset(Date.UTC(2026, 5, 1), 'Asia/Kolkata') === 330, `${zoneOffset(Date.UTC(2026, 5, 1), 'Asia/Kolkata')} min`);
+  const gap = zonedToUTC(2026, 3, 8, 2, 30, ny);
+  check('2:30 am on spring-forward day maps to a real instant', [Date.UTC(2026, 2, 8, 7, 30), Date.UTC(2026, 2, 8, 6, 30)].includes(gap), new Date(gap).toISOString());
+}
+
+/* ---- Heights from tags ---- */
+check('Length "12 m"', parseLength('12 m') === 12);
+check('Length "40\'" in feet', near(parseLength("40'"), 12.192, 1e-6), parseLength("40'"));
+check('Length 12\'6"', near(parseLength('12\'6"'), 3.81, 1e-6), parseLength('12\'6"'));
+check('Length "tall" is not a number', parseLength('tall') === null);
+{
+  const a = buildingHeight({ building: 'yes', height: '21' });
+  const b = buildingHeight({ building: 'apartments', 'building:levels': '4' });
+  const c = buildingHeight({ building: 'house' });
+  check('Tagged height wins', a.height === 21 && a.source === 'tag');
+  check('Height from levels is marked', near(b.height, 4 * 3.2 + 0.6, 1e-9) && b.source === 'levels', `${b.height} m`);
+  check('Missing height is marked as an estimate', c.source === 'estimate' && c.height === 7, `${c.height} m, ${c.detail}`);
+}
+
+/* ---- Ray casting against a known block ---- */
+{
+  // a 20 m tall, 10 m deep block whose north face is 30 m south of the spot
+  const block = { id: 't', outer: [[-50, -40], [50, -40], [50, -30], [-50, -30]], holes: [], minHeight: 0, height: 20 };
+  const obs = obstacles([block]);
+  const spot = { e: 0, n: 0, h: 0 };
+  const dir = altDeg => { const a = altDeg * Math.PI / 180; return { e: 0, n: -Math.cos(a), u: Math.sin(a) }; }; // sun due south
+  const crit = Math.atan2(20 - 0.25, 30) * 180 / Math.PI; // spot ray starts 0.25 m up
+  check('Low southern sun is blocked by the block', hits(obs[0], { e: 0, n: 0, u: 0.25 }, dir(crit - 1)), `critical altitude ${crit.toFixed(2)}°`);
+  check('Sun just above the block is not blocked', !hits(obs[0], { e: 0, n: 0, u: 0.25 }, dir(crit + 1)));
+  const north = a => { const r = a * Math.PI / 180; return { e: 0, n: Math.cos(r), u: Math.sin(r) }; };
+  check('Sun behind the spot ignores the block', !hits(obs[0], { e: 0, n: 0, u: 0.25 }, north(10)));
+  const win = { e: 0, n: 0, h: 5, normal: [0, 1, 0], kind: 'window' };
+  check('A north-facing window cannot see a southern sun', lightAt(win, dir(40), obs).state === 'behind');
+  const hole = obstacles([{ id: 'c', outer: [[-20, -20], [20, -20], [20, 20], [-20, 20]], holes: [[[-5, -5], [-5, 5], [5, 5], [5, -5]]], minHeight: 0, height: 15 }]);
+  check('Courtyard spot sees the sun overhead', lightAt({ e: 0, n: 0, h: 0 }, { e: 0.05, n: 0, u: 0.9987 }, hole).state === 'sun');
+  check('Courtyard spot is shaded by a low sun', lightAt({ e: 0, n: 0, h: 0 }, dir(30), hole).state === 'blocked');
+}
+
+/* ---- The bundled sample area ---- */
+const sample = await (await fetch('sample/harvard-square.json')).json();
+const place = { lat: sample.lat, lon: sample.lon, tz: sample.tz };
+const area = parseOverpass(sample, sample.lat, sample.lon, sample.radius);
+{
+  const bs = area.buildings;
+  check('Sample parses into buildings', bs.length >= 60, `${bs.length} buildings, ${area.roads.length} street segments`);
+  check('Every building has a usable footprint and height', bs.every(b => b.outer.length >= 3 && b.height > b.minHeight && Number.isFinite(b.height) && b.outer.every(p => p.every(Number.isFinite))));
+  const est = bs.filter(b => b.source === 'estimate').length, lv = bs.filter(b => b.source === 'levels').length;
+  check('Sample mixes heights from floors and estimates', est > 0 && lv > 0, `${lv} from floors, ${est} estimates`);
+  check('Footprints lie within the fetched area', bs.every(b => b.outer.some(p => Math.hypot(...p) < sample.radius * 1.6)));
+  const named = bs.find(b => b.name === 'Widener Library');
+  check('Widener Library is in the sample', !!named, named ? `${named.height.toFixed(1)} m, ${named.source}` : '');
+}
+{
+  const obs = obstacles(area.buildings);
+  const tallest = area.buildings.slice().sort((a, b) => b.height - a.height)[0];
+  const c = tallest.outer.reduce((s, p) => [s[0] + p[0] / tallest.outer.length, s[1] + p[1] / tallest.outer.length], [0, 0]);
+  const roof = { e: c[0], n: c[1], h: tallest.height, normal: null, kind: 'roof' };
+  const inside = pointInRing(c, tallest.outer);
+  const june = analyseDay(roof, { y: 2026, m: 6, d: 21 }, place, obs, 2);
+  check('Roof of the tallest building is sunny almost all day in June', inside && june.lit >= june.daylight * 0.9, `${tallest.name || tallest.id}: ${june.lit} of ${june.daylight} daylight minutes`);
+  const t = sunTimes(2026, 6, 21, place.lat, place.lon, place.tz);
+  check('June daylight matches sunrise to sunset', Math.abs(june.daylight - (t.set - t.rise) / 60000) <= 12, `${june.daylight} min vs ${Math.round((t.set - t.rise) / 60000)} min`);
+
+  // a north-facing window: in December the sun never leaves the southern sky at 42° N
+  const northWin = { e: c[0], n: c[1] + 200, h: 3, normal: [0, 1, 0], kind: 'window' };
+  const dec = analyseDay(northWin, { y: 2026, m: 12, d: 21 }, place, obs, 2);
+  check('North-facing window gets no sun on 21 December', dec.lit === 0 && dec.possible === 0, `${dec.lit} min`);
+
+  const year = analyseYear(roof, 2026, place, obs, 5);
+  check('Year grid has 12 × 24 cells', year.grid.length === 12 && year.grid.every(r => r.length === 24));
+  check('Unobstructed roof gets more sun in June than December', year.totals[5] > year.totals[11] * 1.5, `June ${year.totals[5]} min, December ${year.totals[11]} min`);
+  check('No cell has more sun than daylight', year.grid.every((r, m) => r.every((v, h) => v <= year.sky[m][h])));
+  check('Night hours are empty', year.sky[0][2] === 0 && year.grid[0][2] === 0);
+
+  // a ground spot in the sample: direct sun can never exceed what the sky allows
+  const ground = { e: 0, n: 0, h: 1, normal: null, kind: 'ground' };
+  const g = analyseDay(ground, { y: 2026, m: 3, d: 20 }, place, obs, 2);
+  check('Ground spot: direct sun ≤ possible ≤ daylight', g.lit <= g.possible && g.possible <= g.daylight, `${g.lit} ≤ ${g.possible} ≤ ${g.daylight}`);
+  const sumIntervals = g.intervals.reduce((s, [a, b]) => s + (b - a) / 60000, 0);
+  check('Sunny spells add up to the direct-sun total', Math.abs(sumIntervals - g.lit) <= 2, `${sumIntervals} vs ${g.lit}`);
+}
+check('Compass words', compass(0) === 'north' && compass(225) === 'south-west' && compass(200, true) === 'south-south-west');
+
+document.getElementById('out').innerHTML = rows.join('');
+const s = document.getElementById('summary');
+s.textContent = fail ? `${fail} of ${pass + fail} tests failed.` : `All ${pass} tests passed.`;
+s.className = fail ? 'fail' : 'pass';
+document.title = (fail ? 'FAIL ' : 'PASS ') + `${pass}/${pass + fail}`;
+window.__results = { pass, fail };
+</script>
+</body>
+</html>

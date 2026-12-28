@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F6F8">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15172A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Daylight">
+<meta name="description" content="Daylight shows how sun and the shadows of nearby buildings move across a window or spot through the day and the year.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Daylight — will this room get sun?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link crossorigin href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..600,0..100&family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/OrbitControls.js":"./vendor/three/OrbitControls.js"}}</script>
+</head>
+<body data-state="empty">
+<a class="skip" href="#answer">Skip to the answer</a>
+
+<header class="placebar" role="search">
+  <h1 class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24h26" class="hz"/><path d="M6 24a10 10 0 0 1 20 0" class="arc"/><circle cx="21.5" cy="15.6" r="3"/></svg>Daylight</h1>
+  <form id="searchForm" class="search" autocomplete="off">
+    <label for="q" class="vh">Search for an address or place</label>
+    <input id="q" name="q" type="search" placeholder="Search an address" enterkeyhint="search" aria-describedby="searchHint" aria-controls="results">
+    <button class="btn pri" type="submit">Search</button>
+    <ul id="results" class="results" hidden aria-label="Search results"></ul>
+  </form>
+  <span id="searchHint" class="vh">Press Enter to search. Results appear below.</span>
+  <div class="placeacts">
+    <button class="btn" id="locBtn" type="button" aria-label="Use my location"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg><span>My location</span></button>
+    <button class="btn" id="pinBtn" type="button" aria-label="Drop a pin on a map"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.3"/></svg><span>Drop a pin</span></button>
+    <button class="btn" id="exampleBtn" type="button">Try an example</button>
+  </div>
+</header>
+
+<main class="stage" id="stage" data-night="false">
+  <canvas id="view" tabindex="0" role="application" aria-roledescription="3D view" aria-label="3D view of the buildings and the sun" aria-describedby="sceneKeys sceneText"></canvas>
+  <div class="labels" aria-hidden="true"></div>
+  <div class="crosshair" aria-hidden="true"></div>
+  <p id="sceneKeys" class="vh">Arrow keys turn the view. Shift with the arrow keys moves it. Plus and minus zoom. Enter places the spot, or chooses a building, at the crosshair in the middle.</p>
+
+  <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
+    <h2 id="welcomeTitle">Will this room get sun?</h2>
+    <p>Find an address, pick a window, and see when the sun reaches it, today and all year round.</p>
+    <p class="welcome-acts"><button class="btn pri" type="button" data-act="focus-search">Search an address</button><button class="btn glass" type="button" data-act="example">Try an example</button></p>
+  </section>
+
+  <div class="viewacts" role="toolbar" aria-label="View">
+    <button class="btn sm glass" type="button" data-view="sun" title="See the street as the sun sees it: anything you can see is in sunlight">Sun’s view</button>
+    <button class="btn sm glass" type="button" data-view="top">From above</button>
+    <button class="btn sm glass" type="button" data-view="reset">Reset</button>
+    <button class="btn sm glass" type="button" id="saveView">Save image</button>
+  </div>
+
+  <div class="toolrow">
+    <div class="seg" role="radiogroup" aria-label="What choosing in the view does" id="modes">
+      <button type="button" role="radio" data-mode="A" aria-checked="true"><span class="dot a" aria-hidden="true">A</span>Spot A</button>
+      <button type="button" role="radio" data-mode="B" aria-checked="false"><span class="dot b" aria-hidden="true">B</span>Spot B</button>
+      <button type="button" role="radio" data-mode="select" aria-checked="false" aria-label="Edit buildings"><span class="mlong">Edit buildings</span><span class="mshort">Edit</span></button>
+      <button type="button" role="radio" data-mode="box" aria-checked="false" aria-label="Add building"><span class="mlong">Add building</span><span class="mshort">Building</span></button>
+      <button type="button" role="radio" data-mode="tree" aria-checked="false" aria-label="Add tree"><span class="mlong">Add tree</span><span class="mshort">Tree</span></button>
+    </div>
+    <p class="hint" id="hint" aria-live="polite"></p>
+  </div>
+
+  <p class="credit">Buildings and map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+  <p class="busy" id="busy" role="status" aria-live="polite" hidden></p>
+</main>
+
+<section class="scrub" id="scrub" aria-label="Date and time">
+  <div class="when">
+    <label for="date" class="vh">Date</label>
+    <input type="date" id="date" required>
+    <div class="presets" role="group" aria-label="Jump to a date">
+      <button type="button" class="chip" data-date="today">Today</button>
+      <button type="button" class="chip" data-date="03-20">20 Mar</button>
+      <button type="button" class="chip" data-date="06-21">21 Jun</button>
+      <button type="button" class="chip" data-date="09-22">22 Sep</button>
+      <button type="button" class="chip" data-date="12-21">21 Dec</button>
+    </div>
+  </div>
+  <button type="button" class="ib play" id="play" aria-pressed="false" aria-label="Play the day"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="pl" d="M8 5.5v13l10.5-6.5z"/><path class="pa" d="M8 5.5v13M16 5.5v13"/></svg></button>
+  <div class="track">
+    <canvas class="ribbon" id="ribbon" aria-hidden="true"></canvas>
+    <label for="time" class="vh">Time of day</label>
+    <input type="range" id="time" min="0" max="1435" step="5" value="720" aria-describedby="timeKeys">
+    <div class="ticks" id="ticks" aria-hidden="true"></div>
+  </div>
+  <span id="timeKeys" class="vh">The arrow keys move 5 minutes, or 30 with Shift. Page Up and Page Down move an hour. Home and End jump to sunrise and sunset.</span>
+  <output class="readout" id="readout" for="time" aria-live="off"><span class="clock" id="clock">12:00</span><span class="sunline" id="sunline"></span></output>
+</section>
+
+<aside class="panel" id="panel" aria-label="How much sun your spots get">
+  <div class="place" id="placeBox" hidden>
+    <h2 id="placeName"></h2>
+    <p class="meta" id="placeMeta"></p>
+  </div>
+
+  <section class="answer-wrap" aria-labelledby="answerTitle">
+    <h2 id="answerTitle" class="vh">How much sun</h2>
+    <p class="answer" id="answer" tabindex="-1" aria-live="polite">Search for an address, drop a pin, or try the example to get started.</p>
+    <table class="compare" id="compare" hidden>
+      <caption class="vh">Sun at each spot on the chosen day</caption>
+      <thead><tr><td></td><th scope="col" class="colA">Spot A</th><th scope="col" class="colB">Spot B</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Hours of sun</th><td data-k="lit" class="colA"></td><td data-k="lit" class="colB"></td></tr>
+        <tr><th scope="row">Sun arrives</th><td data-k="first" class="colA"></td><td data-k="first" class="colB"></td></tr>
+        <tr><th scope="row">Sun leaves</th><td data-k="last" class="colA"></td><td data-k="last" class="colB"></td></tr>
+        <tr><th scope="row">If nothing were in the way</th><td data-k="possible" class="colA"></td><td data-k="possible" class="colB"></td></tr>
+      </tbody>
+    </table>
+    <p class="meta" id="sunMeta"></p>
+  </section>
+
+  <section class="spots" id="spots" aria-labelledby="spotsTitle" hidden>
+    <h3 id="spotsTitle">Your spots</h3>
+    <div class="spot" id="spotA"></div>
+    <div class="spot" id="spotB"></div>
+  </section>
+
+  <section class="year" id="yearBox" aria-labelledby="yearTitle" hidden>
+    <div class="row-head">
+      <h3 id="yearTitle">Through the year</h3>
+      <div class="seg small" role="radiogroup" aria-label="Spot shown in the grid" id="yearPick" hidden>
+        <button type="button" role="radio" data-spot="A" aria-checked="true">A</button>
+        <button type="button" role="radio" data-spot="B" aria-checked="false">B</button>
+      </div>
+    </div>
+    <p class="meta" id="yearMeta">How much sun each hour gets on the 21st of every month. Choose a square to see that moment.</p>
+    <div class="gridwrap"><table class="ygrid" id="ygrid"></table></div>
+    <ul class="legend" aria-label="Legend">
+      <li><i class="sw sun"></i>Sun</li><li><i class="sw part"></i>Some sun</li><li><i class="sw shade"></i>Shade</li><li><i class="sw night"></i>Night</li>
+    </ul>
+    <button class="btn" type="button" id="saveGrid">Save as image</button>
+  </section>
+
+  <section class="edit" id="editBox" aria-labelledby="editTitle" hidden>
+    <div class="row-head"><h3 id="editTitle">Building</h3><button class="ib" type="button" id="editClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="meta" id="editSource"></p>
+    <div class="fields" id="editFields"></div>
+  </section>
+
+  <details class="more" id="sceneDetails">
+    <summary>Describe the view</summary>
+    <p id="sceneText" aria-live="off"></p>
+  </details>
+
+  <details class="more" id="bldDetails">
+    <summary>Building heights</summary>
+    <p class="meta">Heights come from OpenStreetMap, a free map anyone can edit. Where it doesn’t list one, Daylight makes an estimate from the number of floors or the type of building; those have dashed outlines in the view. If you know a height, change it here or choose the building in the view.</p>
+    <div class="bldwrap"><table class="bld" id="bldTable"></table></div>
+  </details>
+
+  <details class="more">
+    <summary>What Daylight leaves out</summary>
+    <ul class="limits">
+      <li>Weather. Every day is treated as clear, so the numbers are the most sun a spot could get.</li>
+      <li>Hills. The ground is flat.</li>
+      <li>Trees and anything else that isn’t on the map, unless you add it. Trees keep their leaves all year.</li>
+      <li>Roof shapes, balconies and deep window frames. Buildings are simple blocks.</li>
+      <li>Buildings beyond the dashed circle, and light bouncing off other surfaces.</li>
+      <li>Estimated heights can be a few metres off.</li>
+    </ul>
+  </details>
+
+  <details class="more" id="savedDetails">
+    <summary>Saved places</summary>
+    <p class="meta">Places you open are kept on this device so they work offline, along with any heights you change and buildings you add.</p>
+    <ul class="saved" id="savedList"></ul>
+    <p><label class="inline">How far around to load <select id="radius"><option value="150">Small (150 m)</option><option value="200">Medium (200 m)</option><option value="275">Large (275 m)</option><option value="350">Extra large (350 m)</option></select></label></p>
+  </details>
+
+  <footer class="foot">
+    <p>Buildings and streets © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, available under the Open Database Licence. Address search by <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a>. Time zones from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. 3D by <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a>.</p>
+    <p>No sign-up. Everything you do stays in your browser.</p>
+  </footer>
+</aside>
+
+<dialog id="pinDlg" aria-labelledby="pinTitle">
+  <form method="dialog" class="dlg">
+    <div class="row-head"><h2 id="pinTitle">Drop a pin</h2><button class="ib" value="cancel" aria-label="Close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p class="meta" id="pinHelp">Drag the map and tap the building you want. With a keyboard, the arrow keys move the map, plus and minus zoom, and Enter drops the pin in the middle.</p>
+    <div class="pinmap" id="pinmap" tabindex="0" role="application" aria-label="Map. Arrow keys move, plus and minus zoom, Enter drops a pin at the centre." aria-describedby="pinState">
+      <div class="tiles"></div><div class="pin" hidden></div><div class="cross" aria-hidden="true"></div>
+      <div class="zoom"><button type="button" class="ib glass" id="zin" aria-label="Zoom in">+</button><button type="button" class="ib glass" id="zout" aria-label="Zoom out">−</button></div>
+      <p class="mapcredit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+    </div>
+    <p class="meta" id="pinState" aria-live="polite">No pin yet.</p>
+    <div class="dlg-acts"><button class="btn" value="cancel">Cancel</button><button class="btn pri" value="ok" id="pinOk" disabled>Load this spot</button></div>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+</body>
+</html>

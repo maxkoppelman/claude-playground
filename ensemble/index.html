@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F7F6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Ensemble">
+<meta name="description" content="Paint congressional districts on a real precinct map, then compare your map with thousands of random legal maps drawn in your browser.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Ensemble — Is this map gerrymandered?</title>
+<link rel="preload" href="vendor/fonts/PublicSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* VOICE: an expert witness. Plain, exact, never alarmist; says what the numbers show and what they don't.
+   IDEA: you draw the map under challenge; the browser prepares the expert report. The map is a survey sheet,
+         the tally is an election-returns table, the findings are numbered exhibits.
+   COLOUR: survey-paper white and blue-black map ink. District washes are Paul Tol's colour-blind-safe tints.
+           Exhibit-sticker yellow marks your map and nothing else. Party blue and red (ColorBrewer RdBu ends)
+           always travel with a D or R.
+   TYPE: Century Schoolbook (TeX Gyre Schola), the face the U.S. Supreme Court requires for briefs, for findings
+         and captions; Public Sans, the U.S. federal design system's Franklin descendant, for controls and figures.
+   LAYOUT: the map fills the sheet; the docket beside it holds Draw, Random maps and Verdict. On a phone the docket
+           sits under the map. */
+@font-face{font-family:Schola;src:url(vendor/fonts/texgyreschola-regular.otf) format("opentype");font-weight:400;font-display:swap}
+@font-face{font-family:Schola;src:url(vendor/fonts/texgyreschola-bold.otf) format("opentype");font-weight:700;font-display:swap}
+@font-face{font-family:Schola;src:url(vendor/fonts/texgyreschola-italic.otf) format("opentype");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Public Sans";src:url(vendor/fonts/PublicSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Public Sans";src:url(vendor/fonts/PublicSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Public Sans";src:url(vendor/fonts/PublicSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{color-scheme:light;
+  --paper:#F5F7F6;--sheet:#FFFFFF;--collar:#DCE4E6;--ink:#1E2733;--ink2:#46515F;--rule:#C3CCD2;--rule2:#E2E7E9;--edge:#808B95;
+  --sticker:#F4C542;--dem:#2166AC;--rep:#B2182B;--warn:#8A4B00;--warnbg:#FFF3D6;
+  --serif:Schola,"TeX Gyre Schola","Century Schoolbook","New Century Schoolbook",Georgia,serif;
+  --sans:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;line-height:1.2;text-wrap:balance}
+h2{font-size:22px;margin:0 0 6px}
+h3{font-size:17px;margin:22px 0 6px}
+p{margin:0 0 10px;max-width:62ch}
+a{color:var(--dem)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:3px}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.meta{color:var(--ink2);font-size:13.5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid var(--edge);background:var(--sheet);font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--ink2)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.btn.pri:hover{background:#2c3848}
+.btn.quiet{border-color:transparent;background:transparent}
+.btn.quiet:hover{background:var(--rule2)}
+.btn:disabled{opacity:.5;cursor:default}
+select{min-height:40px;padding:0 30px 0 10px;border-radius:6px;border:1px solid var(--edge);background:var(--sheet) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231E2733' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;appearance:none;-webkit-appearance:none;font-size:15px}
+
+/* ---------- header ---------- */
+.bar{display:flex;align-items:center;gap:14px;padding:calc(8px + var(--sat)) calc(16px + var(--sar)) 8px calc(16px + var(--sal));border-bottom:1px solid var(--rule);background:var(--paper);min-height:60px}
+.brand{display:flex;align-items:baseline;gap:14px;margin-right:auto;flex-wrap:wrap;row-gap:0}
+.brand h1{font-size:24px;letter-spacing:-.01em}
+.brand span{font-family:var(--serif);font-style:italic;color:var(--ink2);font-size:16px;white-space:nowrap}
+@media (max-width:1180px){.brand span{display:none}}
+.bar label{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink2);white-space:nowrap}
+.bar label select{width:auto;max-width:190px}
+.bar .acts{display:flex;gap:4px}
+
+/* ---------- workspace ---------- */
+.app{display:grid;grid-template-columns:minmax(0,1fr) 440px;height:calc(100dvh - 61px - var(--sat))}
+.app.wide{grid-template-columns:minmax(0,1fr) 560px}
+.stage{position:relative;background:var(--collar);overflow:hidden;touch-action:none}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+#map:focus-visible{box-shadow:inset 0 0 0 3px var(--ink)}
+.labels{position:absolute;inset:0;pointer-events:none}
+.labels b{position:absolute;transform:translate(-50%,-50%);font:700 15px/1 var(--serif);color:var(--ink);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.cursor{position:absolute;pointer-events:none;border:1.5px solid var(--ink);border-radius:50%;box-shadow:0 0 0 1.5px #ffffffcc;transform:translate(-50%,-50%)}
+.cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none}
+.cross:before,.cross:after{content:"";position:absolute;background:var(--ink);box-shadow:0 0 0 1px #fff}
+.cross:before{left:10px;top:0;width:2px;height:22px}.cross:after{top:10px;left:0;height:2px;width:22px}
+.tools{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:2px;padding:4px;background:var(--sheet);border:1px solid var(--edge);border-radius:8px}
+.tools button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--ink)}
+.tools button:hover{background:var(--rule2)}
+.tools button[aria-pressed=true]{background:var(--ink);color:#fff}
+.tools button:disabled{opacity:.35;cursor:default;background:transparent}
+.tools hr{border:0;border-top:1px solid var(--rule2);margin:3px 4px}
+.tools .cur{font:700 15px/1 var(--serif);border:1.5px solid var(--ink);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;margin:4px auto}
+.sizer{position:absolute;left:62px;top:12px;display:flex;align-items:center;gap:10px;padding:6px 12px;background:var(--sheet);border:1px solid var(--edge);border-radius:8px;font-size:13.5px}
+.sizer input{width:130px;accent-color:var(--ink)}
+.modes{position:absolute;right:12px;top:12px;display:flex;padding:3px;gap:2px;background:var(--sheet);border:1px solid var(--edge);border-radius:8px}
+.modes button{border:0;background:transparent;min-height:34px;padding:0 12px;border-radius:5px;font-weight:500;color:var(--ink2)}
+.modes button[aria-pressed=true]{background:var(--ink);color:#fff}
+.collar{position:absolute;left:12px;bottom:calc(12px + var(--sab));display:flex;align-items:flex-end;gap:16px;pointer-events:none}
+.scale{font-size:12px;color:var(--ink)}
+.scale i{display:block;height:6px;border:1.5px solid var(--ink);border-top:0;margin-top:2px}
+.legend{background:#ffffffe6;border:1px solid var(--rule);border-radius:6px;padding:6px 10px;font-size:12px}
+.legend .ramp{width:180px;height:10px;margin:4px 0 2px;background:linear-gradient(90deg,#B2182B,#EF8A62,#FDDBC7,#F7F7F7,#D1E5F0,#67A9CF,#2166AC)}
+.legend .ends{display:flex;justify-content:space-between}
+.hovercard{position:absolute;right:12px;bottom:calc(12px + var(--sab));width:250px;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;font-size:13px;pointer-events:none}
+.hovercard b{font-family:var(--serif);font-size:15px;display:block;margin-bottom:2px}
+.hovercard dl{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;margin:6px 0 0}
+.hovercard dt{color:var(--ink2)}.hovercard dd{margin:0;text-align:right}
+.banner{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;background:var(--ink);color:#fff;border-radius:8px;font-size:14px;max-width:calc(100% - 24px)}
+.banner .btn{min-height:32px;background:#fff;color:var(--ink);border:0}
+.loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--collar);font-family:var(--serif);font-style:italic;font-size:18px;color:var(--ink2);text-align:center;padding:20px}
+
+/* ---------- docket ---------- */
+.docket{display:flex;flex-direction:column;border-left:1px solid var(--rule);background:var(--paper);min-height:0}
+.tabs{display:flex;gap:0;padding:0 20px;border-bottom:1px solid var(--rule)}
+.tabs button{border:0;background:transparent;padding:14px 2px 12px;margin-right:22px;font-weight:500;color:var(--ink2);border-bottom:2.5px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.tabs button .n{font-weight:400;color:var(--ink2);margin-left:5px;font-size:13px}
+.panel{flex:1;overflow:auto;padding:20px 20px calc(28px + var(--sab));-webkit-overflow-scrolling:touch}
+.lede{font-family:var(--serif);font-size:17px;line-height:1.45}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13.5px;color:var(--ink2);margin:0 0 12px}
+.field select{color:var(--ink)}
+
+/* the returns table: also the brush palette */
+table{border-collapse:collapse;width:100%;font-size:14px}
+caption{text-align:left;font-family:var(--serif);font-size:15px;font-weight:700;padding:0 0 6px}
+th{font-weight:500;color:var(--ink2);font-size:12.5px;text-align:right;padding:6px 6px;border-bottom:1.5px solid var(--ink);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:0 6px;height:38px;border-bottom:1px solid var(--rule2);text-align:right;white-space:nowrap}
+.returns tbody tr{cursor:pointer}
+.returns tbody tr:hover td{background:#ffffffb0}
+.returns tbody tr.on td{background:var(--sheet)}
+.returns tbody tr.on td:first-child{box-shadow:inset 3px 0 0 var(--ink)}
+.returns label{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
+.returns input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
+.sw{width:22px;height:22px;border-radius:4px;border:1px solid #1E273340;display:grid;place-items:center;font:700 12px/1 var(--serif);flex:none}
+.returns tr:has(input:focus-visible) td:first-child{outline:2px solid var(--ink);outline-offset:-2px}
+.dev.bad{color:var(--warn);font-weight:600}
+.dev.bad:after{content:" \26A0\FE0E";font-weight:400}
+.share{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.share .b{width:52px;height:8px;background:var(--rep);position:relative;border-radius:1px}
+.share .b i{position:absolute;left:0;top:0;bottom:0;background:var(--dem)}
+.share .b:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid var(--ink)}
+.win{font-weight:600}
+.win.D{color:var(--dem)}.win.R{color:var(--rep)}
+tfoot td{border-bottom:0;border-top:1.5px solid var(--ink);font-weight:600}
+.warns{list-style:none;padding:0;margin:12px 0}
+.warns li{background:var(--warnbg);border-left:3px solid var(--warn);padding:6px 10px;margin:0 0 4px;font-size:13.5px;color:#4a2a00}
+.flag{font-weight:500;font-size:12px;color:var(--warn);white-space:nowrap}
+.note{font-size:13.5px;color:var(--ink2);border-left:2px solid var(--rule);padding-left:10px;margin:8px 0 14px}
+
+/* ensemble */
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0}
+.seg span{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid var(--edge);border-radius:6px;background:var(--sheet);color:var(--ink);font-weight:500}
+.seg input:checked+span{background:var(--ink);color:#fff;border-color:var(--ink)}
+.seg input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+fieldset{border:0;padding:0;margin:0 0 14px}
+legend{padding:0;margin:0 0 6px;font-size:13.5px;color:var(--ink2)}
+.reporting{margin:16px 0;padding:14px 0;border-top:1.5px solid var(--ink);border-bottom:1px solid var(--rule)}
+.reporting .big{font-family:var(--serif);font-size:20px}
+.reporting progress{width:100%;height:8px;appearance:none;-webkit-appearance:none;border:0;background:var(--rule2);border-radius:0;margin:8px 0}
+.reporting progress::-webkit-progress-bar{background:var(--rule2)}
+.reporting progress::-webkit-progress-value{background:var(--ink)}
+.reporting progress::-moz-progress-bar{background:var(--ink)}
+details{border-top:1px solid var(--rule);padding:10px 0}
+details:last-of-type{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:600;list-style-position:outside}
+details ul,details ol{padding-left:20px;margin:8px 0 0}
+details li{margin:0 0 6px;max-width:62ch}
+.err{background:var(--warnbg);border-left:3px solid var(--warn);padding:8px 10px;color:#4a2a00}
+
+/* verdict */
+.verdict{font-family:var(--serif);font-size:22px;line-height:1.35;margin:0 0 10px;max-width:none}
+.rating{display:inline-block;font-family:var(--serif);font-weight:700;font-size:15px;padding:3px 10px;border:1.5px solid var(--ink);border-radius:3px;margin:0 0 6px}
+.xel{font-family:var(--serif);font-size:16.5px;border-top:1px solid var(--rule);padding-top:10px;margin-top:4px}
+.rating.hot{background:var(--ink);color:#fff}
+.exhibit{margin:26px 0 0;padding:0}
+.exhibit figcaption{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}
+.exhibit figcaption h3{margin:0;font-size:17px;flex:1}
+.sticker{display:inline-block;flex:none;background:var(--sticker);color:var(--ink);border:1px solid #1E273366;border-radius:3px;padding:2px 8px 3px;font:600 12.5px/1.2 var(--sans);transform:rotate(-2deg);box-shadow:0 1px 0 #1E273322}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font-family:var(--sans);font-size:11px;fill:var(--ink2)}
+.reading{font-size:14px;margin:8px 0 6px}
+.exhibit details{padding:6px 0;border-top:1px solid var(--rule2)}
+.exhibit details:last-of-type{border-bottom:0}
+.exhibit summary{font-weight:500;font-size:13.5px;color:var(--ink2)}
+.exhibit table{font-size:13px;margin-top:6px}
+.exhibit td{height:28px}
+.mini{display:flex;justify-content:flex-end}
+.flip{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.flip .who{flex:1;min-width:150px;font-family:var(--serif)}
+.empty{padding:28px 0;text-align:left}
+.empty p{font-family:var(--serif);font-size:17px}
+
+dialog{border:1px solid var(--rule);border-radius:10px;padding:0;max-width:min(620px,calc(100vw - 24px));width:100%;background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:#1E273366}
+dialog .hd{display:flex;align-items:center;gap:10px;padding:16px 18px 10px;border-bottom:1px solid var(--rule)}
+dialog .hd h2{flex:1;margin:0}
+dialog .bd{padding:14px 18px 20px;max-height:min(72vh,680px);overflow:auto}
+dialog dl{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;margin:8px 0 16px;font-size:14px}
+dialog dt{color:var(--ink2)}dialog dd{margin:0}
+.toast{position:fixed;left:50%;bottom:calc(20px + var(--sab));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;z-index:20}
+
+@media (max-width:860px){
+  body{overflow:auto}
+  .bar{flex-wrap:wrap;gap:8px 10px;padding-top:calc(10px + var(--sat))}
+  .brand{margin-right:auto;order:1}
+  .brand h1{font-size:22px}
+  .bar .acts{order:2;gap:0}
+  .bar .acts .btn{padding:0 8px;font-size:14px}
+  .bar label{order:3;flex:1 1 40%}
+  .bar label span,.bar .long{display:none}
+  .bar label select{width:100%;max-width:none}
+  .app,.app.wide{display:block;height:auto}
+  .stage{height:58svh;min-height:330px}
+  .docket{border-left:0;border-top:1px solid var(--rule)}
+  .tabs{position:sticky;top:0;background:var(--paper);z-index:3;padding:0 14px}
+  .panel{overflow:visible;padding:16px 14px calc(28px + var(--sab))}
+  .tools{flex-direction:row;left:8px;top:auto;bottom:8px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+  .tools hr{border-top:0;border-left:1px solid var(--rule2);margin:4px 2px}
+  .tools .cur{margin:4px}
+  .sizer{left:8px;top:8px}
+  .sizer input{width:96px}
+  .modes{right:8px;top:8px}
+  .collar{display:none}
+  .hovercard{display:none}
+  dialog dl{grid-template-columns:1fr}
+}
+@media (pointer:coarse){
+  .btn,select,.seg span{min-height:44px}
+  .tools button{width:44px;height:44px}
+  .modes button{min-height:40px}
+  .sizer input{height:36px}
+  summary{padding:12px 0}
+  .exhibit summary{padding:12px 0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><h1>Ensemble</h1><span>Is this map gerrymandered?</span></div>
+  <label><span>State</span><select id="stateSel" aria-label="State"></select></label>
+  <label><span>Votes from</span><select id="elecSel" aria-label="Election used to count votes"></select></label>
+  <div class="acts">
+    <button class="btn quiet" id="aboutBtn" type="button"><span>About<span class="long"> the data</span></span></button>
+    <button class="btn quiet" id="shareBtn" type="button">Share</button>
+    <button class="btn quiet" id="exportBtn" type="button">Export</button>
+  </div>
+</header>
+
+<main class="app" id="app">
+  <section class="stage" id="stage" aria-label="Precinct map">
+    <canvas id="map" tabindex="0" aria-label="Precinct map. Arrow keys pan, plus and minus zoom, space paints the precinct under the crosshair with the selected district." aria-describedby="mapHelp"></canvas>
+    <p class="sr" id="mapHelp">The district table in the Draw tab lists every district's population, deviation and vote share, and is the text equivalent of this map.</p>
+    <div class="labels" id="labels" aria-hidden="true"></div>
+    <div class="cursor" id="cursor" hidden></div>
+    <div class="cross" id="cross" hidden></div>
+    <div class="tools" role="toolbar" aria-label="Map tools">
+      <div class="cur" id="curSw" title="District you are painting" aria-hidden="true">1</div>
+      <button type="button" data-tool="paint" aria-pressed="true" title="Paint (B)" aria-label="Paint"><svg class="i" viewBox="0 0 24 24"><path d="M4 20c2.5 0 4-1.2 4-3.5a2.5 2.5 0 0 0-5 0"/><path d="M8 16.5 19.5 5a1.8 1.8 0 0 0-2.5-2.5L5.5 14"/></svg></button>
+      <button type="button" data-tool="erase" aria-pressed="false" title="Erase (E)" aria-label="Erase"><svg class="i" viewBox="0 0 24 24"><path d="M9 20h11"/><path d="m4.5 14.5 9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 18H7.5z"/><path d="m9 10 5 5"/></svg></button>
+      <button type="button" data-tool="pan" aria-pressed="false" title="Move the map (H, or hold space)" aria-label="Move the map"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3"/></svg></button>
+      <hr>
+      <button type="button" id="undoBtn" title="Undo (Ctrl or ⌘ Z)" aria-label="Undo" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button type="button" id="redoBtn" title="Redo (Shift Ctrl or ⌘ Z)" aria-label="Redo" disabled><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <button type="button" id="fitBtn" title="Fit the state (F)" aria-label="Fit the state in view"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <div class="sizer"><label for="sizeIn">Brush</label><input id="sizeIn" type="range" min="1" max="80" value="14" aria-valuetext="14 pixels"><output id="sizeOut">14</output></div>
+    <div class="modes" role="group" aria-label="Colour the map by">
+      <button type="button" data-mode="districts" aria-pressed="true">Districts</button>
+      <button type="button" data-mode="votes" aria-pressed="false">Votes</button>
+    </div>
+    <div class="collar">
+      <div class="scale" id="scale" aria-hidden="true"><span></span><i></i></div>
+      <div class="legend" id="legend" hidden><div>Two-party vote by precinct</div><div class="ramp"></div><div class="ends"><span>R +60</span><span>even</span><span>D +60</span></div></div>
+    </div>
+    <div class="hovercard" id="hover" hidden aria-hidden="true"></div>
+    <div class="banner" id="banner" hidden role="status"><span id="bannerText"></span><button class="btn" id="copySample" type="button">Edit a copy</button><button class="btn" id="backBtn" type="button">Back to your map</button></div>
+    <div class="loading" id="loading">Loading precincts…</div>
+  </section>
+
+  <aside class="docket" aria-label="Docket">
+    <div class="tabs" role="tablist" aria-label="Steps">
+      <button role="tab" id="t-draw" aria-controls="p-draw" aria-selected="true">Draw</button>
+      <button role="tab" id="t-ens" aria-controls="p-ens" aria-selected="false" tabindex="-1">Random maps</button>
+      <button role="tab" id="t-ver" aria-controls="p-ver" aria-selected="false" tabindex="-1">Verdict<span class="n" id="verN"></span></button>
+    </div>
+
+    <section class="panel" role="tabpanel" id="p-draw" aria-labelledby="t-draw">
+      <h2>Your map</h2>
+      <p class="lede" id="drawStatus">Choose a district in the table, then paint precincts on the map.</p>
+      <div class="row" style="margin:12px 0 4px">
+        <label class="field" style="flex:1;margin:0"><span>Start from</span><select id="startSel"></select></label>
+        <button class="btn" id="startBtn" type="button" style="align-self:flex-end">Load</button>
+      </div>
+      <p class="note" id="planNote" hidden></p>
+      <ul class="warns" id="warns" aria-live="polite"></ul>
+      <table class="returns" id="returns">
+        <caption id="retCap">District returns</caption>
+        <thead><tr><th scope="col">District</th><th scope="col">Population</th><th scope="col">Deviation</th><th scope="col">Democratic share</th><th scope="col">Winner</th></tr></thead>
+        <tbody id="retBody"></tbody>
+        <tfoot><tr><td id="footSeats" colspan="3"></td><td colspan="2" id="footVote"></td></tr></tfoot>
+      </table>
+      <p class="meta" id="idealNote" style="margin-top:10px"></p>
+      <p class="meta">Keys: 1–9 choose a district (0 for 10, Shift for 11–18), B paint, E erase, H move, [ and ] brush size, F fit.</p>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-ens" aria-labelledby="t-ens" hidden>
+      <h2>Random maps</h2>
+      <p class="lede">Your browser draws thousands of legal maps without looking at any votes, then counts how each would have voted. If your map's result is rare among them, something other than geography is shaping it.</p>
+      <form id="runForm">
+        <fieldset><legend>Population tolerance: how far each district may stray from equal size</legend>
+          <div class="seg" id="tolSeg"></div></fieldset>
+        <fieldset><legend>How many maps</legend>
+          <div class="seg" id="countSeg"></div></fieldset>
+        <div class="row"><button class="btn pri" id="runBtn" type="submit">Draw random maps</button><button class="btn" id="stopBtn" type="button" hidden>Stop</button></div>
+      </form>
+      <div class="reporting" id="reporting" hidden>
+        <div class="big" id="repBig"></div>
+        <progress id="repBar" max="1" value="0"></progress>
+        <div class="meta" id="repSub"></div>
+        <button class="btn" type="button" id="seeVerdict" style="margin-top:10px" hidden>See the verdict</button>
+      </div>
+      <p class="err" id="runErr" hidden role="alert"></p>
+      <details open>
+        <summary>What the random maps leave out</summary>
+        <ul>
+          <li><strong>The Voting Rights Act.</strong> Real maps must protect minority voters' ability to elect candidates they prefer, which can require particular districts. These maps ignore race entirely.</li>
+          <li><strong>County and city splits.</strong> Many states ask maps to keep counties and towns whole. These maps split them freely. The Draw tab counts your splits, but nothing here compares them.</li>
+          <li><strong>Compactness rules, communities of interest and incumbents.</strong> None are imposed, though ReCom tends to produce fairly compact districts on its own.</li>
+          <li><strong>Exact equality.</strong> Congressional districts are usually equal to within a person, drawn from census blocks. Whole precincts can't do that, so each random map only has to be within the tolerance you choose.</li>
+          <li><strong>Real candidates and turnout.</strong> Seats are counted with one statewide race's votes, as experts commonly do. Incumbency, local candidates and turnout are not modelled.</li>
+          <li><strong>Every possible map.</strong> ReCom samples a particular spread of maps, weighted by how many spanning trees each has. It is the method used in recent court cases, not a census of all maps.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>How ReCom draws a map</summary>
+        <ol>
+          <li>Start from a random legal map, cut from a random spanning tree of the precinct graph.</li>
+          <li>Pick two neighbouring districts at random and merge them.</li>
+          <li>Draw a uniformly random spanning tree through the merged precincts: a network linking them all with no loops.</li>
+          <li>Find the links whose removal splits the tree into two halves both within the population tolerance, and cut one at random. Each half is connected, so districts stay in one piece.</li>
+          <li>Record the map and repeat. Several chains run at once, one per processor core, after 100 warm-up steps each.</li>
+        </ol>
+        <p class="meta" style="margin-top:8px">DeFord, Duchin and Solomon, "Recombination: A Family of Markov Chains for Redistricting," Harvard Data Science Review (2021).</p>
+      </details>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-ver" aria-labelledby="t-ver" hidden>
+      <div id="verEmpty" class="empty">
+        <p>The verdict compares your map with random maps. Draw some first.</p>
+        <button class="btn pri" type="button" id="goEns">Go to random maps</button>
+      </div>
+      <div id="verBody" hidden>
+        <h2 class="sr">Verdict</h2>
+        <div id="rating"></div>
+        <p class="verdict" id="verdictText"></p>
+        <p class="meta" id="verdictSub"></p>
+        <p class="xel" id="verdictCross" hidden></p>
+        <p class="note" id="verdictNote" hidden></p>
+
+        <figure class="exhibit" id="ex1">
+          <figcaption><span class="sticker">Exhibit 1</span><h3>Seats won by Democrats</h3><button class="btn quiet" type="button" data-png="ex1" aria-label="Save Exhibit 1 as a PNG image">Save PNG</button></figcaption>
+          <div class="chart" id="c1"></div>
+          <p class="reading" id="r1"></p>
+          <details><summary>Show as a table</summary><div id="t1"></div></details>
+        </figure>
+
+        <figure class="exhibit" id="ex2">
+          <figcaption><span class="sticker">Exhibit 2</span><h3>Districts ranked from least to most Democratic</h3><button class="btn quiet" type="button" data-png="ex2" aria-label="Save Exhibit 2 as a PNG image">Save PNG</button></figcaption>
+          <div class="chart" id="c2"></div>
+          <p class="reading" id="r2"></p>
+          <details><summary>Show as a table</summary><div id="t2"></div></details>
+        </figure>
+
+        <figure class="exhibit" id="ex3">
+          <figcaption><span class="sticker">Exhibit 3</span><h3>Efficiency gap</h3><button class="btn quiet" type="button" data-png="ex3" aria-label="Save Exhibit 3 as a PNG image">Save PNG</button></figcaption>
+          <div class="chart" id="c3"></div>
+          <p class="reading" id="r3"></p>
+          <details><summary>Show as a table</summary><div id="t3"></div></details>
+        </figure>
+
+        <figure class="exhibit" id="ex4">
+          <figcaption><span class="sticker">Exhibit 4</span><h3>Mean–median difference</h3><button class="btn quiet" type="button" data-png="ex4" aria-label="Save Exhibit 4 as a PNG image">Save PNG</button></figcaption>
+          <div class="chart" id="c4"></div>
+          <p class="reading" id="r4"></p>
+          <details><summary>Show as a table</summary><div id="t4"></div></details>
+        </figure>
+
+        <figure class="exhibit" id="ex5">
+          <figcaption><span class="sticker">Exhibit 5</span><h3>Every election in the data</h3><button class="btn quiet" type="button" data-png="ex5" aria-label="Save Exhibit 5 as a PNG image">Save PNG</button></figcaption>
+          <div class="chart" id="c5"></div>
+          <p class="reading" id="r5"></p>
+          <details><summary>Show as a table</summary><div id="t5"></div></details>
+        </figure>
+
+        <section class="exhibit" aria-labelledby="flipH">
+          <h3 id="flipH" style="margin:0 0 8px">Flip through random maps</h3>
+          <div class="flip">
+            <button class="btn" type="button" id="prevS" aria-label="Previous random map">Previous</button>
+            <span class="who" id="sampleWho" aria-live="polite"></span>
+            <button class="btn" type="button" id="nextS" aria-label="Next random map">Next</button>
+          </div>
+        </section>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<dialog id="aboutDlg" aria-labelledby="aboutH">
+  <div class="hd"><h2 id="aboutH">About the data</h2><button class="btn quiet" type="button" data-close>Close</button></div>
+  <div class="bd" id="aboutBody"></div>
+</dialog>
+<dialog id="shareDlg" aria-labelledby="shareH">
+  <div class="hd"><h2 id="shareH">Share your map</h2><button class="btn quiet" type="button" data-close>Close</button></div>
+  <div class="bd">
+    <p>The link holds the whole map, so nothing is uploaded and there is no account. Anyone who opens it sees your districts and can run their own random maps.</p>
+    <div class="row" style="margin-bottom:18px"><button class="btn pri" type="button" id="copyLink">Copy link</button><span class="meta" id="linkLen"></span></div>
+    <h3>Files</h3>
+    <div class="row"><button class="btn" type="button" id="dlJson">Download plan (.json)</button><button class="btn" type="button" id="dlCsv">Download precinct list (.csv)</button></div>
+    <h3>Open a plan</h3>
+    <label class="meta" for="fileIn" style="display:block;margin-bottom:6px">An Ensemble .json file, or a .csv with a precinct ID column and a district column.</label>
+    <input type="file" id="fileIn" accept=".json,.csv,application/json,text/csv">
+    <p class="err" id="fileErr" hidden role="alert"></p>
+  </div>
+</dialog>
+<dialog id="exportDlg" aria-labelledby="exportH">
+  <div class="hd"><h2 id="exportH">Export images</h2><button class="btn quiet" type="button" data-close>Close</button></div>
+  <div class="bd">
+    <p>PNG images sized for a slide or a printed exhibit.</p>
+    <div class="row"><button class="btn pri" type="button" id="pngMap">Map</button><button class="btn" type="button" data-png="all" id="pngAll">All five exhibits</button></div>
+    <p class="meta" id="pngNote" style="margin-top:10px"></p>
+  </div>
+</dialog>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="vendor/earcut.min.js"></script>
+<script src="recom.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const fmt = new Intl.NumberFormat('en-US');
+const pct = (x, d = 1) => (x * 100).toFixed(d) + '%';
+const sgnPct = (x, d = 1) => (x > 0 ? '+' : x < 0 ? '−' : '±') + Math.abs(x * 100).toFixed(d) + '%';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// District washes, chosen by search (see tools/README.md) so that every pair stays at least ΔE 11 apart
+// under normal, protan, deutan and tritan vision, and consecutive numbers at least ΔE 14. Muted and light so
+// ink labels read on all of them; no reds, which collapse into greens for red-green colour blindness and
+// would also look partisan beside the vote colours. Index 0 is "not yet assigned".
+const PAL = ['#FAFBFA', '#B0D0F8', '#C89858', '#48A898', '#80F0D8', '#B8B0F8', '#E8C078', '#7098A8', '#A0E8F0', '#C0E0B8',
+  '#A89060', '#8890C0', '#68C8C0', '#D8E0A0', '#98C0A0', '#6898E0', '#909878', '#B0C088', '#80B8D0'];
+const INK = '#1E2733';
+const NONE = 0xFFFFFFFF;
+const TOLS = [0.005, 0.01, 0.02, 0.05];
+const COUNTS = [10000, 25000, 50000, 100000];
+
+const S = {
+  states: [], key: null, meta: null, G: null, D: [], R: [], plans: {}, county: null, centroid: null, names: null,
+  e: 0, plan: null, shown: null, sample: -1, hist: [], fut: [], stroke: null,
+  tool: 'paint', district: 1, brush: 14, mode: 'districts', tol: 0.01, count: 50000,
+  ens: null, cam: { s: 1, tx: 0, ty: 0 }, hover: -1, kbd: false,
+};
+
+// ======================= WebGL =======================
+const canvas = $('map');
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: false });
+const GLX = {};
+function shader(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function program(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, shader(gl.VERTEX_SHADER, vs)); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name; u[name] = gl.getUniformLocation(p, name); }
+  return { p, u };
+}
+const COMMON = `
+ivec2 tc(uint i){ return ivec2(int(i & 2047u), int(i >> 11u)); }
+vec4 place(vec2 p){ return vec4(p.x / uView.x * 2.0 - 1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0); }`;
+function initGL() {
+  GLX.fill = program(`#version 300 es
+    precision highp float;
+    layout(location=0) in vec2 aPos; layout(location=1) in uint aPid;
+    uniform float uS; uniform vec2 uT; uniform vec2 uView;
+    flat out uint vPid;
+    ${COMMON}
+    void main(){ vPid = aPid; gl_Position = place(aPos * uS + uT); }`,
+  `#version 300 es
+    precision highp float; precision highp int; precision highp usampler2D;
+    flat in uint vPid;
+    uniform usampler2D uAssign; uniform sampler2D uPal; uniform sampler2D uVote; uniform int uMode; uniform uint uHover;
+    out vec4 o;
+    ivec2 tc(uint i){ return ivec2(int(i & 2047u), int(i >> 11u)); }
+    void main(){
+      uint d = texelFetch(uAssign, tc(vPid), 0).r;
+      vec3 c = uMode == 1 ? texelFetch(uVote, tc(vPid), 0).rgb : texelFetch(uPal, ivec2(int(d), 0), 0).rgb;
+      if (vPid == uHover) c = mix(c, vec3(0.118, 0.153, 0.2), 0.25);
+      o = vec4(c, 1.0);
+    }`);
+  GLX.line = program(`#version 300 es
+    precision highp float; precision highp int; precision highp usampler2D;
+    layout(location=0) in vec4 aAB; layout(location=1) in uvec2 aP; layout(location=2) in uint aF;
+    uniform float uS; uniform vec2 uT; uniform vec2 uView; uniform float uW; uniform int uPass; uniform usampler2D uAssign;
+    ${COMMON}
+    void main(){
+      bool on;
+      if (uPass == 0) on = true;
+      else if (uPass == 1) on = (aF & 1u) != 0u;
+      else if (uPass == 2) on = aP.y != 0xFFFFFFFFu && texelFetch(uAssign, tc(aP.x), 0).r != texelFetch(uAssign, tc(aP.y), 0).r;
+      else on = aP.y == 0xFFFFFFFFu;
+      if (!on) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      vec2 a = aAB.xy * uS + uT, b = aAB.zw * uS + uT;
+      vec2 d = b - a; float L = length(d); d = L > 0.0 ? d / L : vec2(1.0, 0.0);
+      vec2 n = vec2(-d.y, d.x);
+      int id = gl_VertexID;
+      float t = (id == 1 || id == 4 || id == 5) ? 1.0 : 0.0;
+      float sd = (id == 2 || id == 3 || id == 5) ? 1.0 : -1.0;
+      gl_Position = place(mix(a, b, t) + n * sd * uW * 0.5 + d * (t * 2.0 - 1.0) * uW * 0.5);
+    }`,
+  `#version 300 es
+    precision highp float; uniform vec4 uC; out vec4 o; void main(){ o = uC; }`);
+  GLX.assignTex = gl.createTexture();
+  GLX.palTex = gl.createTexture();
+  GLX.voteTex = gl.createTexture();
+  const pal = new Uint8Array(32 * 4);
+  PAL.forEach((h, i) => { pal.set([parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), 255], i * 4); });
+  texture(GLX.palTex, gl.RGBA8, 32, 1, gl.RGBA, gl.UNSIGNED_BYTE, pal);
+}
+function texture(t, internal, w, h, format, type, data) {
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, data);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+const texH = n => Math.ceil(n / 2048);
+function uploadAssign(arr) {
+  const h = texH(S.meta.precincts), buf = GLX.assignBuf || (GLX.assignBuf = new Uint8Array(2048 * h));
+  buf.set(arr);
+  gl.bindTexture(gl.TEXTURE_2D, GLX.assignTex);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2048, h, gl.RED_INTEGER, gl.UNSIGNED_BYTE, buf);
+  redraw();
+}
+/** Precinct colours for the "Votes" view: ColorBrewer RdBu, by two-party margin. */
+const RDBU = [[178, 24, 43], [239, 138, 98], [253, 219, 199], [247, 247, 247], [209, 229, 240], [103, 169, 207], [33, 102, 172]];
+function rdbu(share) { // share = Democratic two-party share
+  const m = Math.max(-0.6, Math.min(0.6, (share - 0.5) * 2)); // margin, clamped to ±60 points
+  const x = (m + 0.6) / 1.2 * 6, i = Math.min(5, Math.floor(x)), f = x - i, a = RDBU[i], b = RDBU[i + 1];
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+}
+function uploadVotes() {
+  const n = S.meta.precincts, h = texH(n), buf = new Uint8Array(2048 * h * 4), D = S.D[S.e], R = S.R[S.e];
+  for (let i = 0; i < n; i++) {
+    const T = D[i] + R[i];
+    const c = T > 0 ? rdbu(D[i] / T) : [214, 219, 222];
+    buf[i * 4] = c[0]; buf[i * 4 + 1] = c[1]; buf[i * 4 + 2] = c[2]; buf[i * 4 + 3] = 255;
+  }
+  texture(GLX.voteTex, gl.RGBA8, 2048, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  redraw();
+}
+
+/** Triangles, shared boundary segments and a spatial index, from geometry.bin. */
+function buildGeometry(meta, buf) {
+  const pts = Recom.section(meta, buf, 'points'), rs = Recom.section(meta, buf, 'ringStart');
+  const rp = Recom.section(meta, buf, 'ringPrecinct'), rh = Recom.section(meta, buf, 'ringHole');
+  const nR = rp.length, nP = pts.length / 2, n = meta.precincts;
+  const pid = new Uint32Array(nP);
+  for (let r = 0; r < nR; r++) pid.fill(rp[r], rs[r], rs[r + 1]);
+  // triangles: an outer ring and the holes after it are contiguous, so earcut can read them in place
+  const idx = [];
+  for (let r = 0; r < nR;) {
+    let e = r + 1;
+    while (e < nR && rh[e] && rp[e] === rp[r]) e++;
+    const base = rs[r], holes = [];
+    for (let h = r + 1; h < e; h++) holes.push(rs[h] - base);
+    const tri = earcut(pts.subarray(base * 2, rs[e] * 2), holes.length ? holes : null, 2);
+    for (let i = 0; i < tri.length; i++) idx.push(tri[i] + base);
+    r = e;
+  }
+  // shared boundary segments: both sides of a boundary carry identical simplified vertices
+  const vid = new Uint32Array(nP), pmap = new Map();
+  for (let i = 0; i < nP; i++) {
+    const key = pts[2 * i] * 65536 + pts[2 * i + 1];
+    let id = pmap.get(key);
+    if (id === undefined) { id = pmap.size; pmap.set(key, id); }
+    vid[i] = id;
+  }
+  const NP = pmap.size, smap = new Map();
+  const sAB = new Uint16Array(nP * 4), sA = new Uint32Array(nP), sB = new Uint32Array(nP).fill(NONE), drop = new Uint8Array(nP);
+  let m = 0;
+  for (let r = 0; r < nR; r++) {
+    const a0 = rs[r], a1 = rs[r + 1], p = rp[r];
+    for (let i = a0; i < a1; i++) {
+      const j = i + 1 < a1 ? i + 1 : a0, u = vid[i], v = vid[j];
+      if (u === v) continue;
+      const key = u < v ? u * NP + v : v * NP + u;
+      const s = smap.get(key);
+      if (s === undefined) {
+        smap.set(key, m);
+        sAB[4 * m] = pts[2 * i]; sAB[4 * m + 1] = pts[2 * i + 1]; sAB[4 * m + 2] = pts[2 * j]; sAB[4 * m + 3] = pts[2 * j + 1];
+        sA[m] = p; m++;
+      } else if (sA[s] === p) drop[s] = 1; // internal edge between two parts of one precinct
+      else if (sB[s] === NONE) sB[s] = p;
+    }
+  }
+  const county = S.county, segP = new Uint32Array(m * 2), segF = new Uint8Array(m);
+  let k = 0;
+  const segAB = new Uint16Array(m * 4);
+  for (let s = 0; s < m; s++) {
+    if (drop[s] && sB[s] === NONE) continue;
+    segAB.set(sAB.subarray(4 * s, 4 * s + 4), 4 * k);
+    segP[2 * k] = sA[s]; segP[2 * k + 1] = sB[s];
+    segF[k] = sB[s] !== NONE && county[sA[s]] !== county[sB[s]] ? 1 : 0;
+    k++;
+  }
+  // spatial index: precinct bounding boxes in a 96 × 96 grid
+  const bb = new Float32Array(n * 4).fill(NaN);
+  for (let r = 0; r < nR; r++) {
+    const p = rp[r];
+    for (let i = rs[r]; i < rs[r + 1]; i++) {
+      const x = pts[2 * i], y = pts[2 * i + 1];
+      if (!(bb[4 * p] <= x)) bb[4 * p] = x; if (!(bb[4 * p + 2] >= x)) bb[4 * p + 2] = x;
+      if (!(bb[4 * p + 1] <= y)) bb[4 * p + 1] = y; if (!(bb[4 * p + 3] >= y)) bb[4 * p + 3] = y;
+    }
+  }
+  const CELLS = 96, cw = (meta.grid + 1) / CELLS, cells = Array.from({ length: CELLS * CELLS }, () => []);
+  for (let p = 0; p < n; p++) {
+    if (isNaN(bb[4 * p])) continue;
+    const x0 = Math.floor(bb[4 * p] / cw), x1 = Math.floor(bb[4 * p + 2] / cw), y0 = Math.floor(bb[4 * p + 1] / cw), y1 = Math.floor(bb[4 * p + 3] / cw);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cells[y * CELLS + x].push(p);
+  }
+  const ringsOf = Array.from({ length: n }, () => []);
+  for (let r = 0; r < nR; r++) ringsOf[rp[r]].push(r);
+  return { pts, rs, pid, idx: Uint32Array.from(idx), segAB: segAB.subarray(0, k * 4), segP: segP.subarray(0, k * 2), segF: segF.subarray(0, k), nSeg: k, bb, cells, CELLS, cw, ringsOf };
+}
+function uploadGeometry(g) {
+  if (GLX.vao) { gl.deleteVertexArray(GLX.vao); gl.deleteVertexArray(GLX.lvao); GLX.bufs.forEach(b => gl.deleteBuffer(b)); }
+  const buf = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); GLX.bufs.push(b); return b; };
+  GLX.bufs = [];
+  GLX.vao = gl.createVertexArray(); gl.bindVertexArray(GLX.vao);
+  buf(gl.ARRAY_BUFFER, g.pts); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.UNSIGNED_SHORT, false, 0, 0);
+  buf(gl.ARRAY_BUFFER, g.pid); gl.enableVertexAttribArray(1); gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0);
+  buf(gl.ELEMENT_ARRAY_BUFFER, g.idx);
+  GLX.nIdx = g.idx.length;
+  GLX.lvao = gl.createVertexArray(); gl.bindVertexArray(GLX.lvao);
+  buf(gl.ARRAY_BUFFER, g.segAB); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.UNSIGNED_SHORT, false, 0, 0); gl.vertexAttribDivisor(0, 1);
+  buf(gl.ARRAY_BUFFER, g.segP); gl.enableVertexAttribArray(1); gl.vertexAttribIPointer(1, 2, gl.UNSIGNED_INT, 0, 0); gl.vertexAttribDivisor(1, 1);
+  buf(gl.ARRAY_BUFFER, g.segF); gl.enableVertexAttribArray(2); gl.vertexAttribIPointer(2, 1, gl.UNSIGNED_BYTE, 0, 0); gl.vertexAttribDivisor(2, 1);
+  gl.bindVertexArray(null);
+  GLX.nSeg = g.nSeg;
+  const h = texH(S.meta.precincts);
+  GLX.assignBuf = null;
+  texture(GLX.assignTex, gl.R8UI, 2048, h, gl.RED_INTEGER, gl.UNSIGNED_BYTE, new Uint8Array(2048 * h));
+}
+
+let frame = 0;
+function redraw() { if (!frame) frame = requestAnimationFrame(draw); }
+function draw() {
+  frame = 0;
+  if (!S.geo || !gl) return;
+  const dpr = devicePixelRatio || 1, cw = canvas.clientWidth, ch = canvas.clientHeight;
+  if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0xDC / 255, 0xE4 / 255, 0xE6 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  const { s, tx, ty } = S.cam;
+  // fills
+  const F = GLX.fill; gl.useProgram(F.p);
+  gl.uniform1f(F.u.uS, s); gl.uniform2f(F.u.uT, tx, ty); gl.uniform2f(F.u.uView, cw, ch);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, GLX.assignTex); gl.uniform1i(F.u.uAssign, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, GLX.palTex); gl.uniform1i(F.u.uPal, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, GLX.voteTex); gl.uniform1i(F.u.uVote, 2);
+  gl.uniform1i(F.u.uMode, S.mode === 'votes' ? 1 : 0);
+  gl.uniform1ui(F.u.uHover, S.hover >= 0 ? S.hover : NONE);
+  gl.bindVertexArray(GLX.vao);
+  gl.drawElements(gl.TRIANGLES, GLX.nIdx, gl.UNSIGNED_INT, 0);
+  // lines, light to heavy
+  const L = GLX.line; gl.useProgram(L.p);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform1f(L.u.uS, s); gl.uniform2f(L.u.uT, tx, ty); gl.uniform2f(L.u.uView, cw, ch); gl.uniform1i(L.u.uAssign, 0);
+  gl.bindVertexArray(GLX.lvao);
+  const pass = (p, w, r, g, b, a) => { gl.uniform1i(L.u.uPass, p); gl.uniform1f(L.u.uW, w); gl.uniform4f(L.u.uC, r, g, b, a); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, GLX.nSeg); };
+  const precPx = Math.sqrt(S.meta.size[0] * S.meta.size[1] * 0.55 / S.meta.precincts) * s; // typical precinct width on screen
+  const pa = Math.max(0, Math.min(1, (precPx - 7) / 28));
+  if (pa > 0) pass(0, 1, 0.118, 0.153, 0.2, 0.28 * pa);
+  pass(1, 1.1, 0.118, 0.153, 0.2, 0.42);
+  pass(2, 5.5, 1, 1, 1, 0.85);
+  pass(2, 2.2, 0.118, 0.153, 0.2, 1);
+  pass(3, 1.6, 0.118, 0.153, 0.2, 0.9);
+  gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);
+  placeLabels(); drawScale();
+}
+
+// ======================= camera =======================
+function fit() {
+  const cw = canvas.clientWidth, ch = canvas.clientHeight, [w, h] = S.meta.size, pad = Math.min(48, cw * 0.06);
+  const mob = matchMedia('(max-width:860px)').matches;
+  const top = mob ? 54 : 24, bottom = mob ? 64 : 24, left = mob ? pad : 72;
+  const s = Math.min((cw - left - pad) / w, (ch - top - bottom) / h);
+  S.cam = { s, tx: left + (cw - left - pad - w * s) / 2, ty: top + (ch - top - bottom - h * s) / 2 };
+  S.minS = s * 0.6; S.moved = false;
+  redraw();
+}
+function zoomAt(x, y, f) {
+  const c = S.cam, ns = Math.max(S.minS || 0, Math.min(c.s * f, 2.5));
+  const k = ns / c.s;
+  c.tx = x - (x - c.tx) * k; c.ty = y - (y - c.ty) * k; c.s = ns; S.moved = true;
+  redraw();
+}
+const toWorld = (x, y) => [(x - S.cam.tx) / S.cam.s, (y - S.cam.ty) / S.cam.s];
+
+function drawScale() {
+  const mpp = S.meta.metresPerUnit / S.cam.s; // metres per CSS pixel
+  const target = 110 * mpp / 1609.344; // miles in about 110 px
+  const nice = [1, 2, 5, 10, 20, 25, 50, 100, 200];
+  let mi = nice[0];
+  for (const v of nice) if (v <= target) mi = v;
+  const px = mi * 1609.344 / mpp;
+  const el = $('scale');
+  el.querySelector('span').textContent = mi + (mi === 1 ? ' mile' : ' miles');
+  el.querySelector('i').style.width = px.toFixed(0) + 'px';
+}
+
+// ======================= picking & painting =======================
+function pick(wx, wy) {
+  const g = S.geo, c = Math.floor(wx / g.cw), r = Math.floor(wy / g.cw);
+  if (c < 0 || r < 0 || c >= g.CELLS || r >= g.CELLS) return -1;
+  for (const p of g.cells[r * g.CELLS + c]) {
+    if (wx < g.bb[4 * p] || wx > g.bb[4 * p + 2] || wy < g.bb[4 * p + 1] || wy > g.bb[4 * p + 3]) continue;
+    let inside = false;
+    for (const ring of g.ringsOf[p]) {
+      const a0 = g.rs[ring], a1 = g.rs[ring + 1], P = g.pts;
+      for (let i = a0, j = a1 - 1; i < a1; j = i++) {
+        const xi = P[2 * i], yi = P[2 * i + 1], xj = P[2 * j], yj = P[2 * j + 1];
+        if ((yi > wy) !== (yj > wy) && wx < (xj - xi) * (wy - yi) / (yj - yi) + xi) inside = !inside;
+      }
+    }
+    if (inside) return p;
+  }
+  return -1;
+}
+/** Precincts under a brush of radius r (world units) at (wx, wy): the one containing the point, plus every precinct whose centre is inside the circle. */
+function brushAt(wx, wy, r, out) {
+  const hit = pick(wx, wy);
+  if (hit >= 0) out.add(hit);
+  const g = S.geo, C = S.centroid;
+  const c0 = Math.max(0, Math.floor((wx - r) / g.cw)), c1 = Math.min(g.CELLS - 1, Math.floor((wx + r) / g.cw));
+  const r0 = Math.max(0, Math.floor((wy - r) / g.cw)), r1 = Math.min(g.CELLS - 1, Math.floor((wy + r) / g.cw));
+  for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) for (const p of g.cells[y * g.CELLS + x]) {
+    const dx = C[2 * p] - wx, dy = C[2 * p + 1] - wy;
+    if (dx * dx + dy * dy <= r * r) out.add(p);
+  }
+}
+function paintSegment(x0, y0, x1, y1) {
+  if (S.sample >= 0) return;
+  const to = S.tool === 'erase' ? 0 : S.district;
+  const r = Math.max(0.5, S.brush / 2) / S.cam.s, set = new Set();
+  const [ax, ay] = toWorld(x0, y0), [bx, by] = toWorld(x1, y1);
+  const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / Math.max(r * 0.5, 1 / S.cam.s)));
+  for (let i = 0; i <= steps; i++) brushAt(ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps, S.brush <= 1 ? 0 : r, set);
+  let changed = false;
+  for (const p of set) {
+    if (S.plan[p] === to) continue;
+    if (!S.stroke.has(p)) S.stroke.set(p, S.plan[p]);
+    S.plan[p] = to; changed = true;
+  }
+  if (changed) { uploadAssign(S.plan); scheduleTally(); }
+}
+function endStroke() {
+  const st = S.stroke; S.stroke = null;
+  if (!st || !st.size) return;
+  const ids = Uint32Array.from(st.keys()), from = Uint8Array.from(st.values()), to = new Uint8Array(ids.length);
+  ids.forEach((p, i) => { to[i] = S.plan[p]; });
+  S.hist.push({ ids, from, to }); if (S.hist.length > 300) S.hist.shift();
+  S.fut = [];
+  committed();
+}
+function applyChange(c, back) {
+  const v = back ? c.from : c.to;
+  c.ids.forEach((p, i) => { S.plan[p] = v[i]; });
+  uploadAssign(S.plan); committed();
+}
+function undo() { if (S.sample >= 0) return; const c = S.hist.pop(); if (c) { S.fut.push(c); applyChange(c, true); } }
+function redo() { if (S.sample >= 0) return; const c = S.fut.pop(); if (c) { S.hist.push(c); applyChange(c, false); } }
+/** Replace the whole plan as one undoable change. */
+function setPlan(arr) {
+  const ids = [], from = [], to = [];
+  for (let p = 0; p < arr.length; p++) if (arr[p] !== S.plan[p]) { ids.push(p); from.push(S.plan[p]); to.push(arr[p]); }
+  if (!ids.length) return;
+  const c = { ids: Uint32Array.from(ids), from: Uint8Array.from(from), to: Uint8Array.from(to) };
+  S.hist.push(c); S.fut = [];
+  applyChange(c, false);
+}
+function committed() {
+  if (S.hover >= 0) { const h = S.hover; S.hover = -2; setHover(h); }
+  $('undoBtn').disabled = !S.hist.length; $('redoBtn').disabled = !S.fut.length;
+  scheduleTally(); computeAnchors(); save(); renderVerdict();
+}
+
+// ======================= pointer & keyboard =======================
+const ptrs = new Map();
+let drag = null, spaceDown = false;
+canvas.addEventListener('pointerdown', e => {
+  canvas.focus({ preventScroll: true });
+  canvas.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  S.kbd = false; $('cross').hidden = true;
+  if (ptrs.size === 2) {
+    // second finger: this is a pinch, so take back anything the first finger just painted
+    if (drag && drag.kind === 'paint') { const st = S.stroke; S.stroke = null; if (st && st.size && performance.now() - drag.t < 400) { st.forEach((v, p) => { S.plan[p] = v; }); uploadAssign(S.plan); scheduleTally(); } else if (st) { S.stroke = st; endStroke(); } }
+    const [a, b] = [...ptrs.values()];
+    drag = { kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    return;
+  }
+  const panning = e.button === 1 || e.button === 2 || S.tool === 'pan' || spaceDown || S.sample >= 0;
+  if (panning) { drag = { kind: 'pan', x: e.offsetX, y: e.offsetY }; canvas.style.cursor = 'grabbing'; return; }
+  if (e.button !== 0) return;
+  drag = { kind: 'paint', x: e.offsetX, y: e.offsetY, t: performance.now() };
+  S.stroke = new Map();
+  paintSegment(e.offsetX, e.offsetY, e.offsetX, e.offsetY);
+});
+canvas.addEventListener('pointermove', e => {
+  const x = e.offsetX, y = e.offsetY;
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x, y });
+  if (e.pointerType === 'mouse' || e.pointerType === 'pen') moveCursor(x, y);
+  if (!drag) { if (e.pointerType !== 'touch') hoverAt(x, y); return; }
+  if (drag.kind === 'pinch' && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    S.cam.tx += mx - drag.mx; S.cam.ty += my - drag.my;
+    zoomAt(mx, my, d / (drag.d || d));
+    drag.d = d; drag.mx = mx; drag.my = my;
+  } else if (drag.kind === 'pan') {
+    S.cam.tx += x - drag.x; S.cam.ty += y - drag.y; drag.x = x; drag.y = y; S.moved = true; redraw();
+  } else if (drag.kind === 'paint') {
+    paintSegment(drag.x, drag.y, x, y); drag.x = x; drag.y = y;
+    if (e.pointerType !== 'touch') hoverAt(x, y);
+  }
+});
+function pointerEnd(e) {
+  ptrs.delete(e.pointerId);
+  if (drag && drag.kind === 'paint') endStroke();
+  if (drag && drag.kind === 'pinch' && ptrs.size === 1) { const [a] = [...ptrs.values()]; drag = { kind: 'pan', x: a.x, y: a.y }; return; }
+  if (!ptrs.size) { drag = null; canvas.style.cursor = ''; }
+}
+canvas.addEventListener('pointerup', pointerEnd);
+canvas.addEventListener('pointercancel', pointerEnd);
+canvas.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { $('cursor').hidden = true; setHover(-1); } });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : e.ctrlKey ? 0.01 : 0.0018));
+  zoomAt(e.offsetX, e.offsetY, f);
+  moveCursor(e.offsetX, e.offsetY);
+}, { passive: false });
+function moveCursor(x, y) {
+  const c = $('cursor');
+  if (S.tool === 'pan' || S.sample >= 0) { c.hidden = true; canvas.style.cursor = drag ? 'grabbing' : 'grab'; return; }
+  canvas.style.cursor = 'crosshair';
+  const d = Math.max(6, S.brush);
+  c.hidden = false; c.style.left = x + 'px'; c.style.top = y + 'px'; c.style.width = c.style.height = d + 'px';
+}
+function hoverAt(x, y) { const [wx, wy] = toWorld(x, y); setHover(pick(wx, wy)); }
+function setHover(p) {
+  if (p === S.hover) return;
+  S.hover = p; redraw();
+  const card = $('hover');
+  if (p < 0) { card.hidden = true; return; }
+  if (!S.names) loadNames();
+  const D = S.D[S.e][p], R = S.R[S.e][p], T = D + R, d = S.shown[p];
+  card.hidden = false;
+  card.innerHTML = `<b>${esc(S.names ? S.names.names[p] || 'Precinct' : 'Precinct')}</b>
+    <span class="meta">${esc(S.meta.unit)} ${esc(S.names ? S.names.ids[p] : '')}</span>
+    <dl><dt>Population</dt><dd>${fmt.format(S.G.pop[p])}</dd>
+    <dt>Democratic</dt><dd>${fmt.format(Math.round(D))}${T ? ' (' + pct(D / T) + ')' : ''}</dd>
+    <dt>Republican</dt><dd>${fmt.format(Math.round(R))}${T ? ' (' + pct(R / T) + ')' : ''}</dd>
+    <dt>District</dt><dd>${d ? d : 'none yet'}</dd></dl>`;
+}
+async function loadNames() {
+  if (S.namesLoading) return; S.namesLoading = true;
+  try { S.names = await (await fetch(`data/${S.key}/names.json`)).json(); if (S.hover >= 0) { const h = S.hover; S.hover = -2; setHover(h); } } catch (e) { S.namesLoading = false; }
+}
+
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t.closest && t.closest('input:not([type=radio]):not([type=range]),select,textarea,dialog')) return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  if (mod || e.altKey) return;
+  const onMap = t === canvas;
+  if (onMap) {
+    const step = 60, map = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    if (map[e.key]) { e.preventDefault(); S.moved = true; S.cam.tx += map[e.key][0]; S.cam.ty += map[e.key][1]; showCross(); redraw(); return; }
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1.4); showCross(); return; }
+    if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1 / 1.4); showCross(); return; }
+    if ((e.key === ' ' || e.key === 'Enter') && S.kbd) {
+      e.preventDefault();
+      const x = canvas.clientWidth / 2, y = canvas.clientHeight / 2;
+      S.stroke = new Map(); paintSegment(x, y, x, y); endStroke(); hoverAt(x, y);
+      announce(S.hover >= 0 ? `${S.names ? S.names.names[S.hover] : 'The precinct'} is now in ${S.plan[S.hover] ? 'district ' + S.plan[S.hover] : 'no district'}.` : 'No precinct under the crosshair.');
+      return;
+    }
+  }
+  if (e.key === ' ' && onMap) { e.preventDefault(); spaceDown = true; return; }
+  if (t.closest && t.closest('button,a,summary') && (e.key === ' ' || e.key === 'Enter')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'b') setTool('paint');
+  else if (k === 'e') setTool('erase');
+  else if (k === 'h') setTool('pan');
+  else if (k === 'f') fit();
+  else if (k === '[') setBrush(S.brush - (S.brush > 20 ? 5 : 2));
+  else if (k === ']') setBrush(S.brush + (S.brush >= 20 ? 5 : 2));
+  else if (/^[0-9]$/.test(e.key) || (e.shiftKey && /^Digit[0-9]$/.test(e.code))) {
+    let d = +(e.code && e.code.startsWith('Digit') ? e.code.slice(5) : e.key); if (d === 0) d = 10;
+    if (e.shiftKey) d += 10;
+    if (d >= 1 && d <= S.meta.seats) { selectDistrict(d); setTool('paint'); }
+  }
+});
+document.addEventListener('keyup', e => { if (e.key === ' ') spaceDown = false; });
+canvas.addEventListener('focus', () => { if (!ptrs.size) showCross(); });
+canvas.addEventListener('blur', () => { $('cross').hidden = true; S.kbd = false; });
+function showCross() { S.kbd = true; $('cross').hidden = false; hoverAt(canvas.clientWidth / 2, canvas.clientHeight / 2); }
+
+function setTool(t) {
+  S.tool = t;
+  document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === t));
+  $('cursor').hidden = true; canvas.style.cursor = t === 'pan' ? 'grab' : 'crosshair';
+}
+function setBrush(v) {
+  S.brush = Math.max(1, Math.min(80, Math.round(v)));
+  $('sizeIn').value = S.brush; $('sizeOut').textContent = S.brush;
+  $('sizeIn').setAttribute('aria-valuetext', S.brush === 1 ? 'One precinct at a time' : S.brush + ' pixels');
+}
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('sizeIn').oninput = e => setBrush(+e.target.value);
+$('undoBtn').onclick = undo; $('redoBtn').onclick = redo; $('fitBtn').onclick = fit;
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+  S.mode = b.dataset.mode;
+  document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('legend').hidden = S.mode !== 'votes'; redraw();
+});
+
+// ======================= district labels =======================
+let anchors = [];
+function computeAnchors() {
+  const k = S.meta.seats, C = S.centroid, a = S.shown, sx = new Float64Array(k + 1), sy = new Float64Array(k + 1), c = new Float64Array(k + 1), pop = S.G.pop;
+  for (let p = 0; p < a.length; p++) { const d = a[p]; if (!d) continue; const w = pop[p] + 1; sx[d] += C[2 * p] * w; sy[d] += C[2 * p + 1] * w; c[d] += w; }
+  const best = new Float64Array(k + 1).fill(Infinity); anchors = new Array(k + 1).fill(null);
+  for (let p = 0; p < a.length; p++) {
+    const d = a[p]; if (!d) continue;
+    const dx = C[2 * p] - sx[d] / c[d], dy = C[2 * p + 1] - sy[d] / c[d], q = dx * dx + dy * dy;
+    if (q < best[d]) { best[d] = q; anchors[d] = [C[2 * p], C[2 * p + 1]]; }
+  }
+  const box = $('labels');
+  if (box.children.length !== k) box.innerHTML = Array.from({ length: k }, (_, i) => `<b>${i + 1}</b>`).join('');
+  placeLabels();
+}
+function placeLabels() {
+  const box = $('labels'); if (!box.children.length) return;
+  const placed = [];
+  for (let d = 1; d <= S.meta.seats; d++) {
+    const el = box.children[d - 1], an = anchors[d];
+    if (!an) { el.hidden = true; continue; }
+    el.hidden = false;
+    let x = an[0] * S.cam.s + S.cam.tx, y = an[1] * S.cam.s + S.cam.ty;
+    for (let tries = 0; tries < 6; tries++) { // nudge apart labels that would overlap
+      const hit = placed.find(p => Math.abs(p[0] - x) < 20 && Math.abs(p[1] - y) < 16);
+      if (!hit) break;
+      y = hit[1] + (y >= hit[1] ? 17 : -17);
+    }
+    placed.push([x, y]);
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+  }
+}
+
+// ======================= the live tally =======================
+let tallyTimer = 0;
+function scheduleTally() { if (!tallyTimer) tallyTimer = setTimeout(() => { tallyTimer = 0; tally(); }, 60); }
+function planStats(a) {
+  const k = S.meta.seats, G = S.G;
+  const pop = Recom.districtPops(G, a, k), D = Recom.tally(G, a, k, S.D[S.e]), R = Recom.tally(G, a, k, S.R[S.e]);
+  const seen = new Uint8Array(G.n), pieces = new Int32Array(k + 1);
+  for (let d = 1; d <= k; d++) pieces[d] = Recom.pieces(G, a, d, seen);
+  const ideal = S.meta.population / k;
+  let unassigned = 0; for (let p = 0; p < a.length; p++) if (!a[p]) unassigned++;
+  // counties split between districts (ignoring unassigned precincts)
+  const first = new Int16Array(S.meta.counties).fill(-1), split = new Uint8Array(S.meta.counties);
+  for (let p = 0; p < a.length; p++) { const d = a[p]; if (!d) continue; const c = S.county[p]; if (first[c] < 0) first[c] = d; else if (first[c] !== d) split[c] = 1; }
+  const complete = !unassigned && pop.slice(1).every(x => x > 0);
+  return { k, pop, D, R, pieces, ideal, unassigned, splits: split.reduce((s, x) => s + x, 0), complete, score: complete ? Recom.score(D, R, k) : null };
+}
+function buildTable() {
+  const k = S.meta.seats;
+  $('retBody').innerHTML = Array.from({ length: k }, (_, i) => {
+    const d = i + 1;
+    return `<tr data-d="${d}"><td><label><input type="radio" name="brushD" value="${d}"${d === S.district ? ' checked' : ''}><span class="sw" style="background:${PAL[d]}">${d}</span><span class="sr">District ${d}</span><span class="flag"></span></label></td>
+      <td class="pop"></td><td class="dev"></td><td><span class="share"><span class="v"></span><span class="b" aria-hidden="true"><i></i></span></span></td><td class="win"></td></tr>`;
+  }).join('');
+  $('retBody').querySelectorAll('tr').forEach(tr => tr.addEventListener('click', e => { if (!e.target.closest('input')) selectDistrict(+tr.dataset.d); }));
+  $('retBody').querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => { selectDistrict(+inp.value); }));
+  selectDistrict(Math.min(S.district, k));
+}
+function selectDistrict(d) {
+  S.district = d;
+  $('retBody').querySelectorAll('tr').forEach(tr => {
+    const on = +tr.dataset.d === d; tr.classList.toggle('on', on);
+    const inp = tr.querySelector('input'); if (inp.checked !== on) inp.checked = on;
+  });
+  const sw = $('curSw'); sw.textContent = d; sw.style.background = PAL[d];
+  if (S.tool === 'erase') setTool('paint');
+}
+function tally() {
+  if (!S.meta) return;
+  const st = planStats(S.plan), k = st.k, rows = $('retBody').children, tol = S.tol;
+  S.stats = st;
+  const e = S.meta.elections[S.e];
+  $('retCap').textContent = `District returns, ${e.label}`;
+  let seatsD = 0, seatsR = 0, drawn = 0;
+  const warns = [], broken = [], uneven = [];
+  for (let d = 1; d <= k; d++) {
+    const tr = rows[d - 1], p = st.pop[d], dev = p ? (p - st.ideal) / st.ideal : null, T = st.D[d] + st.R[d];
+    if (p) drawn++;
+    tr.querySelector('.pop').textContent = p ? fmt.format(p) : '—';
+    const dv = tr.querySelector('.dev');
+    dv.textContent = p ? sgnPct(dev, 2) : '—';
+    dv.className = 'dev' + (p && Math.abs(dev) > tol ? ' bad' : '');
+    dv.title = p && Math.abs(dev) > tol ? 'Outside the population tolerance' : '';
+    tr.querySelector('.share .v').textContent = T ? pct(st.D[d] / T) : '—';
+    tr.querySelector('.share i').style.width = T ? (st.D[d] / T * 100).toFixed(1) + '%' : '0';
+    tr.querySelector('.share .b').style.visibility = T ? '' : 'hidden';
+    const w = tr.querySelector('.win');
+    if (T) { const dWin = st.D[d] > st.R[d]; w.textContent = dWin ? 'D' : 'R'; w.className = 'win ' + (dWin ? 'D' : 'R'); w.title = dWin ? 'Democrat' : 'Republican'; dWin ? seatsD++ : seatsR++; }
+    else { w.textContent = '—'; w.className = 'win'; w.title = ''; }
+    tr.querySelector('.flag').textContent = st.pieces[d] > 1 ? `${st.pieces[d]} pieces` : '';
+    if (st.pieces[d] > 1) broken.push(d);
+    if (p && Math.abs(dev) > tol) uneven.push(d);
+  }
+  if (broken.length) warns.push(`${broken.length === 1 ? 'District ' + broken[0] + ' is' : 'Districts ' + list(broken) + ' are'} in separate pieces. A district must be one connected area.`);
+  if (uneven.length) warns.push(`${uneven.length === 1 ? 'District ' + uneven[0] + ' is' : uneven.length + ' districts are'} outside ±${pct(tol, tol < 0.01 ? 1 : 0)} of equal population, the limit the random maps must meet.`);
+  $('footSeats').innerHTML = `Seats: <span class="win D">D ${seatsD}</span>, <span class="win R">R ${seatsR}</span>`;
+  let TD = 0, TR = 0; for (let d = 0; d <= k; d++) { TD += st.D[d]; TR += st.R[d]; }
+  $('footVote').textContent = `Statewide D ${pct(TD / (TD + TR))}`;
+  $('idealNote').textContent = `Equal population is ${fmt.format(Math.round(st.ideal))} people per district. ${st.splits ? `Your map splits ${st.splits} of ${S.meta.counties} counties.` : ''}`;
+  $('warns').innerHTML = warns.map(w => `<li>${esc(w)}</li>`).join('');
+  const ds = $('drawStatus');
+  if (!drawn) ds.textContent = 'Choose a district in the table, then paint precincts on the map. Or start from an enacted plan.';
+  else if (st.unassigned) ds.textContent = `${drawn} of ${k} districts started. ${fmt.format(st.unassigned)} ${st.unassigned === 1 ? 'precinct is' : 'precincts are'} not in a district yet.`;
+  else ds.textContent = `Every precinct is in a district. Your map: Democrats ${seatsD}, Republicans ${seatsR}.`;
+  renderVerdict();
+}
+
+// ======================= loading a state =======================
+async function loadState(key, opts = {}) {
+  stopRun(); S.ens = null;
+  $('loading').hidden = false;
+  const st = S.states.find(s => s.key === key);
+  $('loading').textContent = `Loading ${st ? st.name : ''} precincts…`;
+  try {
+    const meta = await (await fetch(`data/${key}/meta.json`)).json();
+    const [gbuf, graph] = await Promise.all([fetch(`data/${key}/geometry.bin`).then(r => r.arrayBuffer()), fetch(`data/${key}/graph.bin`).then(r => r.arrayBuffer())]);
+    S.key = key; S.meta = meta; S.graphBuf = graph; S.names = null; S.namesLoading = false;
+    S.G = Recom.graphFrom(meta, graph);
+    S.county = Recom.section(meta, graph, 'county');
+    S.centroid = Recom.section(meta, graph, 'centroid');
+    S.D = meta.elections.map(e => Recom.section(meta, graph, 'D_' + e.key));
+    S.R = meta.elections.map(e => Recom.section(meta, graph, 'R_' + e.key));
+    S.plans = {}; meta.plans.forEach(p => { S.plans[p.key] = Recom.section(meta, graph, 'plan_' + p.key); });
+    S.geo = buildGeometry(meta, gbuf);
+    uploadGeometry(S.geo);
+    S.plan = new Uint8Array(meta.precincts); S.shown = S.plan; S.sample = -1; S.hist = []; S.fut = []; $('banner').hidden = true;
+    S.e = Math.max(0, meta.elections.findIndex(e => e.key === (opts.election || 'PRES16')));
+    $('elecSel').innerHTML = meta.elections.map((e, i) => `<option value="${i}"${i === S.e ? ' selected' : ''}>${esc(e.label)}</option>`).join('');
+    $('startSel').innerHTML = '<option value="">Blank map</option>' + meta.plans.map(p => `<option value="${p.key}">${esc(p.label)}</option>`).join('');
+    $('stateSel').value = key;
+    localStorage.setItem('ensemble:state', key);
+    uploadVotes();
+    buildTable();
+    const restored = opts.plan || load();
+    if (restored) S.plan.set(restored);
+    uploadAssign(S.plan);
+    computeAnchors(); committed(); fit();
+    $('loading').hidden = true;
+    renderAbout(); resetEnsembleUI();
+  } catch (err) {
+    $('loading').textContent = 'Could not load the precinct data. Check your connection and reload. (' + err.message + ')';
+    throw err;
+  }
+}
+
+// ======================= saving, sharing, files =======================
+function rle(a) { // [value, run] pairs as varints
+  const out = [];
+  const varint = n => { while (n > 127) { out.push((n & 127) | 128); n >>>= 7; } out.push(n); };
+  for (let i = 0; i < a.length;) { let j = i; while (j < a.length && a[j] === a[i]) j++; out.push(a[i]); varint(j - i); i = j; }
+  return Uint8Array.from(out);
+}
+function unrle(b, n) {
+  const a = new Uint8Array(n); let i = 0, p = 0;
+  while (p < b.length && i < n) { const v = b[p++]; let run = 0, sh = 0, c; do { c = b[p++]; run |= (c & 127) << sh; sh += 7; } while (c & 128); a.fill(v, i, Math.min(n, i + run)); i += run; }
+  if (i !== n) throw new Error('This plan is for a different set of precincts.');
+  return a;
+}
+const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function pipe(u8, stream) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer()); }
+async function encodePlan(a) {
+  const r = rle(a);
+  if (typeof CompressionStream === 'function') { try { return 'z' + b64u(await pipe(r, new CompressionStream('deflate-raw'))); } catch (e) { } }
+  return 'r' + b64u(r);
+}
+async function decodePlan(code, n) {
+  let b = unb64u(code.slice(1));
+  if (code[0] === 'z') b = await pipe(b, new DecompressionStream('deflate-raw'));
+  const a = unrle(b, n);
+  if (a.some(v => v > S.meta.seats)) throw new Error('This plan has more districts than the state has seats.');
+  return a;
+}
+function save() { try { localStorage.setItem('ensemble:plan:' + S.key, b64u(rle(S.plan))); } catch (e) { } }
+function load() { try { const s = localStorage.getItem('ensemble:plan:' + S.key); return s ? unrle(unb64u(s), S.meta.precincts) : null; } catch (e) { return null; } }
+async function shareURL() {
+  return location.href.split('#')[0] + '#' + S.key + '/' + S.meta.elections[S.e].key + '/' + await encodePlan(S.plan);
+}
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
+function announce(msg) { toast(msg); }
+async function needNames() { if (!S.names) { S.names = await (await fetch(`data/${S.key}/names.json`)).json(); } return S.names; }
+
+$('shareBtn').onclick = async () => { $('shareDlg').showModal(); $('fileErr').hidden = true; const u = await shareURL(); $('linkLen').textContent = `${fmt.format(u.length)} characters`; };
+$('copyLink').onclick = async () => {
+  const u = await shareURL();
+  history.replaceState(null, '', u);
+  try {
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: 'My map in Ensemble', url: u }); return; }
+    await navigator.clipboard.writeText(u); toast('Link copied');
+  } catch (e) { if (e.name !== 'AbortError') { prompt('Copy this link:', u); } }
+};
+$('dlJson').onclick = async () => {
+  const n = await needNames(), assignment = {};
+  n.ids.forEach((id, p) => { assignment[id] = S.plan[p]; });
+  const doc = { format: 'ensemble-plan', version: 1, state: S.key, seats: S.meta.seats, election: S.meta.elections[S.e].key, created: new Date().toISOString(), note: 'District 0 means not yet assigned. Keys are precinct IDs (' + S.meta.unit + ').', assignment };
+  download(`ensemble-${S.key}-plan.json`, new Blob([JSON.stringify(doc)], { type: 'application/json' }));
+};
+$('dlCsv').onclick = async () => {
+  const n = await needNames();
+  const rows = ['precinct_id,precinct_name,district'];
+  n.ids.forEach((id, p) => rows.push(`${id},"${String(n.names[p]).replace(/"/g, '""')}",${S.plan[p] || ''}`));
+  download(`ensemble-${S.key}-plan.csv`, new Blob([rows.join('\n')], { type: 'text/csv' }));
+};
+$('fileIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const err = $('fileErr'); err.hidden = true;
+  try {
+    const text = await f.text(), n = await needNames(), index = new Map(n.ids.map((id, p) => [String(id), p]));
+    const arr = new Uint8Array(S.meta.precincts);
+    let matched = 0, stateKey = S.key;
+    if (/\.json$/i.test(f.name) || text.trim().startsWith('{')) {
+      const doc = JSON.parse(text);
+      if (doc.format !== 'ensemble-plan') throw new Error('This is not an Ensemble plan file.');
+      if (doc.state !== S.key) { stateKey = doc.state; throw new Error(`This plan is for ${doc.state.toUpperCase()}. Switch the state first, then open it again.`); }
+      for (const [id, d] of Object.entries(doc.assignment)) { const p = index.get(id); if (p !== undefined && d >= 0 && d <= S.meta.seats) { arr[p] = d; matched++; } }
+    } else {
+      const lines = text.split(/\r?\n/).filter(Boolean);
+      const head = lines[0].toLowerCase().split(',');
+      const idc = Math.max(0, head.findIndex(h => /id|geoid|vtd/.test(h))), dc = head.findIndex(h => /district|dist|cd/.test(h));
+      if (dc < 0) throw new Error('No district column found. Name it "district".');
+      for (const line of lines.slice(1)) {
+        const cells = line.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(c => c.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"'));
+        const p = index.get(cells[idc]), d = parseInt(cells[dc], 10);
+        if (p !== undefined && d >= 0 && d <= S.meta.seats) { arr[p] = d; matched++; }
+      }
+    }
+    if (!matched) throw new Error('None of the precinct IDs in this file match ' + S.meta.name + '.');
+    setPlan(arr); $('shareDlg').close();
+    toast(`Opened ${f.name}: ${fmt.format(matched)} precincts`);
+  } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+  e.target.value = '';
+};
+
+// ======================= the ensemble =======================
+let workers = [];
+function resetEnsembleUI() {
+  $('reporting').hidden = true; $('runErr').hidden = true; $('runBtn').hidden = false; $('stopBtn').hidden = true;
+  $('verN').textContent = '';
+  renderVerdict();
+}
+function segInit() {
+  $('tolSeg').innerHTML = TOLS.map(t => `<label><input type="radio" name="tol" value="${t}"${t === S.tol ? ' checked' : ''}><span>±${t * 100}%</span></label>`).join('');
+  $('countSeg').innerHTML = COUNTS.map(c => `<label><input type="radio" name="count" value="${c}"${c === S.count ? ' checked' : ''}><span>${fmt.format(c)}</span></label>`).join('');
+  $('tolSeg').onchange = e => { S.tol = +e.target.value; tally(); };
+  $('countSeg').onchange = e => { S.count = +e.target.value; runLabel(); };
+  runLabel();
+}
+function runLabel() { $('runBtn').textContent = `Draw ${fmt.format(S.count)} random maps`; }
+function stopRun() { workers.forEach(w => w.terminate()); workers = []; if (S.ens && S.ens.running) { S.ens.running = false; S.ens.stopped = true; } }
+$('runForm').onsubmit = e => { e.preventDefault(); startRun(); };
+$('stopBtn').onclick = () => { stopRun(); updateRunUI(); renderVerdict(); };
+function startRun() {
+  stopRun();
+  const meta = S.meta, k = meta.seats, E = meta.elections.length, count = S.count;
+  const cores = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+  const W = Math.min(cores, Math.ceil(count / 250));
+  S.ens = { key: S.key, k, E, count, tol: S.tol, N: 0, seats: new Uint8Array(count * E), eg: new Float32Array(count * E), mm: new Float32Array(count * E), shares: new Uint16Array(count * E * k), samples: [], running: true, started: performance.now(), W, done: 0 };
+  $('runErr').hidden = true;
+  const seed0 = (Math.random() * 2 ** 31) | 0;
+  for (let w = 0; w < W; w++) {
+    const worker = new Worker('worker.js');
+    const n = Math.floor(count / W) + (w < count % W ? 1 : 0);
+    worker.onmessage = ev => onWorker(ev.data);
+    worker.onerror = ev => { ev.preventDefault(); onWorker({ type: 'error', message: ev.message }); };
+    worker.postMessage({ type: 'run', meta, graph: S.graphBuf.slice(0), tol: S.tol, count: n, seed: seed0 + w * 7919, burn: 100, samples: Math.ceil(48 / W) });
+    workers.push(worker);
+  }
+  updateRunUI();
+}
+let uiTimer = 0;
+function onWorker(m) {
+  const X = S.ens; if (!X || !X.running) return;
+  if (m.type === 'batch') {
+    const n = Math.min(m.n, X.count - X.N); if (n <= 0) return;
+    X.seats.set(m.seats.subarray(0, n * X.E), X.N * X.E);
+    X.eg.set(m.eg.subarray(0, n * X.E), X.N * X.E);
+    X.mm.set(m.mm.subarray(0, n * X.E), X.N * X.E);
+    const o = X.N * X.E * X.k, src = m.shares, len = n * X.E * X.k; // shares kept to 1/65535: plenty, and a quarter of the memory of doubles
+    for (let i = 0; i < len; i++) X.shares[o + i] = Math.round(src[i] * 65535);
+    X.N += n;
+    for (const s of m.samples) if (X.samples.length < 48) X.samples.push(s);
+    if (!uiTimer) uiTimer = setTimeout(() => { uiTimer = 0; updateRunUI(); renderVerdict(); }, 300);
+  } else if (m.type === 'done') {
+    X.done++;
+    if (X.done === X.W) { X.running = false; workers.forEach(w => w.terminate()); workers = []; updateRunUI(); renderVerdict(); toast(`${fmt.format(X.N)} random maps drawn`); }
+  } else if (m.type === 'error') {
+    stopRun(); X.running = false;
+    $('runErr').textContent = m.message.replace(/^Uncaught Error: /, ''); $('runErr').hidden = false;
+    if (!X.N) S.ens = null;
+    updateRunUI(); renderVerdict();
+  }
+}
+function updateRunUI() {
+  const X = S.ens, rep = $('reporting');
+  $('runBtn').hidden = !!(X && X.running); $('stopBtn').hidden = !(X && X.running);
+  $('verN').textContent = X && X.N ? fmt.format(X.N) : '';
+  if (!X) { rep.hidden = true; return; }
+  rep.hidden = false;
+  const secs = (performance.now() - X.started) / 1000;
+  $('repBig').textContent = `${fmt.format(X.N)} of ${fmt.format(X.count)} maps drawn`;
+  $('repBar').value = X.N / X.count;
+  $('repBar').setAttribute('aria-label', 'Progress');
+  $('repSub').textContent = X.running
+    ? `${X.W} ${X.W === 1 ? 'chain' : 'chains'} running, one per processor core. About ${fmt.format(Math.round(X.N / Math.max(secs, 0.1)))} maps a second. Population within ±${pct(X.tol, X.tol < 0.01 ? 1 : 0)}.`
+    : `${X.stopped ? 'Stopped' : 'Finished'} in ${secs.toFixed(1)} seconds. Population within ±${pct(X.tol, X.tol < 0.01 ? 1 : 0)}.`;
+  $('seeVerdict').hidden = X.running || !X.N;
+}
+
+// ======================= the verdict =======================
+function ensView(e) {
+  const X = S.ens, N = X.N, E = X.E, k = X.k;
+  const seats = new Uint8Array(N), eg = new Float64Array(N), mm = new Float64Array(N);
+  for (let i = 0; i < N; i++) { seats[i] = X.seats[i * E + e]; eg[i] = X.eg[i * E + e]; mm[i] = X.mm[i * E + e]; }
+  return { N, k, seats, eg, mm, rank: r => { const v = new Float64Array(N); for (let i = 0; i < N; i++) v[i] = X.shares[(i * E + e) * k + r] / 65535; return v.sort(); } };
+}
+const q = (sorted, p) => { if (!sorted.length) return NaN; const x = (sorted.length - 1) * p, i = Math.floor(x), f = x - i; return sorted[i] + ((sorted[i + 1] ?? sorted[i]) - sorted[i]) * f; };
+function tail(values, mine) { // share of the ensemble at least as extreme as mine, on the side mine falls
+  let le = 0, ge = 0; for (const v of values) { if (v <= mine + 1e-12) le++; if (v >= mine - 1e-12) ge++; }
+  return le <= ge ? { p: le / values.length, side: 'low', n: le } : { p: ge / values.length, side: 'high', n: ge };
+}
+let verTimer = 0;
+function renderVerdict() { if (!verTimer) verTimer = setTimeout(() => { verTimer = 0; renderVerdictNow(); }, 80); }
+function renderVerdictNow() {
+  const X = S.ens, has = X && X.N > 0 && X.key === S.key;
+  $('verEmpty').hidden = has; $('verBody').hidden = !has;
+  if (!has) return;
+  const e = S.e, V = ensView(e), k = V.k, st = S.stats || planStats(S.plan), mine = st.score, el = S.meta.elections[e];
+  let TD = 0, TR = 0; for (let d = 1; d <= k; d++) { TD += st.D[d]; TR += st.R[d]; }
+  const statewide = S.meta.elections[e].dem / (S.meta.elections[e].dem + S.meta.elections[e].rep);
+  const seatCounts = new Array(k + 1).fill(0); for (const s of V.seats) seatCounts[s]++;
+  const sortedSeats = Array.from(V.seats).sort((a, b) => a - b);
+  const lo = q(sortedSeats, 0.05), hi = q(sortedSeats, 0.95);
+  const mode = seatCounts.indexOf(Math.max(...seatCounts));
+  const range = Math.round(lo) === Math.round(hi) ? `${Math.round(lo)}` : `${Math.round(lo)} to ${Math.round(hi)}`;
+  const NN = fmt.format(V.N), SF = X.running ? ' so far' : '';
+
+  // the finding
+  let rating = '', text, sub;
+  if (mine) {
+    const t = tail(V.seats, mine.seatsD);
+    const few = t.side === 'low';
+    text = `Your map gives Democrats ${mine.seatsD} of ${k} seats with ${pct(statewide)} of the two-party vote. `;
+    if (t.n === 0) text += `None of the ${NN} random maps${SF} gives them as ${few ? 'few' : 'many'}.`;
+    else text += `${t.p < 0.001 ? 'Fewer than 0.1%' : pct(t.p)} of ${NN} random maps${SF} give them ${mine.seatsD} or ${few ? 'fewer' : 'more'}.`;
+    const level = t.p < 0.01 ? 2 : t.p < 0.05 ? 1 : 0;
+    rating = [`<span class="rating">Typical</span>`, `<span class="rating">Unusual</span>`, `<span class="rating hot">Extreme outlier</span>`][level];
+    sub = [`Most random maps give Democrats ${mode} seats, and 90% give ${range}. Maps drawn without looking at votes often land where yours does, so the seat count alone is no sign of a gerrymander.`,
+      `Most random maps give Democrats ${mode} seats, and 90% give ${range}. Your map is unusual but not unheard of; experts would look at the other exhibits before drawing conclusions.`,
+      `Most random maps give Democrats ${mode} seats, and 90% give ${range}. Results this rare almost never come from drawing districts without regard to party. Experts and courts treat them as strong evidence of partisan design, alongside other evidence.`][level];
+  } else {
+    text = `Most random maps give Democrats ${mode} of ${k} seats, and 90% give ${range}, with ${pct(statewide)} of the two-party vote.`;
+    sub = st.unassigned ? `Finish your map to compare it: ${fmt.format(st.unassigned)} ${st.unassigned === 1 ? 'precinct is' : 'precincts are'} not in a district yet.` : 'Finish your map to compare it: every district needs at least one precinct.';
+  }
+  const off = mine ? (() => { let m = 0; for (let d = 1; d <= k; d++) m = Math.max(m, Math.abs(st.pop[d] - st.ideal) / st.ideal); return m; })() : 0;
+  const pieces = mine ? st.pieces.slice(1).filter(x => x > 1).length : 0;
+  const caveats = [];
+  if (mine && off > X.tol + 1e-9) caveats.push(`Your map strays up to ${pct(off, 2)} from equal population, more than the ±${pct(X.tol, X.tol < 0.01 ? 1 : 0)} the random maps had to meet.`);
+  if (pieces) caveats.push(`${pieces} of your districts ${pieces === 1 ? 'is' : 'are'} not contiguous, which the random maps never are.`);
+  if (X.tol !== S.tol) caveats.push(`These maps were drawn at ±${pct(X.tol, X.tol < 0.01 ? 1 : 0)}; draw again to use ±${pct(S.tol, S.tol < 0.01 ? 1 : 0)}.`);
+  $('rating').innerHTML = rating;
+  $('verdictText').textContent = text;
+  $('verdictSub').textContent = sub + ` Votes: ${el.label}.`;
+  $('verdictNote').hidden = !caveats.length; $('verdictNote').textContent = caveats.join(' ');
+
+  // Exhibit 1: seats histogram
+  const yours = mine ? mine.seatsD : null;
+  $('c1').innerHTML = histSVG(seatCounts.map((c, i) => ({ x: i, label: String(i), v: c / V.N })), yours, { xTitle: `Democratic seats of ${k}`, yFmt: v => pct(v, 0) });
+  $('r1').textContent = `Each bar is the share of random maps that give Democrats that many seats.` + (mine ? ` Your map, marked, gives them ${mine.seatsD}.` : '');
+  $('t1').innerHTML = table(['Democratic seats', 'Republican seats', 'Random maps', 'Share'], seatCounts.map((c, i) => [i + (i === yours ? ' (your map)' : ''), k - i, fmt.format(c), pct(c / V.N)]).filter((r, i) => seatCounts[i] || i === yours));
+
+  // Exhibit 2: ranked districts
+  const ranks = Array.from({ length: k }, (_, r) => V.rank(r));
+  const boxes = ranks.map(v => ({ p1: q(v, 0.01), p25: q(v, 0.25), p50: q(v, 0.5), p75: q(v, 0.75), p99: q(v, 0.99) }));
+  $('c2').innerHTML = boxSVG(boxes, mine ? mine.shares : null);
+  let packed = '', cracked = '';
+  if (mine) {
+    const hiR = [], midR = [];
+    mine.shares.forEach((s, r) => { if (s > boxes[r].p99) hiR.push(r + 1); if (s < boxes[r].p1) midR.push(r + 1); });
+    if (hiR.length) packed = ` Your districts ranked ${list(hiR)} are more Democratic than in 99% of random maps.`;
+    if (midR.length) cracked = ` Your districts ranked ${list(midR)} are less Democratic than in 99% of random maps.`;
+  }
+  $('r2').textContent = `Each district's Democratic share, sorted from least to most Democratic. Boxes hold the middle half of random maps; whiskers reach the 1st and 99th percentiles. A gerrymander packs one party's voters into a few lopsided districts and spreads the rest thinly, so its dots sit above the boxes at the top and below them in the middle.` + packed + cracked;
+  $('t2').innerHTML = table(['Rank', 'Random maps, middle half', 'Median', 'Your map'], boxes.map((b, r) => [r + 1, `${pct(b.p25)} to ${pct(b.p75)}`, pct(b.p50), mine ? pct(mine.shares[r]) : '—']));
+
+  // Exhibits 3 and 4: efficiency gap, mean–median
+  metricExhibit(3, V.eg, mine ? mine.eg : null, 'Efficiency gap',
+    `The efficiency gap counts wasted votes: every vote for a losing candidate, and every winning vote beyond the 50% needed. When one party wastes far more than the other, the map is working against it. A gap of 8% means one party wasted 8% more of all votes cast.`);
+  metricExhibit(4, V.mm, mine ? mine.mm : null, 'Mean–median difference',
+    `Line up the districts from least to most Democratic and look at the middle one. If Democrats do worse in that median district than in the average district, their voters have been packed into a few lopsided seats, and the map favours Republicans; the reverse favours Democrats.`);
+  const cross = crossElections(st);
+  const vc = $('verdictCross'); vc.hidden = !cross.mineCount;
+  if (cross.mineCount) vc.textContent = cross.extreme + cross.unusual === 0
+    ? `Under all ${cross.rows.length} elections in the data, your map's seat count is within the usual range of random maps (Exhibit 5).`
+    : `Under all ${cross.rows.length} elections in the data, your map is beyond 99% of random maps in ${cross.extreme} and beyond 95% in ${cross.extreme + cross.unusual} (Exhibit 5).`;
+  updateSample();
+}
+/** Exhibit 5: the seat verdict under every election in the file. */
+function crossElections(st) {
+  const X = S.ens, k = X.k, E = X.E, N = X.N, rows = [];
+  let extreme = 0, unusual = 0, mineCount = 0;
+  S.meta.elections.forEach((el, e) => {
+    const seats = new Uint8Array(N); for (let i = 0; i < N; i++) seats[i] = X.seats[i * E + e];
+    const sorted = Uint8Array.from(seats).sort();
+    let mine = null, t = null;
+    if (st.complete) {
+      mine = Recom.score(Recom.tally(S.G, S.plan, k, S.D[e]), Recom.tally(S.G, S.plan, k, S.R[e]), k).seatsD;
+      t = tail(seats, mine); mineCount++;
+      if (t.p < 0.01) extreme++; else if (t.p < 0.05) unusual++;
+    }
+    rows.push({ label: el.label, share: el.dem / (el.dem + el.rep), p5: q(sorted, 0.05), p50: q(sorted, 0.5), p95: q(sorted, 0.95), lo: sorted[0], hi: sorted[N - 1], mine, t, current: e === S.e });
+  });
+  rows.sort((a, b) => a.share - b.share);
+  $('c5').innerHTML = electionsSVG(rows, k);
+  $('r5').textContent = `One election can mislead: a map may look ordinary under one race and extreme under another. Each row counts seats with a different statewide race, from the most Republican year to the most Democratic. Bars show the middle 90% of random maps, with a tick at the median.` + (mineCount ? ` Your map is beyond 99% of random maps in ${extreme} of ${rows.length} elections, and beyond 95% in ${extreme + unusual}.` : '');
+  $('t5').innerHTML = table(['Election', 'Democratic share', 'Random maps, middle 90%', 'Median', 'Your map', 'Random maps as extreme'],
+    rows.map(r => [r.label, pct(r.share), `${r.p5} to ${r.p95}`, r.p50, r.mine ?? '—', r.t ? (r.t.n ? pct(r.t.p) : 'none') : '—']));
+  return { rows, extreme, unusual, mineCount };
+}
+function electionsSVG(rows, k) {
+  const RH = 28, T = 30, B = 34, L = 178, R = 52, H = T + rows.length * RH + B, x = v => L + (CW - L - R) * v / k;
+  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Democratic seats under each election. ${rows.map(r => `${r.label}: random maps ${r.p5} to ${r.p95}${r.mine != null ? ', your map ' + r.mine : ''}`).join('; ')}.">`;
+  for (let v = 0; v <= k; v += k > 13 ? 3 : 2) s += `<line x1="${x(v)}" x2="${x(v)}" y1="${T - 6}" y2="${H - B + 4}" stroke="#E2E7E9"/><text x="${x(v)}" y="${H - B + 18}" text-anchor="middle">${v}</text>`;
+  s += `<text x="${CW - 4}" y="${T - 12}" text-anchor="end">as extreme</text>`;
+  if (rows.some(r => r.mine != null)) s += `<circle cx="6" cy="${T - 16}" r="4.6" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/><text x="15" y="${T - 12}" style="fill:#1E2733">Your map</text><rect x="78" y="${T - 21}" width="22" height="9" fill="#C9D2DA" stroke="#5D6B78"/><text x="105" y="${T - 12}" style="fill:#1E2733">Random maps</text>`;
+  rows.forEach((r, i) => {
+    const cy = T + i * RH + RH / 2;
+    if (r.current) s += `<rect x="0" y="${cy - RH / 2 + 1}" width="${CW}" height="${RH - 2}" fill="#FFFFFF"/>`;
+    s += `<text x="0" y="${cy + 4}" style="fill:#1E2733${r.current ? ';font-weight:600' : ''}">${esc(r.label)}</text><text x="${L - 8}" y="${cy + 4}" text-anchor="end">D ${pct(r.share, 0)}</text>`;
+    s += `<rect x="${x(r.p5) - 3}" y="${cy - 5}" width="${Math.max(6, x(r.p95) - x(r.p5) + 6)}" height="10" fill="#C9D2DA" stroke="#5D6B78"/>`;
+    s += `<line x1="${x(r.p50)}" x2="${x(r.p50)}" y1="${cy - 7}" y2="${cy + 7}" stroke="#1E2733" stroke-width="1.5"/>`;
+    if (r.mine != null) s += `<circle cx="${x(r.mine)}" cy="${cy}" r="5" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/>`;
+    if (r.t) s += `<text x="${CW - 4}" y="${cy + 4}" text-anchor="end" style="fill:#1E2733${r.t.p < 0.01 ? ';font-weight:600' : ''}">${r.t.n ? (r.t.p < 0.001 ? '<0.1%' : pct(r.t.p)) : 'none'}</text>`;
+  });
+  s += `<text x="${L + (CW - L - R) / 2}" y="${H - 4}" text-anchor="middle" style="fill:#1E2733">Democratic seats of ${k}</text></svg>`;
+  return s;
+}
+const list = a => a.length === 1 ? String(a[0]) : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+function lean(v) { return Math.abs(v) < 0.0005 ? 'favours neither party' : `favours ${v > 0 ? 'Republicans' : 'Democrats'} by ${pct(Math.abs(v))}`; }
+function metricExhibit(n, values, mine, name, explain) {
+  const sorted = Float64Array.from(values).sort();
+  const lo = q(sorted, 0.05), hi = q(sorted, 0.95), med = q(sorted, 0.5);
+  $('c' + n).innerHTML = metricSVG(sorted, mine);
+  let tx = explain + ` Across random maps the median ${lean(med)}, and 90% fall between ${sgnPct(lo)} and ${sgnPct(hi)} (positive favours Republicans).`;
+  if (mine != null) {
+    const t = tail(sorted, mine);
+    tx += ` Your map ${lean(mine)}; ${t.n === 0 ? 'no random map is that far out' : `${pct(t.p)} of random maps are at least that far toward ${t.side === 'high' ? 'Republicans' : 'Democrats'}`}.`;
+  }
+  $('r' + n).textContent = tx;
+  const bins = metricBins(sorted, mine);
+  $('t' + n).innerHTML = table([name + ' (positive favours R)', 'Random maps', 'Share'], bins.bins.filter(b => b.c || b.mine).map(b => [`${sgnPct(b.a)} to ${sgnPct(b.b)}${b.mine ? ' (your map)' : ''}`, fmt.format(b.c), pct(b.c / sorted.length)]));
+}
+function table(head, rows) {
+  return `<table><thead><tr>${head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+// ---- charts: hand-built SVG, viewBox 400 wide ----
+const CW = 400;
+function sticker(x, y, text) {
+  const w = text.length * 6.4 + 14, x0 = Math.max(2, Math.min(CW - w - 4, x - w / 2));
+  return `<g transform="rotate(-2 ${x} ${y})"><rect x="${x0}" y="${y - 13}" width="${w}" height="18" rx="2" fill="#F4C542" stroke="#1E273366"/><text x="${x0 + w / 2}" y="${y}" text-anchor="middle" style="font-weight:600;fill:#1E2733;font-size:11.5px">${esc(text)}</text></g>`;
+}
+function histSVG(bars, yours, o) {
+  const H = 210, L = 34, R = 8, T = 30, B = 36, w = (CW - L - R) / bars.length, max = Math.max(...bars.map(b => b.v), 0.0001);
+  const y = v => T + (H - T - B) * (1 - v / max);
+  const ticks = [0, max / 2, max];
+  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Histogram. ${bars.filter(b => b.v).map(b => `${b.label} seats: ${pct(b.v)}`).join('; ')}.${yours != null ? ` Your map: ${yours} seats.` : ''}">`;
+  ticks.forEach(t => { s += `<line x1="${L}" x2="${CW - R}" y1="${y(t)}" y2="${y(t)}" stroke="#E2E7E9"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${o.yFmt(t)}</text>`; });
+  bars.forEach((b, i) => {
+    const x = L + i * w, me = b.x === yours;
+    if (b.v > 0) s += `<rect x="${x + 2}" y="${y(b.v)}" width="${w - 4}" height="${y(0) - y(b.v)}" fill="${me ? '#46515F' : '#717F8C'}"/>`;
+    if (bars.length <= 20 || i % 2 === 0) s += `<text x="${x + w / 2}" y="${H - B + 15}" text-anchor="middle">${b.label}</text>`;
+    if (me) {
+      s += `<rect x="${x + 0.5}" y="${T - 4}" width="${w - 1}" height="${y(0) - T + 4}" fill="none" stroke="#1E2733" stroke-width="1.5" stroke-dasharray="3 2"/>`;
+      s += sticker(x + w / 2, T - 10, 'Your map');
+    }
+  });
+  s += `<line x1="${L}" x2="${CW - R}" y1="${y(0)}" y2="${y(0)}" stroke="#1E2733" stroke-width="1.2"/>`;
+  s += `<text x="${L + (CW - L - R) / 2}" y="${H - 4}" text-anchor="middle" style="fill:#1E2733">${esc(o.xTitle)}</text></svg>`;
+  return s;
+}
+function boxSVG(boxes, mine) {
+  const k = boxes.length, H = 250, L = 38, R = 8, T = 30, B = 34;
+  let lo = Math.min(...boxes.map(b => b.p1)), hi = Math.max(...boxes.map(b => b.p99));
+  if (mine) { lo = Math.min(lo, ...mine); hi = Math.max(hi, ...mine); }
+  lo = Math.max(0, Math.floor((lo - 0.03) * 10) / 10); hi = Math.min(1, Math.ceil((hi + 0.03) * 10) / 10);
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), w = (CW - L - R) / k;
+  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Box plot of Democratic vote share in each district, ranked. ${mine ? 'Your map: ' + mine.map(v => pct(v, 0)).join(', ') + '.' : ''}">`;
+  for (let t = lo; t <= hi + 1e-9; t += 0.1) s += `<line x1="${L}" x2="${CW - R}" y1="${y(t)}" y2="${y(t)}" stroke="#E2E7E9"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${Math.round(t * 100)}%</text>`;
+  if (lo < 0.5 && hi > 0.5) s += `<line x1="${L}" x2="${CW - R}" y1="${y(0.5)}" y2="${y(0.5)}" stroke="#1E2733" stroke-dasharray="4 3"/>`;
+  s += `<line x1="${CW - R - 118}" x2="${CW - R - 100}" y1="${T - 14}" y2="${T - 14}" stroke="#1E2733" stroke-dasharray="4 3"/><text x="${CW - R}" y="${T - 10}" text-anchor="end" style="fill:#1E2733">50%: D wins above</text>`;
+  boxes.forEach((b, i) => {
+    const cx = L + i * w + w / 2, bw = Math.min(16, w * 0.6);
+    s += `<line x1="${cx}" x2="${cx}" y1="${y(b.p1)}" y2="${y(b.p99)}" stroke="#5D6B78"/>`;
+    s += `<rect x="${cx - bw / 2}" y="${y(b.p75)}" width="${bw}" height="${Math.max(1, y(b.p25) - y(b.p75))}" fill="#C9D2DA" stroke="#5D6B78"/>`;
+    s += `<line x1="${cx - bw / 2}" x2="${cx + bw / 2}" y1="${y(b.p50)}" y2="${y(b.p50)}" stroke="#1E2733" stroke-width="1.5"/>`;
+    if (k <= 13 || i % 2 === 0 || i === k - 1) s += `<text x="${cx}" y="${H - B + 15}" text-anchor="middle">${i + 1}</text>`;
+    if (mine) s += `<circle cx="${cx}" cy="${y(mine[i])}" r="4.6" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/>`;
+  });
+  if (mine) s += `<circle cx="${L + 6}" cy="${T - 14}" r="4.6" fill="#F4C542" stroke="#1E2733" stroke-width="1.5"/><text x="${L + 15}" y="${T - 10}" style="fill:#1E2733">Your map</text><rect x="${L + 86}" y="${T - 20}" width="12" height="12" fill="#C9D2DA" stroke="#5D6B78"/><text x="${L + 103}" y="${T - 10}" style="fill:#1E2733">Random maps</text>`;
+  s += `<text x="${L + (CW - L - R) / 2}" y="${H - 4}" text-anchor="middle" style="fill:#1E2733">District rank, least to most Democratic</text></svg>`;
+  return s;
+}
+function metricBins(sorted, mine) {
+  let lo = q(sorted, 0.002), hi = q(sorted, 0.998);
+  if (mine != null) { lo = Math.min(lo, mine); hi = Math.max(hi, mine); }
+  const span = Math.max(hi - lo, 0.01), pad = span * 0.08; lo -= pad; hi += pad;
+  const nb = 28, w = (hi - lo) / nb, bins = Array.from({ length: nb }, (_, i) => ({ a: lo + i * w, b: lo + (i + 1) * w, c: 0, mine: mine != null && mine >= lo + i * w && mine < lo + (i + 1) * w }));
+  for (const v of sorted) { const i = Math.min(nb - 1, Math.max(0, Math.floor((v - lo) / w))); bins[i].c++; }
+  return { lo, hi, bins };
+}
+function metricSVG(sorted, mine) {
+  const { lo, hi, bins } = metricBins(sorted, mine), H = 190, L = 12, R = 12, T = 30, B = 40;
+  const max = Math.max(...bins.map(b => b.c), 1), x = v => L + (CW - L - R) * (v - lo) / (hi - lo), y = c => T + (H - T - B) * (1 - c / max);
+  let s = `<svg viewBox="0 0 ${CW} ${H}" role="img" aria-label="Histogram across random maps from ${sgnPct(lo)} to ${sgnPct(hi)}.${mine != null ? ' Your map: ' + sgnPct(mine) + '.' : ''}">`;
+  bins.forEach(b => { if (b.c) s += `<rect x="${x(b.a) + 0.5}" y="${y(b.c)}" width="${Math.max(0.5, x(b.b) - x(b.a) - 1)}" height="${y(0) - y(b.c)}" fill="#717F8C"/>`; });
+  s += `<line x1="${L}" x2="${CW - R}" y1="${y(0)}" y2="${y(0)}" stroke="#1E2733" stroke-width="1.2"/>`;
+  if (lo < 0 && hi > 0) s += `<line x1="${x(0)}" x2="${x(0)}" y1="${T - 4}" y2="${y(0) + 5}" stroke="#1E2733" stroke-dasharray="3 2"/><text x="${x(0)}" y="${y(0) + 16}" text-anchor="middle" style="fill:#1E2733">0</text>`;
+  const step = (hi - lo) > 0.2 ? 0.1 : (hi - lo) > 0.08 ? 0.05 : 0.02;
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) if (Math.abs(t) > 1e-9 && Math.abs(x(t) - x(0)) > 22) s += `<text x="${x(t)}" y="${y(0) + 16}" text-anchor="middle">${sgnPct(t, 0)}</text>`;
+  s += `<text x="${L}" y="${H - 6}" style="fill:#1E2733">◂ favours Democrats</text><text x="${CW - R}" y="${H - 6}" text-anchor="end" style="fill:#1E2733">favours Republicans ▸</text>`;
+  if (mine != null) { const mx = x(mine); s += `<line x1="${mx}" x2="${mx}" y1="${T - 6}" y2="${y(0)}" stroke="#1E2733" stroke-width="2"/>` + sticker(mx, T - 10, `Your map ${sgnPct(mine)}`); }
+  return s + '</svg>';
+}
+
+// ---- random maps on the map ----
+let sampleIdx = 0;
+function updateSample() {
+  const X = S.ens, who = $('sampleWho');
+  if (!X || !X.samples.length) { who.textContent = 'No sample maps yet.'; $('prevS').disabled = $('nextS').disabled = true; return; }
+  sampleIdx = Math.min(sampleIdx, X.samples.length - 1);
+  $('prevS').disabled = $('nextS').disabled = false;
+  const a = X.samples[sampleIdx], k = S.meta.seats;
+  const sc = Recom.score(Recom.tally(S.G, a, k, S.D[S.e]), Recom.tally(S.G, a, k, S.R[S.e]), k);
+  who.textContent = `Random map ${sampleIdx + 1} of ${X.samples.length}: Democrats ${sc.seatsD}, Republicans ${k - sc.seatsD}`;
+  if (S.sample >= 0) showSample(sampleIdx);
+}
+function showSample(i) {
+  const X = S.ens; if (!X || !X.samples[i]) return;
+  S.sample = i; S.shown = X.samples[i];
+  $('banner').hidden = false; $('bannerText').textContent = `Random map ${i + 1}. Your map is kept.`;
+  $('cursor').hidden = true;
+  uploadAssign(S.shown); computeAnchors();
+}
+function backToMine() { S.sample = -1; S.shown = S.plan; $('banner').hidden = true; uploadAssign(S.plan); computeAnchors(); }
+$('prevS').onclick = () => { const n = S.ens.samples.length; sampleIdx = (sampleIdx - 1 + n) % n; updateSample(); showSample(sampleIdx); };
+$('nextS').onclick = () => { const n = S.ens.samples.length; sampleIdx = (sampleIdx + 1) % n; updateSample(); showSample(sampleIdx); };
+$('backBtn').onclick = backToMine;
+$('copySample').onclick = () => { const a = Uint8Array.from(S.shown); backToMine(); setPlan(a); toast('Copied into your map. Undo to go back.'); };
+$('goEns').onclick = () => selectTab('t-ens');
+$('seeVerdict').onclick = () => { selectTab('t-ver'); $('t-ver').focus(); };
+
+// ======================= export PNG =======================
+async function fontFaceCSS() {
+  if (fontFaceCSS.c) return fontFaceCSS.c;
+  const files = [['Schola', 'texgyreschola-regular.otf', 400, 'opentype'], ['Schola', 'texgyreschola-bold.otf', 700, 'opentype'], ['Public Sans', 'PublicSans-Regular.woff2', 400, 'woff2'], ['Public Sans', 'PublicSans-SemiBold.woff2', 600, 'woff2']];
+  let css = '';
+  for (const [fam, f, w, type] of files) {
+    try { const b = new Uint8Array(await (await fetch('vendor/fonts/' + f)).arrayBuffer()); css += `@font-face{font-family:"${fam}";font-weight:${w};src:url(data:font/${type === 'woff2' ? 'woff2' : 'otf'};base64,${b64u(b).replace(/-/g, '+').replace(/_/g, '/')}) format("${type}")}`; } catch (e) { }
+  }
+  return (fontFaceCSS.c = css);
+}
+function svgImage(svg, css) {
+  return new Promise((res, rej) => {
+    const s = svg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" `).replace(/>/, `><style>${css} text{font-family:"Public Sans",Arial,sans-serif;font-size:11px;fill:#46515F}</style>`);
+    const img = new Image(); img.onload = () => res(img); img.onerror = rej;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+  });
+}
+function wrap(ctx, text, x, y, maxW, lh) {
+  const words = text.split(' '); let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = t; }
+  if (line) { ctx.fillText(line, x, y); y += lh; }
+  return y;
+}
+function footer(ctx, W, y) {
+  ctx.font = '400 20px "Public Sans", Arial'; ctx.fillStyle = '#46515F';
+  return wrap(ctx, `${S.meta.name}. Votes: ${S.meta.elections[S.e].label}. Data: MGGG-States (ODbL 1.0). Made with Ensemble.`, 56, y, W - 112, 28);
+}
+async function exhibitPNG(ids) {
+  await document.fonts.ready;
+  const css = await fontFaceCSS(), W = 1200, scale = (W - 112) / CW;
+  const parts = [];
+  for (const id of ids) {
+    const fig = $(id), n = id.slice(2);
+    parts.push({ n, title: fig.querySelector('h3').textContent, img: await svgImage($('c' + n).innerHTML, css), h: $('c' + n).querySelector('svg').viewBox.baseVal.height * scale, read: $('r' + n).textContent });
+  }
+  const meas = document.createElement('canvas').getContext('2d'); meas.font = '400 22px Schola, Georgia';
+  const lines = t => { let n = 0; const words = t.split(' '); let line = ''; for (const w of words) { const x = line ? line + ' ' + w : w; if (meas.measureText(x).width > W - 112 && line) { n++; line = w; } else line = x; } return n + 1; };
+  let H = 150 + 70 + 34; parts.forEach(p => { H += 80 + p.h + 30 + lines(p.read) * 31 + 40; });
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1E2733'; ctx.font = '700 40px Schola, Georgia'; ctx.fillText(`${S.meta.name}: your map against ${fmt.format(S.ens.N)} random maps`, 56, 84);
+  ctx.font = '400 22px Schola, Georgia'; ctx.fillStyle = '#46515F';
+  let y = wrap(ctx, $('verdictText').textContent, 56, 124, W - 112, 30) + 46;
+  for (const p of parts) {
+    ctx.save(); ctx.translate(56, y); ctx.rotate(-0.035); ctx.fillStyle = '#F4C542'; ctx.fillRect(0, -26, 128, 36); ctx.strokeStyle = '#1E273366'; ctx.strokeRect(0, -26, 128, 36);
+    ctx.fillStyle = '#1E2733'; ctx.font = '600 20px "Public Sans", Arial'; ctx.fillText('Exhibit ' + p.n, 14, 0); ctx.restore();
+    ctx.fillStyle = '#1E2733'; ctx.font = '700 30px Schola, Georgia'; ctx.fillText(p.title, 210, y + 2);
+    y += 40;
+    ctx.drawImage(p.img, 56, y, W - 112, p.h); y += p.h + 30;
+    ctx.font = '400 22px Schola, Georgia'; ctx.fillStyle = '#1E2733'; y = wrap(ctx, p.read, 56, y, W - 112, 31) + 40;
+  }
+  footer(ctx, W, H - 40);
+  c.toBlob(b => download(`ensemble-${S.key}-${ids.length > 1 ? 'exhibits' : 'exhibit-' + parts[0].n}.png`, b), 'image/png');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-png]'); if (!b) return;
+  if (!S.ens || !S.ens.N) { $('pngNote').textContent = 'Draw random maps first; the exhibits compare your map with them.'; return; }
+  exhibitPNG(b.dataset.png === 'all' ? ['ex1', 'ex2', 'ex3', 'ex4', 'ex5'] : [b.dataset.png]);
+});
+$('pngMap').onclick = async () => {
+  await document.fonts.ready;
+  const W = 1600, mapH = Math.round(W * Math.min(0.8, S.meta.size[1] / S.meta.size[0])) + 40, legendH = 46 * Math.ceil(S.meta.seats / 3) + 60, H = 150 + mapH + legendH + 80;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1E2733'; ctx.font = '700 44px Schola, Georgia';
+  ctx.fillText(S.sample >= 0 ? `${S.meta.name}: random map ${S.sample + 1}` : `${S.meta.name}: congressional districts`, 56, 86);
+  const st = planStats(S.shown);
+  let sd = 0; for (let d = 1; d <= st.k; d++) if (st.D[d] + st.R[d] && st.D[d] > st.R[d]) sd++;
+  ctx.font = '400 24px Schola, Georgia'; ctx.fillStyle = '#46515F';
+  ctx.fillText(`${st.k} districts. With ${S.meta.elections[S.e].label} votes: Democrats ${sd}, Republicans ${st.k - sd - st.pop.slice(1).filter(x => !x).length}.`, 56, 124);
+  // render the map at a fitted view, copy it, put the view back
+  const cam = { ...S.cam }, cw = canvas.clientWidth, ch = canvas.clientHeight, [w, h] = S.meta.size;
+  const s = Math.min((cw - 20) / w, (ch - 20) / h);
+  S.cam = { s, tx: (cw - w * s) / 2, ty: (ch - h * s) / 2 };
+  draw();
+  const mw = W - 112, scale = Math.min(mw / cw, (mapH - 20) / ch), dw = cw * scale, dh = ch * scale, dx = 56 + (mw - dw) / 2, dy = 150;
+  ctx.drawImage(canvas, dx, dy, dw, dh);
+  ctx.font = '700 26px Schola, Georgia'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let d = 1; d <= st.k; d++) { const an = anchors[d]; if (!an) continue; const x = dx + (an[0] * S.cam.s + S.cam.tx) * scale, y = dy + (an[1] * S.cam.s + S.cam.ty) * scale; ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff'; ctx.strokeText(d, x, y); ctx.fillStyle = '#1E2733'; ctx.fillText(d, x, y); }
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  S.cam = cam; draw();
+  // legend as a returns table
+  let y = 150 + mapH + 20; const colW = (W - 112) / 3;
+  ctx.font = '400 21px "Public Sans", Arial';
+  for (let d = 1; d <= st.k; d++) {
+    const col = (d - 1) % 3, row = Math.floor((d - 1) / 3), x = 56 + col * colW, yy = y + row * 46;
+    ctx.fillStyle = PAL[d]; ctx.fillRect(x, yy - 22, 30, 30); ctx.strokeStyle = '#1E273340'; ctx.strokeRect(x, yy - 22, 30, 30);
+    const T = st.D[d] + st.R[d];
+    ctx.fillStyle = '#1E2733'; ctx.fillText(`District ${d}: ${T ? 'D ' + pct(st.D[d] / T) + (st.D[d] > st.R[d] ? ', D win' : ', R win') : 'empty'}`, x + 42, yy);
+  }
+  footer(ctx, W, H - 40);
+  c.toBlob(b => download(`ensemble-${S.key}-map.png`, b), 'image/png');
+};
+$('exportBtn').onclick = () => { $('pngNote').textContent = S.ens && S.ens.N ? '' : 'Exhibits need random maps; draw some in the Random maps tab first.'; $('exportDlg').showModal(); };
+
+// ======================= about =======================
+function renderAbout() {
+  const m = S.meta, src = m.source;
+  $('aboutBody').innerHTML = `
+    <h3 style="margin-top:0">${esc(m.name)}</h3>
+    <dl>
+      <dt>Source</dt><dd><a href="${esc(src.repo)}" target="_blank" rel="noopener">MGGG-States: ${esc(m.abbr)} shapefiles</a> (Metric Geometry and Gerrymandering Group)</dd>
+      <dt>Licence</dt><dd><a href="${esc(src.licenceUrl)}" target="_blank" rel="noopener">${esc(src.licence)}</a></dd>
+      <dt>Years</dt><dd>${esc(src.year)}</dd>
+      <dt>Original sources</dt><dd>${esc(src.upstream)}</dd>
+      <dt>Quality</dt><dd>${esc(src.rating)}</dd>
+      <dt>Precincts</dt><dd>${fmt.format(m.precincts)} ${esc(m.unit)}s in ${m.counties} counties, ${fmt.format(m.edges)} neighbouring pairs</dd>
+      <dt>Population</dt><dd>${fmt.format(m.population)}, ${m.seats} congressional seats</dd>
+      <dt>Elections</dt><dd>${m.elections.map(e => esc(e.label)).join('; ')}</dd>
+      <dt>Enacted plans</dt><dd>${m.plans.map(p => esc(p.label)).join('; ')}</dd>
+    </dl>
+    <h3>How it was prepared</h3>
+    <p>The <code>ensemble/tools/build_state.py</code> script reads the MGGG shapefile and writes compact binary files. Two precincts count as neighbours when they share a stretch of boundary, not just a corner, measured on the full-detail outlines${m.bridges.length ? `; ${m.bridges.length} island${m.bridges.length > 1 ? 's were' : ' was'} joined to the nearest precinct` : ''}. Outlines are then simplified for display, identically on both sides of every shared boundary. Votes are two-party totals; third-party votes are left out.</p>
+    <p>Enacted plans were drawn from census blocks and assigned to precincts by MGGG, so at precinct level some come out slightly unequal or in pieces. Their district numbers follow the source file, which does not always match official numbering.</p>
+    <h3>Fonts and code</h3>
+    <p>Set in TeX Gyre Schola (GUST Font License) and Public Sans (SIL Open Font License). Triangulation by earcut (ISC). Everything runs in your browser; nothing is uploaded.</p>`;
+}
+$('aboutBtn').onclick = () => $('aboutDlg').showModal();
+document.querySelectorAll('dialog').forEach(d => { d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); });
+
+// ======================= tabs & header =======================
+const TABS = ['t-draw', 't-ens', 't-ver'];
+function selectTab(id) {
+  TABS.forEach(t => {
+    const on = t === id, b = $(t);
+    b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+    $(b.getAttribute('aria-controls')).hidden = !on;
+  });
+  $('app').classList.toggle('wide', id === 't-ver');
+  renderVerdict();
+}
+TABS.forEach((t, i) => {
+  $(t).onclick = () => selectTab(t);
+  $(t).onkeydown = e => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (d) { e.preventDefault(); const nt = TABS[(i + d + TABS.length) % TABS.length]; selectTab(nt); $(nt).focus(); }
+  };
+});
+$('elecSel').onchange = e => { S.e = +e.target.value; uploadVotes(); tally(); };
+$('stateSel').onchange = e => { if (S.ens && S.ens.running && !confirm('Switching states stops the random maps being drawn. Switch anyway?')) { e.target.value = S.key; return; } history.replaceState(null, '', location.pathname + location.search); loadState(e.target.value); };
+$('startBtn').onclick = () => {
+  const k = $('startSel').value;
+  setPlan(k ? S.plans[k] : new Uint8Array(S.meta.precincts));
+  const p = S.meta.plans.find(x => x.key === k), note = $('planNote');
+  note.hidden = !p; note.textContent = p ? `${p.label}. ${p.note || ''} Assigned to precincts from census blocks by MGGG.` : '';
+  if (S.sample >= 0) backToMine();
+};
+let lastSize = null;
+new ResizeObserver(() => {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (S.meta && lastSize) { if (!S.moved) fit(); else { S.cam.tx += (w - lastSize[0]) / 2; S.cam.ty += (h - lastSize[1]) / 2; redraw(); } }
+  lastSize = [w, h];
+}).observe($('stage'));
+addEventListener('hashchange', () => fromHash());
+async function fromHash() {
+  const m = location.hash.match(/^#([a-z]{2})\/([A-Z0-9]+)\/([zr][A-Za-z0-9_-]+)$/);
+  if (!m || !S.states.some(s => s.key === m[1])) return false;
+  try {
+    if (S.key !== m[1]) await loadState(m[1], { election: m[2] });
+    const a = await decodePlan(m[3], S.meta.precincts);
+    const ei = S.meta.elections.findIndex(e => e.key === m[2]);
+    if (ei >= 0 && ei !== S.e) { S.e = ei; $('elecSel').value = ei; uploadVotes(); }
+    setPlan(a); toast('Opened a shared map');
+  } catch (e) { toast('That link could not be read: ' + e.message); }
+  return true;
+}
+
+// ======================= start =======================
+(async function start() {
+  if (!gl) { $('loading').textContent = 'Ensemble needs WebGL 2, which this browser does not offer. Try a current version of Safari, Chrome, Firefox or Edge.'; return; }
+  initGL();
+  segInit(); setBrush(S.brush);
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); $('loading').hidden = false; $('loading').textContent = 'The graphics context was lost. Reload to continue; your map is saved.'; });
+  S.states = await (await fetch('data/states.json')).json();
+  $('stateSel').innerHTML = S.states.map(s => `<option value="${s.key}">${esc(s.name)}</option>`).join('');
+  const hm = location.hash.match(/^#([a-z]{2})\//);
+  const key = hm && S.states.some(s => s.key === hm[1]) ? hm[1] : (localStorage.getItem('ensemble:state') || S.states[0].key);
+  await loadState(S.states.some(s => s.key === key) ? key : S.states[0].key, { election: (location.hash.match(/^#[a-z]{2}\/([A-Z0-9]+)/) || [])[1] });
+  await fromHash();
+})();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
