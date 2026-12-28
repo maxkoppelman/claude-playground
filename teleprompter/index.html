@@ -26,14 +26,14 @@
    TYPE: Atkinson Hyperlegible Next for the words you read (built for legibility at distance),
          Schibsted Grotesk for the controls around them. */
 :root{color-scheme:light dark;
-  --bg:#EEF0F3;--s1:#FFFFFF;--s2:#E3E6EB;--s3:#D7DBE1;--line:#D5D9E0;--ink:#121418;--mute:#5B6270;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8;
+  --bg:#EEF0F3;--s1:#FFFFFF;--s2:#E3E6EB;--s3:#D7DBE1;--line:#D5D9E0;--field:#7C8491;--ink:#121418;--mute:#5B6270;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8;
   --tally:#FF3B2F;--tally-fill:#D92D20;--ok:#30D158;
   --ui:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
   --rd:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
   --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 /* appearance: follows the device unless the person picks Light or Dark (data-ui on <html>) */
-@media (prefers-color-scheme:dark){:root:not([data-ui=light]){--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}}
-:root[data-ui=dark]{color-scheme:dark;--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}
+@media (prefers-color-scheme:dark){:root:not([data-ui=light]){--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--field:#68717E;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}}
+:root[data-ui=dark]{color-scheme:dark;--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--field:#68717E;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}
 :root[data-ui=light]{color-scheme:light}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box;min-width:0}
@@ -56,7 +56,7 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .btn.wide{width:100%}
 .ib{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:10px;border:0;background:transparent;color:inherit}
 .ib:hover{background:var(--s2)}
-input[type=search],input[type=text],select{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--s1);width:100%;font-size:16px}
+input[type=search],input[type=text],select{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--field);background:var(--s1);width:100%;font-size:16px}
 input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 .meta{color:var(--mute);font-size:13px}
 .seg{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:var(--s2)}
@@ -87,7 +87,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 .edbar{display:flex;align-items:center;gap:6px;padding:10px 14px 4px}
 .edbar .back{display:none}
 input.title{flex:1;border:0;background:transparent;font:700 clamp(22px,2.4vw,28px)/1.15 var(--ui);letter-spacing:-.02em;padding:6px 8px;border-radius:8px;min-height:44px}
-input.title:hover{background:var(--s2)}input.title:focus{outline:none;background:var(--s2)}
+input.title:hover{background:var(--s2)}input.title:focus{background:var(--s2)}
 .tools{display:flex;gap:2px;padding:0 14px 6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
 .tools::-webkit-scrollbar{display:none}
 .tools .btn{min-height:34px;padding:0 10px;font-size:13.5px;gap:6px;flex:none}
@@ -179,7 +179,8 @@ body[data-view=lib] .startbar{display:none}
 .menu{position:fixed;z-index:60;min-width:220px;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 40px #0005}
 .menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:9px 10px;border-radius:8px;text-align:left}
 .menu button:hover{background:var(--s2)}
-.menu button.danger{color:var(--tally)}
+.menu button.danger{color:#D92D20}
+@media (prefers-color-scheme:dark){.menu button.danger{color:var(--tally)}}
 .menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
 dialog{border:1px solid var(--line);border-radius:18px;background:var(--s1);color:var(--ink);padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 40px);box-shadow:0 30px 80px #0007}
 dialog::backdrop{background:#000a;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
@@ -369,6 +370,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 .grp{display:inline-flex;gap:6px;align-items:center}
 .stage>#heard{position:absolute;left:50%;transform:translateX(-50%);top:calc(56px + var(--sat));z-index:4;max-width:min(680px,90vw);font-size:14px;color:#F4F2ECa0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:center;pointer-events:none;transition:opacity .3s}
 .stage>#heard span{direction:ltr;unicode-bidi:plaintext}
+.stage[data-theme=paper]:not(.camon):not(.bgvon)>#heard{color:#111111b0}
 .stage.hidehud>#heard{opacity:0}
 
 .count{position:absolute;inset:0;z-index:6;pointer-events:none;background:#0008}
@@ -383,7 +385,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 
 /* settings sheet: side panel on wide screens, bottom sheet on phones */
 .sheet{position:absolute;z-index:8;top:0;right:0;bottom:0;width:min(380px,100vw);background:#16181CF2;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-left:1px solid #ffffff14;color:#ECEEF1;display:flex;flex-direction:column;padding-top:var(--sat);touch-action:pan-y;user-select:auto;-webkit-user-select:auto;
-  --s1:#1F2227;--s2:#2A2E35;--line:#343941;--ink:#ECEEF1;--mute:#98A0AB}
+  --s1:#1F2227;--s2:#2A2E35;--line:#343941;--ink:#ECEEF1;--mute:#98A0AB;--cue:#FFB224}
 .sheet header{display:flex;align-items:center;gap:8px;padding:14px 12px 10px 20px}
 .sheet header h2{flex:1;margin:0;font-size:18px}
 .sheet .sc{overflow:auto;padding:4px 20px calc(24px + var(--sab));display:grid;gap:22px;overscroll-behavior:contain}
@@ -391,6 +393,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 .sheet h3{margin:0;font-size:13px;font-weight:600;color:var(--cue)}
 .sheet .seg{width:100%;background:#2A2E35}
 .sheet .seg button[aria-pressed=true]{background:#ECEEF1;color:#111}
+.sheet .seg button{white-space:normal;line-height:1.15;padding-block:4px;text-align:center}
 .sw{display:flex;align-items:center;gap:12px;min-height:36px;font-size:14.5px;cursor:pointer}
 .sw span{flex:1}
 .sw span small{display:block;color:var(--mute);font-size:12.5px;line-height:1.35}
@@ -505,7 +508,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
   <aside class="lib" id="lib">
     <div class="brand"><span class="tally" aria-hidden="true"></span><b>Cue</b><span class="sp"></span>
       <button class="ib" id="uiBtn" aria-label="Appearance"><svg class="i"><use href="#i-auto"/></svg></button>
-      <button class="ib" id="libMenuBtn" aria-label="More options"><svg class="i"><use href="#i-more"/></svg></button></div>
+      <button class="ib" id="libMenuBtn" aria-label="More options" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button></div>
     <div class="libtools">
       <input type="search" id="q" placeholder="Search scripts" aria-label="Search scripts">
       <button class="btn pri" id="newBtn" aria-label="New script"><svg class="i"><use href="#i-plus"/></svg></button>
@@ -517,7 +520,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
     <div class="edbar">
       <button class="ib back" id="backBtn" aria-label="All scripts"><svg class="i"><use href="#i-back"/></svg></button>
       <input class="title" id="title" type="text" placeholder="Untitled script" aria-label="Script title" autocomplete="off">
-      <button class="ib" id="edMenuBtn" aria-label="Script options"><svg class="i"><use href="#i-more"/></svg></button>
+      <button class="ib" id="edMenuBtn" aria-label="Script options" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button>
     </div>
     <div class="tools" role="toolbar" aria-label="Formatting">
       <button class="btn ghost" data-ins="h" title="Start a new section" aria-label="Section (start a new section)"><svg class="i"><use href="#i-h"/></svg><span class="lbl">Section</span></button>
@@ -600,15 +603,15 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
     <span class="pill" id="practicePill" hidden><span class="d" style="background:var(--ok)"></span>Practice</span>
     <button class="sib retry" id="scoreBtn" hidden>Score</button>
     <span class="pill rec" id="recPill" hidden><span class="d"></span><span id="recTime">REC 0:00</span></span>
-    <span class="pill" id="vPill" hidden><span class="d"></span><span class="lvl"><i></i></span><span id="vText">Voice off</span></span>
+    <span class="pill" id="vPill" hidden><span class="d"></span><span class="lvl"><i></i></span><span id="vText" role="status">Voice off</span></span>
     <button class="sib retry" id="retryVoice" hidden>Retry</button>
     <div class="tc"><span class="airv" id="tcAir" hidden><span class="d"></span><span class="t"></span></span><span class="tgtv" id="tcTgt" hidden></span><span id="tcEl">0:00</span><span class="rem" id="tcRem">−0:00</span></div>
   </header>
   <div class="heard" id="heard"><span id="heardT"></span></div>
   <nav class="dock" id="dock" aria-label="Prompter controls">
     <div class="dseg" role="group" aria-label="Scrolling mode">
-      <button data-pmode="voice" aria-pressed="false" title="Follow my voice (V)"><svg class="i"><use href="#i-mic"/></svg><span class="wide-only">Voice</span></button>
-      <button data-pmode="pace" aria-pressed="false" title="Scroll at a set pace (V)"><svg class="i"><use href="#i-pace"/></svg><span class="wide-only">Pace</span></button>
+      <button data-pmode="voice" aria-pressed="false" title="Follow my voice (V)" aria-label="Voice"><svg class="i"><use href="#i-mic"/></svg><span class="wide-only">Voice</span></button>
+      <button data-pmode="pace" aria-pressed="false" title="Scroll at a set pace (V)" aria-label="Pace"><svg class="i"><use href="#i-pace"/></svg><span class="wide-only">Pace</span></button>
     </div>
     <button class="sib modebtn" id="modeBtn" aria-label="Switch scrolling mode"><svg class="i"><use href="#i-mic"/></svg></button>
     <div class="spd" id="spd">
@@ -624,7 +627,7 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
       <button class="sib" id="setBtn" aria-pressed="false" title="Settings (S)" aria-label="Settings"><svg class="i"><use href="#i-sliders"/></svg></button>
     </div>
   </nav>
-  <div class="zonedone" id="zoneDone" hidden><span>Drag the box over your phone. Pull a corner to resize.</span><button class="btn sm" id="zoneDoneBtn">Done</button></div>
+  <div class="zonedone" id="zoneDone" hidden><span>Drag the box over your phone. Pull a corner to resize. Or use the arrow keys, with Shift to resize.</span><button class="btn sm" id="zoneDoneBtn">Done</button></div>
   <div class="count" id="count" hidden><b id="countN">3</b></div>
   <div class="aircount" id="airCount" hidden><span id="airCountFrom">On air in</span><b id="airCountN">10</b></div>
   <div class="wrapcard" id="wrapCard" hidden><div>
@@ -654,8 +657,8 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
         <h3>Scrolling</h3>
         <label class="field"><span>Pace <b id="sWpmV"></b></span><input type="range" id="sWpm" min="60" max="260" step="5"></label>
         <label class="sw"><span>Wait while I'm silent<small>Pace mode holds still until it hears you talk.</small></span><input type="checkbox" id="sGate"></label>
-        <div class="field"><span>Countdown</span>
-          <div class="seg" id="sCount"><button data-v="0">Off</button><button data-v="3">3 s</button><button data-v="5">5 s</button></div></div>
+        <div class="field"><span id="sCountL">Countdown</span>
+          <div class="seg" id="sCount" role="group" aria-labelledby="sCountL"><button data-v="0">Off</button><button data-v="3">3 s</button><button data-v="5">5 s</button></div></div>
         <label class="field"><span>Voice language</span><select id="sLang"></select></label>
         <label class="sw"><span>Show what I hear<small>A live caption of the words voice tracking picks up.</small></span><input type="checkbox" id="sHeard"></label>
         <label class="sw" id="sLocalRow" hidden><span>Private on-device voice<small>Recognises speech on this computer instead of sending audio to a server.</small></span><input type="checkbox" id="sLocal"></label>
@@ -667,14 +670,14 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
         <label class="field"><span>Size <b id="sSizeV"></b></span><input type="range" id="sSize" min="18" max="140" step="1"></label>
         <label class="field"><span>Line spacing <b id="sLhV"></b></span><input type="range" id="sLh" min="1.05" max="2" step="0.05"></label>
         <label class="field"><span>Column width <b id="sWidthV"></b></span><input type="range" id="sWidth" min="30" max="100" step="1"></label>
-        <div class="field"><span>Column position</span>
-          <div class="seg" id="sCol"><button data-v="left">Left</button><button data-v="center">Center</button><button data-v="right">Right</button></div></div>
-        <div class="field"><span>Alignment</span>
-          <div class="seg" id="sAlign"><button data-v="left">Left</button><button data-v="center">Center</button></div></div>
-        <div class="field"><span>Typeface</span>
-          <div class="seg" id="sFont"><button data-v="hyper">Hyperlegible</button><button data-v="serif">Serif</button><button data-v="system">System</button></div></div>
-        <div class="field"><span>Colours</span>
-          <div class="seg" id="sTheme"><button data-v="night">White on black</button><button data-v="amber">Amber</button><button data-v="paper">Paper</button></div></div>
+        <div class="field"><span id="sColL">Column position</span>
+          <div class="seg" id="sCol" role="group" aria-labelledby="sColL"><button data-v="left">Left</button><button data-v="center">Center</button><button data-v="right">Right</button></div></div>
+        <div class="field"><span id="sAlignL">Alignment</span>
+          <div class="seg" id="sAlign" role="group" aria-labelledby="sAlignL"><button data-v="left">Left</button><button data-v="center">Center</button></div></div>
+        <div class="field"><span id="sFontL">Typeface</span>
+          <div class="seg" id="sFont" role="group" aria-labelledby="sFontL"><button data-v="hyper">Hyperlegible</button><button data-v="serif">Serif</button><button data-v="system">System</button></div></div>
+        <div class="field"><span id="sThemeL">Colours</span>
+          <div class="seg" id="sTheme" role="group" aria-labelledby="sThemeL"><button data-v="night">White on black</button><button data-v="amber">Amber</button><button data-v="paper">Paper</button></div></div>
         <label class="sw"><span>Fade text I've read</span><input type="checkbox" id="sFade"></label>
         <div class="field"><span>Pronunciations</span>
           <div class="seg" id="sPron"><button data-v="above">Above the word</button><button data-v="after">After it</button><button data-v="off">Hidden</button></div></div>
@@ -688,9 +691,9 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
         <label class="sw"><span>Flip upside down</span><input type="checkbox" id="sMirY"></label>
       </section>
       <section>
-        <h3>Phone in front of the screen</h3>
+        <h3 id="sZoneL">Phone in front of the screen</h3>
         <p class="note">Filming with a phone propped in front of this screen? Mark where it sits and the text keeps clear of it.</p>
-        <div class="seg" id="sZone"><button data-v="off">Off</button><button data-v="split">Around it</button><button data-v="above">Above it</button><button data-v="beside">Beside it</button></div>
+        <div class="seg" id="sZone" role="group" aria-labelledby="sZoneL"><button data-v="off">Off</button><button data-v="split">Around it</button><button data-v="above">Above it</button><button data-v="beside">Beside it</button></div>
         <button class="btn sm" id="zoneEditBtn" data-zone>Mark where the phone is</button>
       </section>
       <section>
@@ -733,7 +736,7 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
 
 <!-- ================= remote control (on the phone) ================= -->
 <section class="remote" id="remote" hidden>
-  <header><button class="sib" id="rClose" aria-label="Close remote"><svg class="i"><use href="#i-x"/></svg></button><b>Remote</b><span class="pill" id="rConn"><span class="d"></span><span id="rConnT">Not connected</span></span></header>
+  <header><button class="sib" id="rClose" aria-label="Close remote"><svg class="i"><use href="#i-x"/></svg></button><b>Remote</b><span class="pill" id="rConn"><span class="d"></span><span id="rConnT" role="status">Not connected</span></span></header>
   <div id="rPair" class="pair" style="margin-top:12vh">
     <p class="meta" style="color:#ffffffa0;max-width:30ch;margin:0">On the device showing the prompter, open Settings and tap <b>Phone remote</b>. Enter the code it shows.</p>
     <input class="codein" id="rCode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off" aria-label="Pairing code">
@@ -998,10 +1001,16 @@ function popMenu(anchor,items){closeMenu();const m=document.createElement('div')
   m.innerHTML=items.map((it,i)=>it==='-'?'<hr>':`<button data-i="${i}" class="${it.danger?'danger':''}">${icon(it.icon)}${esc(it.label)}</button>`).join('');
   document.body.appendChild(m);const r=anchor.getBoundingClientRect();const w=m.offsetWidth,h=m.offsetHeight;
   m.style.left=clamp(r.right-w,8,innerWidth-w-8)+'px';m.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px';
-  m.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;closeMenu();items[+b.dataset.i].fn()});
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;closeMenu(true);items[+b.dataset.i].fn()});
+  m.addEventListener('keydown',e=>{const bs=[...m.querySelectorAll('button')],i=bs.indexOf(document.activeElement);
+    if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();e.stopPropagation();closeMenu(true)}
+    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();bs[(i+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length].focus()}
+    else if(e.key==='Home'||e.key==='End'){e.preventDefault();bs[e.key==='Home'?0:bs.length-1].focus()}});
+  menuAnchor=anchor;anchor.setAttribute('aria-expanded','true');const fb=m.querySelector('button');if(fb)fb.focus({preventScroll:true});
   setTimeout(()=>document.addEventListener('pointerdown',outside,true));
   function outside(e){if(!m.contains(e.target)){closeMenu();document.removeEventListener('pointerdown',outside,true)}}}
-function closeMenu(){const m=$('menu');if(m)m.remove()}
+let menuAnchor=null;
+function closeMenu(refocus){const m=$('menu');const a=menuAnchor;menuAnchor=null;if(a)a.setAttribute('aria-expanded','false');if(m){const had=m.contains(document.activeElement);m.remove();if(a&&(refocus||had))a.focus({preventScroll:true})}}
 $('edMenuBtn').onclick=e=>popMenu(e.currentTarget,[
   {icon:'play',label:'Start prompter',fn:()=>startPrompter()},
   {icon:'import',label:'Import a file…',fn:()=>$('fileIn').click()},
@@ -1334,6 +1343,8 @@ function startPrompter(fromU,opt={}){
   P.open=true;P.pos=fromU||0;P.run=false;P.seek=null;P.elapsed=0;P.ended=false;P.holdUntil=0;
   $('pTitle').textContent=s.title||'Untitled script';
   $('stage').hidden=false;document.body.style.overflow='hidden';
+  P.opener=document.activeElement&&document.activeElement!==document.body?document.activeElement:null;
+  document.querySelector('.app').inert=true;$('startBar').inert=true;
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();$('stage').focus({preventScroll:true});
   applyStage();renderContent();
   document.fonts&&document.fonts.ready.then(()=>P.open&&relayout());
@@ -1358,6 +1369,9 @@ function closePrompter(fromPop){
   RM.lastState='';bcSend(stateMsg());
   camOff();wake(false);exitPip();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
   document.body.style.overflow='';
+  document.querySelector('.app').inert=false;$('startBar').inert=false;
+  const op=P.opener;P.opener=null;
+  if(op&&op.isConnected&&op.offsetParent)op.focus({preventScroll:true});else{const sb=[$('startBtn'),$('startBtn2')].find(b=>b&&b.offsetParent);if(sb)sb.focus({preventScroll:true})}
   if(!fromPop&&history.state&&history.state.cue==='prompter')history.back();
 }
 addEventListener('popstate',()=>{if(P.open&&!/^#s=/.test(location.hash))closePrompter(true)});
@@ -1401,8 +1415,12 @@ function placeZone(){
 }
 let zoneEdit=false;
 function zoneEditStart(){if(S.zone==='off'){S.zone='above';saveS()}zoneEdit=true;toggleSheet(false);if(P.run||countTimer)stopRun();$('stage').classList.add('zoneedit');
-  $('zoneBox').classList.add('edit');$('zoneDone').hidden=false;applyStage();showHud(true)}
-function zoneEditEnd(){zoneEdit=false;$('stage').classList.remove('zoneedit');$('zoneBox').classList.remove('edit');$('zoneDone').hidden=true;saveS();applyStage();relayout()}
+  const zb=$('zoneBox');zb.classList.add('edit');zb.tabIndex=0;zb.setAttribute('role','group');zb.setAttribute('aria-label','Keep-clear box. Arrow keys move it. Shift with the arrow keys resizes it.');
+  $('zoneDone').hidden=false;applyStage();showHud(true);zb.focus({preventScroll:true})}
+function zoneEditEnd(){const zb=$('zoneBox'),had=zb.contains(document.activeElement);zoneEdit=false;$('stage').classList.remove('zoneedit');zb.classList.remove('edit');zb.removeAttribute('tabindex');zb.removeAttribute('role');zb.removeAttribute('aria-label');$('zoneDone').hidden=true;saveS();applyStage();relayout();if(had)$('setBtn').focus({preventScroll:true})}
+$('zoneBox').addEventListener('keydown',e=>{if(!zoneEdit)return;const st={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!st)return;
+  e.preventDefault();e.stopPropagation();const d=.01;let {x,y,w,h}=S.zr;if(e.shiftKey){w+=st[0]*d;h+=st[1]*d}else{x+=st[0]*d;y+=st[1]*d}
+  w=clamp(w,.05,.9);h=clamp(h,.08,.97);x=clamp(x,0,1-w);y=clamp(y,0,.97-h);S.zr={x,y,w,h};placeZone();relayoutSoon()});
 $('zoneDoneBtn').onclick=zoneEditEnd;
 $('zoneBox').addEventListener('pointerdown',e=>{if(!zoneEdit)return;e.preventDefault();e.stopPropagation();
   const zb=$('zoneBox');zb.setPointerCapture(e.pointerId);
@@ -1667,7 +1685,8 @@ function jumpBlock(dir){const B=P.doc.blocks,base=P.seek??P.pos;
 
 /* ---- HUD visibility ---- */
 function showHud(stay){const st=$('stage');st.classList.remove('hidehud');clearTimeout(P.hudTimer);
-  if(!stay)P.hudTimer=setTimeout(()=>{if(P.run&&$('sheet').hidden)st.classList.add('hidehud')},2600)}
+  if(!stay)P.hudTimer=setTimeout(()=>{const a=document.activeElement;if(P.run&&$('sheet').hidden&&!(a&&a.closest&&a.closest('.hud,.dock')))st.classList.add('hidehud')},2600)}
+$('stage').addEventListener('focusin',e=>{if(e.target.closest('.hud,.dock'))showHud()});
 $('stage').addEventListener('mousemove',()=>showHud());
 
 /* ---- pointer: drag to scroll, tap to start/pause, double-tap a word to jump there, pinch to resize ---- */
@@ -1725,6 +1744,7 @@ function onKey(e){
   const dlg=(P.win||window).document.querySelector('dialog[open]')||document.querySelector('dialog[open]');
   if(dlg){if(e.key==='Escape'){dlg.close();e.preventDefault()}return}
   const tag=(e.target&&e.target.tagName)||'';if(/INPUT|SELECT|TEXTAREA/.test(tag)&&e.key!=='Escape')return;
+  if((e.key===' '||e.key==='Enter')&&e.target&&e.target.closest&&e.target.closest('button,a[href],summary,[contenteditable],[tabindex]:not(#stage)'))return;
   const k=e.key;let handled=true;
   if(e.code==='F5'||k==='F5'){e.shiftKey?(seekTo(0),startRun({count:true})):toggleRun();e.preventDefault();showHud();return}
   if(/^[1-9]$/.test(k)){const secs=P.doc.blocks.filter(b=>b.type==='h');const b=secs[+k-1];if(b){seekTo(b.u);e.preventDefault();showHud()}return}
@@ -1793,7 +1813,7 @@ function showKeys(){openDlg(`<h2>Keyboard, clicker and pedal shortcuts</h2>
   <dt>Touch</dt><dd>Tap to start or pause. Drag to scroll. Long-press or double-tap a word to jump there</dd>
   <dt><kbd>⌘</kbd><kbd>Enter</kbd></dt><dd>Start the prompter from the editor</dd>
   </dl><div class="acts"><button class="btn pri" onclick="this.closest('dialog').close()">Done</button></div>`)}
-function openDlg(html,cls){const d=$('dlg');d.className=cls||'';$('dlgBody').innerHTML=html;if(P.open&&!pip.win)$('stage').appendChild(d);else document.body.appendChild(d);if(!d.open)d.showModal()}
+function openDlg(html,cls){const d=$('dlg');d.className=cls||'';$('dlgBody').innerHTML=html;const hd=$('dlgBody').querySelector('h1,h2,h3');if(hd){hd.id=hd.id||'dlgTitle';d.setAttribute('aria-labelledby',hd.id)}else d.removeAttribute('aria-labelledby');if(P.open&&!pip.win)$('stage').appendChild(d);else document.body.appendChild(d);if(!d.open)d.showModal()}
 
 /* ---- screen wake lock ---- */
 let wakeSentinel=null;
@@ -2432,7 +2452,7 @@ function drawPip(force){if(!pip.ctx||!P.doc)return;if(!pip.lines)pipLayout();
 /* =====================================================================
    Settings sheet
    ===================================================================== */
-function toggleSheet(force){const sh=$('sheet'),open=force??sh.hidden;sh.hidden=!open;$('setBtn').setAttribute('aria-pressed',open);if(open){syncSheet();listCams();renderSheetSecs();vCheckLocal();privacyNote();showHud(true)}else showHud()}
+function toggleSheet(force){const sh=$('sheet'),open=force??sh.hidden;const hadFocus=sh.contains(document.activeElement);sh.hidden=!open;if(!open&&hadFocus)$('setBtn').focus({preventScroll:true});$('setBtn').setAttribute('aria-pressed',open);if(open){syncSheet();listCams();renderSheetSecs();vCheckLocal();privacyNote();showHud(true)}else showHud()}
 $('setBtn').onclick=()=>toggleSheet();$('sheetClose').onclick=()=>toggleSheet(false);
 function renderSheetSecs(){const secs=P.doc?P.doc.blocks.filter(b=>b.type==='h'):[];$('sSecWrap').hidden=!secs.length;
   $('sSecList').innerHTML=secs.map((b,i)=>`<li><button data-u="${b.u}"><span class="t">${esc(b.text)}</span><span class="tm">${fmtClock(b.u/S.wpm*60)}</span></button></li>`).join('')}
