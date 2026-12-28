@@ -96,14 +96,10 @@ function dot(vectors, i, j, dims) {
 
 /** Keep the best EXAMPLES passage pairs by cosine, without repeating a passage on either side. */
 function addExample(examples, pa, pb, cos) {
-  for (const e of examples) if (e[0] === pa || e[1] === pb) {
-    if (e[0] === pa && e[1] === pb) return;
-    if (cos <= e[2]) return;
-    // Same passage, better partner: replace it.
-    e[0] = pa; e[1] = pb; e[2] = cos;
-    examples.sort((x, y) => y[2] - x[2]);
-    return;
-  }
+  const conflicts = examples.filter((e) => e[0] === pa || e[1] === pb);
+  if (conflicts.some((e) => (e[0] === pa && e[1] === pb) || cos <= e[2])) return;
+  // Same passage(s), better partner: drop every example that shares either side.
+  for (let t = examples.length - 1; t >= 0; t--) if (examples[t][0] === pa || examples[t][1] === pb) examples.splice(t, 1);
   if (examples.length < EXAMPLES) {
     examples.push([pa, pb, cos]);
     examples.sort((x, y) => y[2] - x[2]);

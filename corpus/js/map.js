@@ -403,23 +403,28 @@ export class CorpusMap {
     const e = this.emph, mask = this.filter, sizes = this.sizes;
     const from = this.from, to = this.to, t = this.posT;
     let best = -1, bestD = Infinity;
+    const consider = (i) => {
+      if (mask && !mask[i]) return;
+      const x = from[i * 2] + (to[i * 2] - from[i * 2]) * t;
+      const y = from[i * 2 + 1] + (to[i * 2 + 1] - from[i * 2 + 1]) * t;
+      const dx = (x - wx) * v.scale, dy = (y - wy) * v.scale;
+      let d = Math.sqrt(dx * dx + dy * dy);
+      const rad = baseR * (sizes && sizes[i] > 0 ? sizes[i] : 1);
+      if (d > 10 + rad) return;
+      d -= rad;
+      // While a search is lit, prefer the hits over the faint points around them.
+      if (emphOn && !(e[i] > 0)) d = d * 2 + 4;
+      if (d < bestD) { bestD = d; best = i; }
+    };
+    if (t < 1) {
+      // Mid-tween the dots drawn on screen are not where the grid (built from the targets) has them.
+      for (let i = 0; i < this.n; i++) consider(i);
+      return best;
+    }
     for (let cy = gy0; cy <= gy1; cy++) {
       for (let cx = gx0; cx <= gx1; cx++) {
         const c = cy * g.gx + cx;
-        for (let k = g.start[c], end = g.start[c + 1]; k < end; k++) {
-          const i = g.items[k];
-          if (mask && !mask[i]) continue;
-          const x = from[i * 2] + (to[i * 2] - from[i * 2]) * t;
-          const y = from[i * 2 + 1] + (to[i * 2 + 1] - from[i * 2 + 1]) * t;
-          const dx = (x - wx) * v.scale, dy = (y - wy) * v.scale;
-          let d = Math.sqrt(dx * dx + dy * dy);
-          const rad = baseR * (sizes && sizes[i] > 0 ? sizes[i] : 1);
-          if (d > 10 + rad) continue;
-          d -= rad;
-          // While a search is lit, prefer the hits over the faint points around them.
-          if (emphOn && !(e[i] > 0)) d = d * 2 + 4;
-          if (d < bestD) { bestD = d; best = i; }
-        }
+        for (let k = g.start[c], end = g.start[c + 1]; k < end; k++) consider(g.items[k]);
       }
     }
     return best;
@@ -441,6 +446,8 @@ export class CorpusMap {
     const rect = this.host.getBoundingClientRect();
     const W = Math.max(0, Math.round(rect.width));
     const H = Math.max(0, Math.round(rect.height));
+    // Hidden (List view): keep the view and fit as they were, so coming back restores the same map.
+    if ((W === 0 || H === 0) && this.W > 0 && this.H > 0) return;
     const dpr = clamp(window.devicePixelRatio || 1, 1, MAX_DPR);
     const changed = W !== this.W || H !== this.H || dpr !== this.dpr;
     this.W = W; this.H = H; this.dpr = dpr;
@@ -970,6 +977,8 @@ export class CorpusMap {
     if (this.viewChanged) {
       this.viewChanged = false;
       this.onView?.(this.getView());
+      // onView hides the hover card; forget the hovered point so the re-pick below reports it again.
+      if (this.hovered >= 0 && this.mouse) { this.hovered = -1; this.hoverPending = true; this.dirty.over = true; }
     }
 
     // Points move under a resting cursor while zooming or settling, so re-pick.
@@ -1628,9 +1637,10 @@ export class CorpusMap {
 
   _onPointerMove(e) {
     const p = this.pointers.get(e.pointerId);
+    // Track the mouse during drags too, so hover re-picks after release use where the cursor is now.
+    if (e.pointerType !== 'touch') this.mouse = { x: e.clientX, y: e.clientY };
     if (!p) {
       if (e.pointerType !== 'touch') {
-        this.mouse = { x: e.clientX, y: e.clientY };
         this.hoverPending = true;
         this._request();
       }

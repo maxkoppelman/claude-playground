@@ -20,7 +20,8 @@ const MAGIC = 'CORPUS01';
 const FORMAT_VERSION = 1;
 
 // Meta fields that are bookkeeping for this module only; never handed to the app or exported.
-const INTERNAL_META = ['layoutStale'];
+// layoutPrefix: since the layout was saved, passages were only appended, so it still fits the first layout.n.
+const INTERNAL_META = ['layoutStale', 'layoutPrefix'];
 
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
@@ -210,7 +211,7 @@ function publicMeta(meta) {
 }
 
 function defaultMeta(dims = DEFAULT_DIMS) {
-  return { nextId: 0, isSample: false, model: null, dims, createdAt: Date.now(), layoutStale: false };
+  return { nextId: 0, isSample: false, model: null, dims, createdAt: Date.now(), layoutStale: false, layoutPrefix: false };
 }
 
 function compareDocs(a, b) {
@@ -339,6 +340,8 @@ class Store {
 
     // Orphans mean the stored layout's indices can't be trusted.
     if (dropped > 0) meta.layoutStale = true;
+    const prefixOk = meta.layoutPrefix === true && !gaps && dropped === 0;
+    if (meta.layoutPrefix && !prefixOk) meta.layoutPrefix = false;
     const needsRewrite = gaps || dropped > 0 || countsChanged || meta.nextId !== n;
     meta.nextId = n;
 
@@ -361,7 +364,9 @@ class Store {
 
     let layout = null;
     if (layoutRaw && isLayoutShapeValid(layoutRaw)) {
-      const stale = Boolean(meta.layoutStale) || layoutRaw.n !== n;
+      // Passages only appended since the save: the layout still fits the first layoutRaw.n, and the app places the rest.
+      const prefix = prefixOk && layoutRaw.n <= n;
+      const stale = !prefix && (Boolean(meta.layoutStale) || layoutRaw.n !== n);
       layout = { ...layoutRaw, stale };
     }
 
@@ -415,6 +420,8 @@ class Store {
       meta.nextId = Math.max(meta.nextId || 0, maxId + 1);
       // The saved layout doesn't cover this document until the app saves a new one.
       meta.layoutStale = true;
+      // Replacing passages (not only appending) means the layout no longer fits a prefix.
+      if ((previous && previous.ids && previous.ids.length) || strays.length) meta.layoutPrefix = false;
       metaStore.put(meta, 'meta');
     });
   }
@@ -436,7 +443,7 @@ class Store {
       for (const id of ids) passageStore.delete(id);
       vectorStore.delete(docId);
       tx.objectStore('docs').delete(docId);
-      metaStore.put({ ...defaultMeta(), ...(stored || {}), layoutStale: true }, 'meta');
+      metaStore.put({ ...defaultMeta(), ...(stored || {}), layoutStale: true, layoutPrefix: false }, 'meta');
     });
   }
 
@@ -461,7 +468,7 @@ class Store {
       const metaStore = tx.objectStore('meta');
       const stored = await request(metaStore.get('meta'));
       tx.objectStore('layout').put(record, 'current');
-      metaStore.put({ ...defaultMeta(), ...(stored || {}), layoutStale: false }, 'meta');
+      metaStore.put({ ...defaultMeta(), ...(stored || {}), layoutStale: false, layoutPrefix: true }, 'meta');
     });
   }
 
@@ -533,7 +540,7 @@ class Store {
 
     const clean = { ...meta };
     for (const key of INTERNAL_META) delete clean[key];
-    const nextMeta = { ...defaultMeta(dims), ...clean, dims, nextId: n, layoutStale: !layoutRecord };
+    const nextMeta = { ...defaultMeta(dims), ...clean, dims, nextId: n, layoutStale: !layoutRecord, layoutPrefix: !!layoutRecord };
 
     const db = await this.#conn();
     await runTransaction(db, STORES, 'readwrite', (tx) => {

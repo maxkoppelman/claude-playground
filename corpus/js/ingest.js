@@ -245,12 +245,17 @@ async function decodeText(file) {
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return new TextDecoder('utf-8').decode(bytes.subarray(3));
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    // Older text files are often Windows-1252 (smart quotes from Word); decode that rather than show mojibake.
-    return new TextDecoder('windows-1252').decode(bytes);
+  const text = new TextDecoder('utf-8').decode(bytes);
+  // Count invalid sequences (U+FFFD) against valid non-ASCII characters. A stray byte in an otherwise
+  // UTF-8 file keeps UTF-8; older text files that are mostly Windows-1252 (smart quotes from Word) switch.
+  let bad = 0, good = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    if (c === 0xfffd) bad++;
+    else if (c > 0x7f) good++;
   }
+  if (bad && (good === 0 || bad > good)) return new TextDecoder('windows-1252').decode(bytes);
+  return text;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -301,7 +306,8 @@ export function splitSentences(text) {
 function splitLongSentence(sentence, max) {
   const n = wordCount(sentence);
   if (n <= max) return [{ text: sentence, n }];
-  for (const sep of [/(?<=[;:\u2014])\s+/, /(?<=,)\s+/]) {
+  // ASCII separators need a following space ("3,000" stays whole); fullwidth CJK ones carry none.
+  for (const sep of [/(?<=[;:\u2014])\s+|(?<=[\uff1b\uff1a\u3001])\s*/, /(?<=,)\s+|(?<=\uff0c)\s*/]) {
     const parts = sentence.split(sep).filter(Boolean);
     if (parts.length < 2) continue;
     const units = parts.map((t) => ({ text: t, n: wordCount(t) }));
@@ -312,13 +318,24 @@ function splitLongSentence(sentence, max) {
   // No usable punctuation: cut by words (or by characters for unspaced CJK).
   const words = sentence.split(/\s+/);
   const out = [];
-  if (words.length > 1) {
+  // Many more counted words than spaces means mostly unspaced CJK: cut by characters.
+  if (words.length > 1 && n <= words.length * 1.5) {
     const pieces = Math.ceil(words.length / max);
     const size = Math.ceil(words.length / pieces);
     for (let i = 0; i < words.length; i += size) {
       const t = words.slice(i, i + size).join(' ');
       out.push({ text: t, n: wordCount(t) });
     }
+  } else if (words.length > 1) {
+    // Mixed CJK and spaced words: grow each piece until it would pass `max`.
+    let cur = '';
+    for (const ch of Array.from(sentence)) {
+      const next = cur + ch;
+      if (cur.trim() && wordCount(next) > max) { const t = cur.trim(); out.push({ text: t, n: wordCount(t) }); cur = ch; }
+      else cur = next;
+    }
+    const t = cur.trim();
+    if (t) out.push({ text: t, n: wordCount(t) });
   } else {
     const chars = Array.from(sentence);
     const pieces = Math.ceil(n / max);
@@ -469,17 +486,32 @@ function parseFrontmatter(src) {
   const m = /^\ufeff?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(src);
   if (!m) return { meta: {}, body: src };
   const meta = {};
-  let lastKey = null;
+  let lastKey = null, keys = 0;
+  let block = null; // a YAML block scalar ("title: >-" then indented lines)
+  const endBlock = () => {
+    if (block) meta[block.key] = block.lines.join(block.fold ? ' ' : '\n').trim();
+    block = null;
+  };
   for (const line of m[1].split(/\r?\n/)) {
+    if (block && (/^\s+\S/.test(line) || !line.trim())) { if (line.trim()) block.lines.push(line.trim()); continue; }
+    endBlock();
     const kv = /^([A-Za-z_][\w-]*)\s*:\s*(.*)$/.exec(line);
     if (kv) {
+      keys++;
       lastKey = kv[1].toLowerCase();
-      meta[lastKey] = kv[2].trim().replace(/^["']|["']$/g, '');
+      const value = kv[2].trim();
+      if (/^[|>][-+]?\d*$/.test(value)) { block = { key: lastKey, fold: value[0] === '>', lines: [] }; meta[lastKey] = ''; continue; }
+      meta[lastKey] = value.replace(/^["']|["']$/g, '');
     } else if (lastKey && /^\s*-\s+/.test(line) && !meta[lastKey]) {
       // First item of a YAML list ("author:\n  - Name").
       meta[lastKey] = line.replace(/^\s*-\s+/, '').trim().replace(/^["']|["']$/g, '');
+    } else if (line.trim() && !/^\s*-(\s|$)/.test(line) && !/^\s+\S/.test(line) && !/^\s*#/.test(line)) {
+      // Prose, not YAML: the opening "---" was a thematic break.
+      return { meta: {}, body: src };
     }
   }
+  endBlock();
+  if (!keys) return { meta: {}, body: src };
   return { meta, body: src.slice(m[0].length) };
 }
 
@@ -573,8 +605,9 @@ function parseMarkdown(src) {
       continue;
     }
 
-    const fenceOpen = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
-    if (fenceOpen) { flushAll(); fence = { marker: fenceOpen[1], lines: [] }; continue; }
+    // A backtick fence's info string can't hold a backtick ("```foo``` is ..." is inline code).
+    const fenceOpen = /^\s{0,3}(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(line);
+    if (fenceOpen) { flushAll(); fence = { marker: fenceOpen[1] || fenceOpen[2], lines: [] }; continue; }
 
     const atx = /^\s{0,3}(#{1,6})(?:\s+(.*?))?\s*#*\s*$/.exec(line);
     if (atx) { flushAll(); addHeading(atx[2] || '', atx[1].length); continue; }
@@ -822,7 +855,10 @@ function buildPageLines(items, view) {
       const dy = y - line.y;
       const sameRow = Math.abs(dy) <= 0.5 * ref;
       const raisedSmall = size < 0.8 * line.size && dy > 0 && dy < 0.75 * line.size;
-      const forward = x >= line.x1 - 0.6 * ref && x - line.x1 < 4 * ref;
+      // A gap much wider than a word space is a column gutter: start a new line so reorderRowColumns can
+      // see side-by-side columns. Numbers keep the wider allowance so table rows stay together.
+      const reach = /^[\s\d.,%$()+\-\u2212]+$/.test(it.str) ? 4 : 1.5;
+      const forward = x >= line.x1 - 0.6 * ref && x - line.x1 < reach * ref;
       if ((sameRow || raisedSmall) && forward) {
         // Superscript footnote markers ("word¹") would pollute the text; drop them.
         if (raisedSmall && !sameRow && /^[\d*\u2020\u2021\u00a7,\s]+$/.test(it.str)) { line.x1 = Math.max(line.x1, x + width); continue; }
@@ -935,7 +971,7 @@ async function extractPdf(file, onProgress) {
     try { info = (await pdf.getMetadata())?.info || {}; } catch { /* metadata is optional */ }
 
     const pages = [];
-    let rawChars = 0;
+    let rawChars = 0, failedPages = 0, textPages = 0, bare = 0;
     for (let p = 1; p <= numPages; p++) {
       let page;
       try {
@@ -943,8 +979,11 @@ async function extractPdf(file, onProgress) {
         const content = await page.getTextContent({ disableNormalization: false });
         const built = buildPageLines(content.items, page.view);
         rawChars += built.rawChars;
+        if (built.rawChars >= 20) textPages++;
+        if (built.rawChars < 25) bare++;
         pages.push({ number: p, lines: built.lines, box: built.box });
       } catch {
+        failedPages++;
         pages.push({ number: p, lines: [], box: { x0: 0, x1: 612, y0: 0, y1: 792 } });
       } finally {
         page?.cleanup?.();
@@ -961,9 +1000,17 @@ async function extractPdf(file, onProgress) {
     }
     const meta = { title: cleanPdfTitle(info.Title), author: normalizeSpace(info.Author || ''), date, pages: numPages };
 
-    if (numPages > 0 && rawChars / numPages < 25) return { ...meta, scan: true, blocks: [] };
+    // Pages that threw are not scans: if (nearly) all of them failed, the file itself is the problem.
+    if (numPages > 0 && failedPages > 0 && failedPages >= 0.8 * numPages) throw userError("This PDF couldn't be read. It may be damaged or too large.");
+    // A scan only when (almost) no page carries text; a few text pages in a scanned book are still read.
+    if (numPages > 0 && (textPages === 0 || (rawChars < 200 && rawChars / numPages < 25))) return { ...meta, scan: true, blocks: [] };
 
-    return { ...meta, blocks: pdfBlocks(pages, meta) };
+    const notes = [];
+    if (bare >= 0.2 * numPages) notes.push(`${bare} of ${numPages} pages appear to be scanned images and were skipped.`);
+    if (failedPages) notes.push(failedPages === 1 ? "1 page couldn't be read." : `${failedPages} pages couldn't be read.`);
+    // pdfBlocks may fill in meta.title (the largest heading on page 1), so build the blocks before copying meta.
+    const blocks = pdfBlocks(pages, meta);
+    return { ...meta, blocks, note: notes.join(' ') };
   } finally {
     Promise.resolve(pdf.destroy?.()).catch(() => {});
   }
@@ -1184,6 +1231,7 @@ export async function extractFile(file, path, { onProgress } = {}) {
 
     if (result.title) doc.title = result.title;
     if (result.author) doc.author = result.author;
+    if (result.note) doc.note = result.note;
     if (Number.isFinite(result.date)) doc.date = result.date;
     if (type === 'pdf') doc.pages = result.pages ?? null;
 

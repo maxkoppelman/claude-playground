@@ -3,7 +3,7 @@
 
 import { ACCEPT, isSupported, filesFromDataTransfer, filesFromInput, extractFile } from './ingest.js';
 import { MODEL, chooseBackend, createEmbedder } from './embedder.js';
-import { runLayout, placeNew } from './layout.js';
+import { runLayout, placeNew, cancelLayout } from './layout.js';
 import { documentOverlap, closestDocuments } from './connections.js';
 import { CorpusMap } from './map.js';
 import { openStore, exportCorpus, importCorpus, deleteEverything } from './store.js';
@@ -43,6 +43,7 @@ const S = {
   selected: -1,
   embedder: null, embedderPrefer: null, modelReady: false, modelLoading: null,
   busy: false, queue: [], abort: null, work: null, layingOut: false,
+  job: null, gen: 0, deleting: false,   // the running exclusive job; gen changes when everything is deleted
   statuses: new Map(),
   panelView: null, panelArg: null, panelBack: null, panelReturn: null, panelScroll: {},
 };
@@ -387,7 +388,7 @@ function renderChrome() {
 
   const q = $('q');
   q.disabled = n === 0;
-  q.placeholder = n === 0 ? 'Add files to search them' : S.searchMode === 'meaning' ? 'Search by meaning' : 'Filter by words';
+  q.placeholder = n === 0 ? 'Add files to search' : S.searchMode === 'meaning' ? 'Search by meaning' : 'Filter by words';
   $('qLabel').textContent = S.searchMode === 'meaning' ? 'Search passages by meaning' : 'Filter passages by words';
   $('qHelp').textContent = S.searchMode === 'meaning' ? 'Press Enter to search. Press Escape to clear.' : 'Passages update as you type. Press Enter to list them. Press Escape to clear.';
   $('connBtn').disabled = n === 0;
@@ -632,6 +633,7 @@ function renderListRow(row) {
       row.clear ? h('button', { class: 'btn sm', type: 'button', onclick: () => { clearSearch(); $('q').focus(); } }, 'Show all passages') : null);
   }
   const i = row.i, p = S.passages[i], doc = docOfIndex(i);
+  if (!p) return h('div', { class: 'lrow', role: 'listitem' });
   const title = docTitle(doc);
   const where = p.page ? `page ${p.page}` : `passage ${p.i + 1}`;
   const terms = S.filter?.terms;
@@ -1227,23 +1229,33 @@ async function ensureModel(purpose) {
 // ---------------------------------------------------------------------------------------------
 // Exclusive jobs (adding, importing, re-mapping) and the queue of dropped files
 // ---------------------------------------------------------------------------------------------
-async function exclusive(fn) {
-  if (S.busy) { toast('Corpus is still working. Try again when it finishes.'); return undefined; }
+function exclusive(fn) {
+  if (S.busy || S.deleting) { toast('Corpus is still working. Try again when it finishes.'); return Promise.resolve(undefined); }
   S.busy = true;
   S.abort = new AbortController();
   renderChrome();
-  try {
-    return await fn(S.abort.signal);
-  } catch (e) {
-    if (!isAbort(e)) { console.error(e); toast(e.message || 'Something went wrong. Try again.'); }
-    return undefined;
-  } finally {
-    S.busy = false;
-    S.abort = null;
-    renderChrome();
-    if (S.queue.length) { const next = S.queue.splice(0); setTimeout(() => addFiles(next), 0); }
-  }
+  let job = null;
+  job = (async () => {
+    try {
+      return await fn(S.abort.signal);
+    } catch (e) {
+      if (!isAbort(e)) { console.error(e); toast(e.message || 'Something went wrong. Try again.'); }
+      return undefined;
+    } finally {
+      S.busy = false;
+      S.abort = null;
+      if (S.job === job) S.job = null;
+      renderChrome();
+      if (S.queue.length && !S.deleting) { const next = S.queue.splice(0); setTimeout(() => addFiles(next), 0); }
+    }
+  })();
+  S.job = job;
+  return job;
 }
+
+// Everything was deleted while a job was running: its results must not be saved or shown.
+const stale = (gen) => gen !== S.gen;
+function checkGen(gen) { if (stale(gen)) throw new DOMException('Everything was deleted.', 'AbortError'); }
 
 async function docIdFor(file, path) {
   try {
@@ -1255,9 +1267,16 @@ async function docIdFor(file, path) {
 async function resetStore() {
   try { await (await getStore()).clear(); } catch (e) { console.warn(e); }
   S.store = null;
+  resetView();
+}
+
+// The in-memory half of a reset: forget the corpus on screen, keep what is stored.
+function resetView() {
   if (S.map) { try { S.map.destroy(); } catch { /* ignore */ } S.map = null; }
   $('mapHost').hidden = true;
-  if (panel.isOpen && S.panelView !== 'work') closePanel();
+  // A finished add-files report belongs to the corpus being replaced; a running one stays visible.
+  if (panel.isOpen && (S.panelView !== 'work' || !S.work || S.work.finished)) closePanel();
+  list.setRows([]);
   setCorpus({});
   clearStatus('remap');
   $('q').value = '';
@@ -1280,6 +1299,16 @@ async function addFiles(items) {
     return;
   }
   await exclusive(async (signal) => {
+    const gen = S.gen;
+    // Stop must not wait for work that ignores the signal (the model download, reading a big PDF).
+    const untilAbort = (p) => {
+      if (signal.aborted) return Promise.reject(new DOMException('Stopped', 'AbortError'));
+      const stop = new Promise((_, rej) => signal.addEventListener('abort', () => rej(new DOMException('Stopped', 'AbortError')), { once: true }));
+      stop.catch(() => {});
+      return Promise.race([p, stop]);
+    };
+    // A record without passages (an error, a scan, an empty file) can be retried by adding the file again.
+    const already = (id) => S.docById.get(id)?.status === 'ok';
     const w = S.work = {
       files: supported.map(({ file, path }) => ({ file, path: path || file.name, name: file.name, state: 'waiting', note: '', count: 0, id: null })),
       headline: 'Getting ready', detail: '', fraction: null, finished: false,
@@ -1288,7 +1317,7 @@ async function addFiles(items) {
     const seen = new Set();
     for (const f of w.files) {
       f.id = await docIdFor(f.file, f.path);
-      if (f.id && (S.docById.has(f.id) || seen.has(f.id))) { f.state = 'skipped'; f.note = 'Already in the corpus'; }
+      if (f.id && (already(f.id) || seen.has(f.id))) { f.state = 'skipped'; f.note = 'Already in the corpus'; }
       if (f.id) seen.add(f.id);
     }
     const todo = w.files.filter((f) => f.state === 'waiting');
@@ -1324,13 +1353,19 @@ async function addFiles(items) {
       w.fraction = readCount / todo.length;
       setStatus('work', { text: w.headline, fraction: w.fraction, action: { label: 'Details', fn: () => showPanel('work') } });
       renderWorkSoon();
-      const res = await extractFile(f.file, f.path, { onProgress: (p) => { f.progress = p; renderWorkSoon(); } });
+      let res;
+      try {
+        res = await untilAbort(extractFile(f.file, f.path, { onProgress: (p) => { f.progress = p; renderWorkSoon(); } }));
+      } catch (e) {
+        if (isAbort(e)) break;
+        throw e;
+      }
       readCount++;
       f.doc = res.doc;
       f.passages = res.passages || [];
       f.count = f.passages.length;
       f.note = res.doc.note || '';
-      if (S.docById.has(res.doc.id)) { f.state = 'skipped'; f.note = 'Already in the corpus'; continue; }
+      if (already(res.doc.id)) { f.state = 'skipped'; f.note = 'Already in the corpus'; continue; }
       if (res.doc.status === 'ok' && f.count) f.state = 'read';
       else {
         f.state = res.doc.status === 'scan' ? 'scan' : res.doc.status === 'error' ? 'error' : 'empty';
@@ -1349,11 +1384,12 @@ async function addFiles(items) {
       w.fraction = null;
       setStatus('work', { text: w.headline, fraction: null, action: { label: 'Details', fn: () => showPanel('work') } });
       renderWorkSoon();
-      const emb = await modelP;
+      let emb = null;
+      try { emb = await untilAbort(modelP); } catch (e) { if (!isAbort(e)) throw e; }
       if (emb instanceof Error) throw emb;
-      w.embedding = true;
+      if (emb) w.embedding = true;
       const e0 = performance.now();
-      for (const f of toEmbed) {
+      for (const f of emb ? toEmbed : []) {
         if (stopped()) break;
         f.state = 'embedding';
         const base = added;
@@ -1383,9 +1419,12 @@ async function addFiles(items) {
       }
     }
     for (const f of todo) if (f.state === 'read' || f.state === 'embedding' || f.state === 'waiting' || f.state === 'reading') f.state = 'stopped';
+    if (stale(gen)) return;
     rebuildDerived();
     renderChrome();
     renderLegend();
+    if (S.filter) applyWords(S.filter.query);
+    rebuildList({ keepScroll: true });
     if (addedDocs) navigator.storage?.persist?.().catch(() => {});
 
     // 3. Lay out the map. If Stop was pressed while reading passages, what was saved still gets placed;
@@ -1405,14 +1444,17 @@ async function addFiles(items) {
         });
       } catch (e) {
         if (!isAbort(e)) throw e;
+        if (stale(gen)) return;
         setStatus('remap', { text: 'The map was not updated.', action: { label: 'Re-map', fn: remap } });
       }
+      if (stale(gen)) return;
     } else if (validLayout() && S.layout.n === S.n && todo.some((f) => f.doc)) {
       // Only passage-less records (scans, unreadable files) were saved. The store marked the saved
       // layout stale when they were written; it still covers every passage, so save it again.
       try { await (await getStore()).saveLayout(S.layout); } catch (e) { console.warn('Could not save the layout', e); }
     }
     } catch (e) {
+      if (stale(gen)) throw e;
       // Whatever was saved stays saved; say what happened in the panel, not only in a toast.
       for (const f of todo) if (['read', 'embedding', 'waiting', 'reading'].includes(f.state)) f.state = 'stopped';
       w.finished = true;
@@ -1422,6 +1464,8 @@ async function addFiles(items) {
       clearStatus('work');
       renderChrome();
       renderLegend();
+      if (S.filter) applyWords(S.filter.query);
+      rebuildList({ keepScroll: true });
       if (S.n && (!validLayout() || S.layout.n < S.n)) setStatus('remap', { text: 'Some passages are not on the map yet.', action: { label: 'Re-map', fn: remap } });
       if (panel.isOpen && S.panelView === 'work') renderPanel({ keepScroll: true });
       throw e;
@@ -1451,11 +1495,20 @@ async function addFiles(items) {
 
 // Persist one document and append it to the in-memory corpus.
 async function commitDocument(doc, rawPassages, vecs) {
+  const gen = S.gen;
   const start = nextId();
   const ps = rawPassages.map((p, k) => ({ id: start + k, doc: doc.id, i: Number.isFinite(p.i) ? p.i : k, page: p.page ?? null, heading: p.heading || '', text: p.text }));
   const full = { ...doc, passageCount: ps.length, addedAt: doc.addedAt || Date.now() };
   const store = await getStore();
+  checkGen(gen);
   await store.addDocument(full, ps, vecs);
+  checkGen(gen);
+  // Retrying a file that failed before: the store replaced its old record, so drop it here too.
+  if (S.docById.has(full.id)) {
+    S.docs = S.docs.filter((d) => d.id !== full.id);
+    S.docById = new Map(S.docs.map((d) => [d.id, d]));
+    S.docNum = new Map(S.docs.map((d, k) => [d.id, k]));
+  }
   S.docs.push(full);
   S.docById.set(full.id, full);
   S.docNum.set(full.id, S.docs.length - 1);
@@ -1466,6 +1519,7 @@ async function commitDocument(doc, rawPassages, vecs) {
   }
   S.meta.nextId = start + ps.length;
   await saveMeta({ isSample: false });
+  checkGen(gen);
   $('summary').textContent = `${fmt.plural(S.n, 'passage', 'passages')} from ${fmt.plural(S.docs.filter((d) => d.passageCount > 0).length, 'document', 'documents')}`;
 }
 
@@ -1481,6 +1535,7 @@ async function updateLayout(signal, onStage, { force = false } = {}) {
 }
 
 async function doFullLayout(signal, onStage) {
+  const gen = S.gen;
   const n = S.n;
   const label = (stage, f) => {
     const text = STAGES[stage] || 'Arranging the map';
@@ -1512,10 +1567,12 @@ async function doFullLayout(signal, onStage) {
       },
       onProgress: (stage, f) => label(stage, f),
     });
+    checkGen(gen);
     S.layout = layout;
     S.layingOut = false;
     rebuildLayoutDerived();
     try { await (await getStore()).saveLayout(layout); } catch (e) { console.warn('Could not save the layout', e); }
+    checkGen(gen);
     clearStatus('remap');
     afterLayout({ animate: !first });
     if (S.view === 'map' && S.map && !S.highlight) S.map.flyTo(null);
@@ -1533,13 +1590,16 @@ async function doFullLayout(signal, onStage) {
 }
 
 async function doPlaceNew(signal, onStage) {
+  const gen = S.gen;
   setStatus('layout', { text: 'Placing new passages', fraction: null });
   onStage?.('arranging', null);
   try {
     const layout = await placeNew({ vectors: vectors().slice(), n: S.n, dims: DIMS, texts: S.passages.map((p) => p.text), prev: S.layout, signal });
+    checkGen(gen);
     S.layout = layout;
     rebuildLayoutDerived();
     try { await (await getStore()).saveLayout(layout); } catch (e) { console.warn('Could not save the layout', e); }
+    checkGen(gen);
     afterLayout({ animate: true });
   } finally {
     clearStatus('layout');
@@ -1562,7 +1622,7 @@ function remap() {
   if (!S.n) return;
   closeMenu();
   exclusive(async (signal) => {
-    S.highlight = null; S.filter = null; $('q').value = ''; renderQueryMeta();
+    clearSearch();
     try { await doFullLayout(signal); }
     catch (e) { if (isAbort(e)) toast('Re-mapping stopped. The previous map is kept.'); else throw e; refreshMap(); }
   });
@@ -1642,25 +1702,29 @@ function subsetLayout(L, keep) {
   return { n: m, xy, fine, coarse, clusters, knn, k, full: false, version: L.version || 1 };
 }
 
+async function confirmReplace(what) {
+  if (!S.docs.length) return true;
+  const v = await openDialog({
+    title: 'Replace the current corpus?',
+    body: [h('p', null, `${what} replaces the ${fmt.plural(S.docs.length, 'document', 'documents')} now in Corpus. Export first if you want to keep them.`)],
+    actions: [{ label: 'Cancel', value: 'cancel' }, { label: 'Replace corpus', value: 'ok', kind: 'danger' }],
+  });
+  return v === 'ok';
+}
+
 async function importFlow(file) {
   closeMenu();
-  if (S.docs.length) {
-    const v = await openDialog({
-      title: 'Replace the current corpus?',
-      body: [h('p', null, `Importing “${file.name}” replaces the ${fmt.plural(S.docs.length, 'document', 'documents')} now in Corpus. Export first if you want to keep them.`)],
-      actions: [{ label: 'Cancel', value: 'cancel' }, { label: 'Replace corpus', value: 'ok', kind: 'danger' }],
-    });
-    if (v !== 'ok') return;
-  }
+  if (!(await confirmReplace(`Importing “${file.name}”`))) return;
   await loadCorpusFile(file, { isSample: false });
 }
 
 async function loadCorpusFile(blob, { isSample }) {
   await exclusive(async (signal) => {
+    const gen = S.gen;
     setStatus('import', { text: isSample ? 'Opening the example' : 'Opening the corpus', fraction: null });
     try {
       const data = await importCorpus(blob);
-      await resetStore();
+      checkGen(gen);
       setStatus('import', { text: isSample ? 'Opening the example' : 'Saving the corpus to this device', fraction: null });
       const store = await getStore();
       const dims = data.dims || DIMS;
@@ -1672,22 +1736,23 @@ async function loadCorpusFile(blob, { isSample }) {
       }));
       const byDoc = new Map(docs.map((d) => [d.id, []]));
       passages.forEach((p, k) => { byDoc.get(p.doc)?.push(k); });
-      for (const d of docs) {
-        if (signal.aborted) break;
-        const idxs = byDoc.get(d.id) || [];
-        const rows = new Float32Array(idxs.length * dims);
-        idxs.forEach((k, r) => rows.set(data.vectors.subarray(k * dims, (k + 1) * dims), r * dims));
-        await store.addDocument({ ...d, passageCount: idxs.length }, idxs.map((k) => passages[k]), rows);
-      }
+      const denseDocs = docs.map((d) => ({ ...d, passageCount: (byDoc.get(d.id) || []).length }));
+      const vecs = data.vectors.subarray(0, passages.length * dims);
       const layoutOk = data.layout && data.layout.n === passages.length && data.layout.xy;
-      if (layoutOk) await store.saveLayout(data.layout);
       const meta = { ...(data.meta || {}), isSample: !!isSample, nextId: passages.length, model: data.model || data.meta?.model || MODEL.id, dims, createdAt: data.meta?.createdAt || Date.now() };
-      await store.setMeta(meta);
-      setCorpus({ docs: docs.map((d) => ({ ...d, passageCount: (byDoc.get(d.id) || []).length })), passages, vectors: data.vectors, layout: layoutOk ? data.layout : null, meta });
+      // Stop is honoured before the write or not at all: one transaction replaces the old corpus,
+      // so a failure (storage full, a closed connection) leaves it as it was.
+      if (signal.aborted) return;
+      checkGen(gen);
+      await store.replaceAll({ docs: denseDocs, passages, vectors: vecs, layout: layoutOk ? data.layout : null, meta });
+      checkGen(gen);
+      resetView();
+      setCorpus({ docs: denseDocs, passages, vectors: data.vectors, layout: layoutOk ? data.layout : null, meta });
       clearStatus('import');
       renderChrome();
       renderLegend();
-      if (validLayout()) { refreshMap(); if (S.map) S.map.flyTo(null); rebuildList(); }
+      rebuildList();
+      if (validLayout()) { refreshMap(); if (S.map) S.map.flyTo(null); }
       else await updateLayout(signal);
       const msg = isSample
         ? `Opened the example: ${fmt.plural(docs.length, 'document', 'documents')}, ${fmt.plural(passages.length, 'passage', 'passages')}. Hover a point to preview it; click to read.`
@@ -1701,6 +1766,7 @@ async function loadCorpusFile(blob, { isSample }) {
 
 async function trySample() {
   if (S.busy) { toast('Corpus is still working. Try again when it finishes.'); return; }
+  if (!(await confirmReplace('Opening the example'))) return;
   const btn = $('emptySample');
   btn.disabled = true;
   try {
@@ -1745,8 +1811,13 @@ async function deleteFlow() {
     actions: [{ label: 'Cancel', value: 'cancel' }, { label: 'Delete everything', value: 'ok', kind: 'danger solid' }],
   });
   if (v !== 'ok') return;
-  S.abort?.abort();
+  // Stop the running job and wait for it, so nothing it does afterwards writes to a fresh database.
+  S.gen++;
+  S.deleting = true;
   S.queue = [];
+  S.abort?.abort();
+  cancelLayout();
+  await S.job?.catch(() => {});
   try {
     if (S.embedder) { try { await S.embedder.deleteModelCache(); } catch (e) { console.warn(e); } try { S.embedder.dispose(); } catch { /* ignore */ } }
     else { try { const e = createEmbedder({}); await e.deleteModelCache(); e.dispose(); } catch (e) { console.warn(e); } }
@@ -1762,7 +1833,10 @@ async function deleteFlow() {
   S.statuses.clear();
   S.view = 'map'; S.colourBy = 'doc'; S.searchMode = 'meaning';
   $('q').value = '';
+  S.work = null;
+  list.setRows([]);
   setCorpus({});
+  S.deleting = false;
   renderChrome();
   renderLegend();
   toast('Deleted everything from this device');
@@ -1926,6 +2000,8 @@ function wire() {
     $('key').classList.toggle('expanded', open);
     if (remember && !PHONE.matches) prefs.set('keyOpen', open);
     syncInsets();
+    // The key's space changed: re-fit the whole map unless the reader has moved it or something is highlighted.
+    if (remember && S.map && S.view === 'map' && !S.map.userMoved && !S.highlight) S.map.flyTo(null, { duration: 350 });
   };
   // On phones the key starts as a small chip so it doesn't cover the map.
   setKey(PHONE.matches ? false : prefs.get('keyOpen', true), false);

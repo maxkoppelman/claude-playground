@@ -144,6 +144,12 @@ function tagContent(xml, tag) {
   return m ? decodeXmlEntities(m[1]).trim() : '';
 }
 
+// Elements whose contents are skipped (their properties must not override the current ones).
+const SKIP = new Set([
+  'mc:Fallback', 'w:del', 'w:moveFrom',
+  'w:pPrChange', 'w:rPrChange', 'w:sectPrChange', 'w:tblPrChange', 'w:trPrChange', 'w:tcPrChange', 'w:numberingChange',
+]);
+
 // Walks WordprocessingML and returns heading/text blocks (list paragraphs grouped into one block).
 function scanDocument(docXml, styles) {
   const blocks = [];
@@ -184,7 +190,8 @@ function scanDocument(docXml, styles) {
     const selfClosing = m[4] === '/';
     const attrs = m[3];
 
-    if (name === 'mc:Fallback' || name === 'w:del' || name === 'w:moveFrom') {
+    // Skipped: alternate content, deleted text, and the old properties of tracked formatting changes.
+    if (SKIP.has(name)) {
       if (selfClosing) continue;
       skipDepth += closing ? -1 : 1;
       if (skipDepth < 0) skipDepth = 0;

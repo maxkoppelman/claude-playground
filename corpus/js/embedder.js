@@ -145,6 +145,23 @@ export function createEmbedder({ prefer = 'auto' } = {}) {
         case 'note':
           emitLoadProgress({ note: msg.note });
           break;
+        case 'device':
+          // The worker moved off a graphics card that stopped responding (or lost the model entirely).
+          if (msg.device) {
+            loaded = { device: msg.device, dtype: msg.dtype };
+            if (msg.device !== 'webgpu') {
+              writeFlag(WEBGPU_FAILED_KEY, true);
+              backendPromise = Promise.resolve({
+                device: 'wasm', dtype: 'q8',
+                downloadBytes: downloadBytesFor('q8'), modelBytes: modelBytes('q8'), runtimeBytes: MODEL.runtimeBytes,
+                reason: 'Your graphics card stopped responding, so the model runs on the processor.',
+              });
+            }
+          } else {
+            loaded = null;
+            loadPromise = null;
+          }
+          break;
         case 'progress': {
           const entry = pending.get(msg.id);
           if (entry && entry.onProgress) {
@@ -229,8 +246,9 @@ export function createEmbedder({ prefer = 'auto' } = {}) {
         const result = await promise;
         loaded = { device: result.device, dtype: result.dtype };
         if (backend.device === 'webgpu' && result.device !== 'webgpu') {
-          // Remember, so next time we pick the download that actually works here.
-          writeFlag(WEBGPU_FAILED_KEY, true);
+          // Remember, so next time we pick the download that actually works here (only when the
+          // graphics card itself failed, not a download or storage problem).
+          if (result.gpuFailed) writeFlag(WEBGPU_FAILED_KEY, true);
           backendPromise = Promise.resolve({
             ...backend, device: 'wasm', dtype: 'q8',
             downloadBytes: downloadBytesFor('q8'), modelBytes: modelBytes('q8'),

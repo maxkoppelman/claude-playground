@@ -30,6 +30,7 @@ const state = {
   dtype: null,
   extractor: null,
   loading: null,        // Promise of the in-flight load
+  fallbackBytes: 0,     // expected download for the processor version, if the graphics card fails later
   runtimeReady: null,   // Promise: ORT wasm binary configured
 };
 
@@ -103,9 +104,9 @@ function configureRuntime(runtimeBytes) {
       onnx.wasm.wasmBinary = binary;
       onnx.wasm.wasmPaths = { mjs: RUNTIME_MJS_URL.href };
       onnx.wasm.proxy = false;
-      const cores = Number(self.navigator && self.navigator.hardwareConcurrency) || 1;
-      // Threads need SharedArrayBuffer, which only exists on cross-origin-isolated pages.
-      onnx.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, cores)) : 1;
+      // One thread, always. With cross-origin isolation the multithreaded runtime hung at session creation in
+      // testing (pthreads spawned from this module worker with a supplied wasmBinary), so never opt into it.
+      onnx.wasm.numThreads = 1;
     })();
     state.runtimeReady.catch(() => { state.runtimeReady = null; });
   }
@@ -201,18 +202,23 @@ async function load(msg) {
   state.loading = (async () => {
     state.modelId = msg.modelId;
     state.dims = msg.dims || 384;
+    state.fallbackBytes = msg.fallbackBytes || 0;
     resetProgress((msg.expectedBytes || 0));
     await configureRuntime(msg.runtimeBytes);
 
     let device = msg.device === 'webgpu' ? 'webgpu' : 'wasm';
     let dtype = device === 'webgpu' ? (msg.dtype || 'fp16') : 'q8';
     let note = '';
+    let gpuFailed = false;
 
     try {
       state.extractor = await createExtractor(device, dtype);
     } catch (err) {
       if (device !== 'webgpu') throw friendlyLoadError(err);
       const reason = err && err.message ? err.message : String(err);
+      // A failed download or a full disk is not the graphics card's fault: say so instead of falling back.
+      if (/fetch|network|Failed to fetch|NetworkError|load failed|quota|QuotaExceeded/i.test(reason)) throw friendlyLoadError(err);
+      gpuFailed = true;
       note = 'Your graphics card could not run the model, so Corpus is using the processor instead. '
         + 'This needs the smaller version of the model.';
       self.postMessage({ type: 'note', note, detail: reason });
@@ -227,7 +233,7 @@ async function load(msg) {
     }
     state.device = device;
     state.dtype = dtype;
-    return { device, dtype, note };
+    return { device, dtype, note, gpuFailed };
   })();
 
   try {
@@ -352,10 +358,45 @@ async function runJobs() {
       self.postMessage({ type: 'progress', id: job.id, done: job.next, total: job.order.length });
       if (job.next >= job.order.length) finishJob(job);
     } catch (err) {
+      // The graphics card stopped responding after loading (device lost on sleep, a driver reset):
+      // switch to the processor once and run the job again instead of failing every job from now on.
+      if (state.device === 'webgpu' && !job.cancelled && await switchToWasm()) {
+        job.next = 0;
+        continue;
+      }
       removeJob(job);
       const message = err && err.message ? err.message : String(err);
       self.postMessage({ type: 'error', id: job.id, message: `Embedding failed: ${message}`, name: 'Error' });
     }
+  }
+}
+
+async function switchToWasm() {
+  const broken = state.extractor;
+  state.extractor = null;
+  const switching = (async () => {
+    await disposeExtractor(broken);
+    self.postMessage({ type: 'note', note: 'The graphics card stopped responding; switching to the processor.' });
+    resetProgress(state.fallbackBytes);
+    state.extractor = await createExtractor('wasm', 'q8');
+    state.device = 'wasm';
+    state.dtype = 'q8';
+    self.postMessage({ type: 'device', device: 'wasm', dtype: 'q8' });
+    return { device: 'wasm', dtype: 'q8', note: '' };
+  })();
+  state.loading = switching;
+  try {
+    await switching;
+    return true;
+  } catch (err) {
+    console.error(err);
+    state.extractor = null;
+    state.device = null;
+    // Tell the page the model is gone so its next load() starts over.
+    self.postMessage({ type: 'device', device: null, dtype: null });
+    return false;
+  } finally {
+    if (state.loading === switching) state.loading = null;
   }
 }
 
