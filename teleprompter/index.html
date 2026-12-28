@@ -26,14 +26,14 @@
    TYPE: Atkinson Hyperlegible Next for the words you read (built for legibility at distance),
          Schibsted Grotesk for the controls around them. */
 :root{color-scheme:light dark;
-  --bg:#EEF0F3;--s1:#FFFFFF;--s2:#E3E6EB;--s3:#D7DBE1;--line:#D5D9E0;--ink:#121418;--mute:#5B6270;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8;
+  --bg:#EEF0F3;--s1:#FFFFFF;--s2:#E3E6EB;--s3:#D7DBE1;--line:#D5D9E0;--ink:#121418;--mute:#5B6270;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8;--rise:#1A7F37;--fall:#C42B1C;
   --tally:#FF3B2F;--tally-fill:#D92D20;--ok:#30D158;
   --ui:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
   --rd:"Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
   --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 /* appearance: follows the device unless the person picks Light or Dark (data-ui on <html>) */
-@media (prefers-color-scheme:dark){:root:not([data-ui=light]){--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}}
-:root[data-ui=dark]{color-scheme:dark;--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}
+@media (prefers-color-scheme:dark){:root:not([data-ui=light]){--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF;--rise:#3DDC6E;--fall:#FF6B61;}}
+:root[data-ui=dark]{color-scheme:dark;--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF;--rise:#3DDC6E;--fall:#FF6B61;}
 :root[data-ui=light]{color-scheme:light}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{box-sizing:border-box;min-width:0}
@@ -94,6 +94,7 @@ input.title:hover{background:var(--s2)}input.title:focus{outline:none;background
 @media (max-width:1500px){.tools{padding-right:44px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
   .tools .btn{padding:0 8px}.tools [data-ins=h] .lbl,.tools #importBtn .lbl{display:none}.tools [data-ins=h],.tools #importBtn{min-width:44px}}
 .tools svg.i{width:17px;height:17px}
+.tools [data-ins=up] svg.i{color:var(--rise)}.tools [data-ins=down] svg.i{color:var(--fall)}
 .edwrap{flex:1;position:relative;min-height:0}
 .body,.hl{position:absolute;inset:0;margin:0;width:100%;height:100%;border:0;padding:22px max(22px,calc((100% - 70ch)/2)) 140px;font:19px/1.65 var(--rd);letter-spacing:0;tab-size:2;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;overflow-y:auto}
 .body{resize:none;background:transparent;outline:none;color:transparent;caret-color:var(--ink);z-index:1;scrollbar-width:none}
@@ -106,7 +107,7 @@ input.title:hover{background:var(--s2)}input.title:focus{outline:none;background
 .hl .hc{color:var(--cue)}
 .hl .he{color:var(--ink);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px}
 .hl .hr{color:var(--mute)}
-.hl .ht{color:var(--tone)}
+.hl .ht{color:var(--tone)}.hl .ht.up{color:var(--rise)}.hl .ht.dn{color:var(--fall)}
 .hl .hp{color:var(--pron)}
 
 .run{border-left:1px solid var(--line);background:var(--s1);padding:calc(18px + var(--sat)) calc(18px + var(--sar)) calc(16px + var(--sab)) 18px;display:flex;flex-direction:column;gap:18px;overflow:auto}
@@ -217,7 +218,7 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .rscript .rsub small::before{content:"(";}.rscript .rsub small::after{content:")"}
 .rscript .rrest{color:var(--mute);opacity:.6}
 .rscript .rgap{opacity:.45}
-.stage dialog{--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF}
+.stage dialog{--cue:#FFB224;--tone:#5AC8FA;--pron:#C4A2FF;--rise:#3DDC6E;--fall:#FF6B61;}
 @media (max-width:640px){.stage.practicing #practicePill{display:none}}
 .pair .qr.shqr{width:auto;height:auto;max-width:min(300px,80vw)}
 .pair .qr.shqr svg{display:block;width:100%;height:auto}
@@ -225,6 +226,7 @@ dialog.wide{width:min(860px,calc(100vw - 24px))}
 .tips{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;margin:0;align-items:baseline}
 .tips dt code{font:600 14px var(--rd);background:var(--s2);padding:3px 7px;border-radius:6px;white-space:nowrap}
 .tips dd{margin:0;font-size:14.5px;line-height:1.45;color:var(--ink)}
+.tips .tip-up{color:var(--rise)}.tips .tip-dn{color:var(--fall)}
 @media (max-width:420px){.tips{grid-template-columns:1fr;gap:4px}.tips dd{margin-bottom:8px;color:var(--mute)}}
 .chips2{display:flex;flex-wrap:wrap;gap:6px}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:14px;margin:0}
@@ -238,9 +240,9 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 
 /* ---------- prompter stage ---------- */
 .stage{color-scheme:dark;--bg:#131519;--s1:#1B1E23;--s2:#252930;--s3:#30353D;--line:#2C3138;--ink:#ECEEF1;--mute:#8E96A2;--cue:#FFB224;
-  --tone:#5AC8FA;--pron:#C4A2FF;position:fixed;inset:0;z-index:50;background:#000;color:#F4F2EC;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--ui);
+  --tone:#5AC8FA;--pron:#C4A2FF;--rise:#3DDC6E;--fall:#FF6B61;position:fixed;inset:0;z-index:50;background:#000;color:#F4F2EC;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--ui);
   --fs:56px;--lh:1.32;--rl:30%;--colw:88%;--txt:#F4F2EC;--dimtxt:#F4F2EC59;--bgc:#000}
-.stage[data-theme=paper]{--txt:#111;--bgc:#fff;--dimtxt:#11111166;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8}
+.stage[data-theme=paper]{--txt:#111;--bgc:#fff;--dimtxt:#11111166;--cue:#A35800;--tone:#0A6BC2;--pron:#6A3FC8;--rise:#1A7F37;--fall:#C42B1C}
 .stage[data-theme=amber]{--txt:#FFC24A;--bgc:#000;--dimtxt:#FFC24A66;--cue:#F4F2EC}
 .stage[data-theme=paper] .hud{background:linear-gradient(#ffffffe6,#fff0);color:#111}
 .stage[data-theme=paper] .dock{background:linear-gradient(#fff0,#ffffffcc 40%,#fff);color:#111}
@@ -248,7 +250,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 .stage[data-theme=paper] .spd button,.stage[data-theme=paper] .dseg button{color:#111}
 .stage[data-theme=paper] .dseg button[aria-pressed=true],.stage[data-theme=paper] .sib[aria-pressed=true]{background:#111;color:#fff}
 .stage[data-theme=paper] .prog{background:#0000001a}
-.stage.camon,.stage.bgvon{--txt:#F4F2EC;--dimtxt:#F4F2EC59;--cue:#FFB224;--tone:#5AC8FA}
+.stage.camon,.stage.bgvon{--txt:#F4F2EC;--dimtxt:#F4F2EC59;--cue:#FFB224;--tone:#5AC8FA;--rise:#3DDC6E;--fall:#FF6B61}
 .stage.camon .vp,.stage.bgvon .vp{background:transparent!important}
 .stage[data-theme=paper] .vp{background:#fff}
 .stage{background:var(--bgc)}
@@ -286,8 +288,9 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 .content .pr::before{content:"/"}.content .pr::after{content:"/"}
 .stage[data-pron=above] .content{--lhx:.28em}
 .content .tone{color:var(--tone);font-weight:700;display:inline;position:relative;margin-left:-.12em;line-height:1}
-.content .tone.up{top:-.32em;font-size:.8em}
-.content .tone.down{top:.12em;font-size:.8em}
+.content .tone.up,.content .tone.down{display:inline-block;font-size:.8em;margin-left:-.04em}
+.content .tone.up{color:var(--rise);top:-.3em;transform:rotate(-45deg)}
+.content .tone.down{color:var(--fall);top:.1em;transform:rotate(45deg)}
 .content .tone.breath,.content .tone.pause{font-weight:400;font-size:.9em;opacity:.85;margin-left:0}
 .stage.notones .content .tone{display:none}
 .content .cue::before{content:"["}.content .cue::after{content:"]"}
@@ -524,8 +527,8 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
       <button class="btn ghost" data-ins="cue" title="A stage direction you won't read aloud" aria-label="Cue"><svg class="i"><use href="#i-cue"/></svg><span class="lbl">Cue</span></button>
       <button class="btn ghost" data-ins="pause" title="Hold for a beat in Pace mode" aria-label="Pause"><svg class="i"><use href="#i-pausecue"/></svg><span class="lbl">Pause</span></button>
       <button class="btn ghost" data-ins="em" title="Stress these words" aria-label="Stress"><svg class="i"><use href="#i-bold"/></svg><span class="lbl">Stress</span></button>
-      <button class="btn ghost" data-ins="up" title="Voice rises here (↑)" aria-label="Rise (rising tone)"><svg class="i"><use href="#i-rise"/></svg><span class="lbl">Rise</span></button>
-      <button class="btn ghost" data-ins="down" title="Voice falls here (↓)" aria-label="Fall (falling tone)"><svg class="i"><use href="#i-fall"/></svg><span class="lbl">Fall</span></button>
+      <button class="btn ghost" data-ins="up" title="Voice rises here (↗)" aria-label="Rise (rising tone)"><svg class="i"><use href="#i-rise"/></svg><span class="lbl">Rise</span></button>
+      <button class="btn ghost" data-ins="down" title="Voice falls here (↘)" aria-label="Fall (falling tone)"><svg class="i"><use href="#i-fall"/></svg><span class="lbl">Fall</span></button>
  <button class="btn ghost" data-ins="say" title="Add a pronunciation for the word at the cursor" aria-label="Say (pronunciation)"><svg class="i"><use href="#i-say"/></svg><span class="lbl">Say</span></button>
       <button class="btn ghost" data-ins="breath" title="Take a breath here ( / ). Two slashes ( // ) hold a little longer in Pace" aria-label="Breath (breath mark)"><svg class="i"><use href="#i-breath"/></svg><span class="lbl">Breath</span></button>
       <button class="btn ghost" id="tipsBtn" title="How to mark up a script" aria-label="Tips (formatting tips)"><svg class="i"><use href="#i-help"/></svg><span class="lbl">Tips</span></button>
@@ -536,7 +539,7 @@ kbd{font:600 12px var(--ui);min-width:24px;height:24px;padding:0 6px;border-radi
 Start a line with # to begin a section.
 Put directions in [square brackets]. They show in amber and are never read aloud.
 Wrap words in *asterisks* to stress them.
-Mark tone with ↑ (voice rises) and ↓ (voice falls), and breaths with / or //.
+Mark tone with ↗ (voice rises) and ↘ (voice falls), and breaths with / or //.
 Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
   </main>
 
@@ -566,7 +569,7 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
       <ul class="secs" id="runSecList"></ul>
     </div>
     <div class="spacer"></div>
-    <p class="hint">Write <code>[cue]</code> for directions, <code># Title</code> for sections, <code>*word*</code> for stress, <code>↑</code> <code>↓</code> for rising and falling tone, <code>/</code> for a breath, and <code>word{how to say it}</code> for pronunciation.</p>
+    <p class="hint">Write <code>[cue]</code> for directions, <code># Title</code> for sections, <code>*word*</code> for stress, <code>↗</code> <code>↘</code> for rising and falling tone, <code>/</code> for a breath, and <code>word{how to say it}</code> for pronunciation.</p>
     <button class="btn wide" id="cadenceBtn" style="min-height:44px" title="See how you delivered this script, written out like music"><svg class="i"><use href="#i-cadence"/></svg>Open Cadence</button>
     <button class="btn wide" id="practiceBtn" style="min-height:44px"><svg class="i"><use href="#i-target"/></svg>Practise and get a score</button>
     <button class="btn go wide" id="startBtn" style="min-height:52px;font-size:17px"><svg class="i"><use href="#i-play"/></svg>Start prompter</button>
@@ -678,7 +681,7 @@ Add how to say a hard word in braces: Nguyen{win}."></textarea></div>
         <label class="sw"><span>Fade text I've read</span><input type="checkbox" id="sFade"></label>
         <div class="field"><span>Pronunciations</span>
           <div class="seg" id="sPron"><button data-v="above">Above the word</button><button data-v="after">After it</button><button data-v="off">Hidden</button></div></div>
-        <label class="sw"><span>Show tone and breath marks<small>↑ rising, ↓ falling, / breath.</small></span><input type="checkbox" id="sTones"></label>
+        <label class="sw"><span>Show tone and breath marks<small>Green ↗ rising, red ↘ falling, / breath.</small></span><input type="checkbox" id="sTones"></label>
       </section>
       <section>
         <h3>Eye line</h3>
@@ -804,17 +807,18 @@ Hi. I'm reading this from Cue, a teleprompter that listens as I talk. [smile]
 With voice tracking on, the script moves when I speak and waits when I stop. If I wander off script for a moment, it holds my place and picks up again when I come back to the words.
 [pause]
 # Pace mode
-Prefer a steady speed? ↑ Switch to Pace and set your words per minute. / Most people land somewhere around *one hundred and forty* words per minute on camera. ↓
+Prefer a steady speed? ↗ Switch to Pace and set your words per minute. / Most people land somewhere around *one hundred and forty* words per minute on camera. ↘
 # Make it yours
 Put directions in square brackets. They show up in amber, and voice tracking skips right past them.
 Start a line with a hash to begin a new section, and wrap words in asterisks when you want to *stress them.*
-Does your voice go up at the end of a question?↑ Mark it with an up arrow. When it falls at the end of a statement, use a down arrow.↓
+Does your voice go up at the end of a question?↗ Mark it with a rising arrow. When it falls at the end of a statement, use a falling arrow.↘
 A slash marks where to breathe. / And a hard name like Nguyen{win} can carry a hint for how to say it.
 That's it. Look into the lens, take a breath, and go.`;
 let scripts=store.get('scripts',null);
 if(!Array.isArray(scripts)||!scripts.length){scripts=[{id:uid(),title:'Welcome to Cue',body:SAMPLE,created:Date.now(),updated:Date.now()}];store.set('scripts',scripts)}
 const OLD_SAMPLES=["# Welcome to Cue\nHi. I'm reading this from Cue, a teleprompter that listens as I talk. [smile]\nWith voice tracking on, the script moves when I speak and waits when I stop. If I wander off script for a moment, it holds my place and picks up again when I come back to the words.\n[pause]\n# Pace mode\nPrefer a steady speed? Switch to Pace and set your words per minute. Most people land somewhere around *one hundred and forty* words per minute on camera.\n# Make it yours\nPut directions in square brackets. They show up in amber, and voice tracking skips right past them.\nStart a line with a hash to begin a new section, and wrap words in asterisks when you want to *stress them.*\nThat's it. Look into the lens, take a breath, and go.","# Welcome to Cue\nHi. I'm reading this from Cue, a teleprompter that listens as I talk. [smile]\nWith voice tracking on, the script moves when I speak and waits when I stop. If I wander off script for a moment, it holds my place and picks up again when I come back to the words.\n[pause]\n# Pace mode\nPrefer a steady speed? ↑ Switch to Pace and set your words per minute. / Most people land somewhere around *one hundred and forty* words per minute on camera. ↓\n# Make it yours\nPut directions in square brackets. They show up in amber, and voice tracking skips right past them.\nStart a line with a hash to begin a new section, and wrap words in asterisks when you want to *stress them.* Arrows mark where your voice goes up ↑ or down ↓, and a slash marks a breath.\nThat's it. Look into the lens, take a breath, and go."];
-if(!store.get('sampleV3',false)){store.set('sampleV3',true);let up=false;   // once: refresh unedited copies of the old sample
+OLD_SAMPLES.push(SAMPLE.replace(/↗/g,'↑').replace(/↘/g,'↓').replace('a rising arrow','an up arrow').replace('a falling arrow','a down arrow'));   // v3, with straight arrows
+if(!store.get('sampleV4',false)){store.set('sampleV4',true);store.set('sampleV3',true);let up=false;   // once: refresh unedited copies of the old sample
   scripts.forEach(s=>{if(s.title==='Welcome to Cue'&&OLD_SAMPLES.includes(s.body)){s.body=SAMPLE;up=true}});if(up)store.set('scripts',scripts)}
 let curId=store.get('current',scripts[0].id);if(!scripts.find(s=>s.id===curId))curId=scripts[0].id;
 const cur=()=>scripts.find(s=>s.id===curId)||scripts[0];
@@ -916,8 +920,8 @@ function paintHL(){const v=$('body').value;
   $('hl').innerHTML=v.split('\n').map(line=>{
     if(/^\s*#{1,6}\s*\S/.test(line))return `<span class="hh">${esc(line)}</span>`;
     if(/^\s*(-{3,}|\*{3,}|_{3,}|={3,})\s*$/.test(line))return `<span class="hr">${esc(line)}</span>`;
-    return esc(line).replace(/\[[^\]]*\]/g,m=>`<span class="${/^\[\s*(up|rise|rising|down|fall|falling)\s*\]$/i.test(m)?'ht':'hc'}">${m}</span>`).replace(/\*([^*]+)\*/g,'<span class="he">*$1*</span>')
-      .replace(/[\u2191\u2193\u2197\u2198]|(^|\s)\/\/?(?=\s|$)/g,m=>`<span class="ht">${m}</span>`).replace(/\{[^}\n]*\}/g,m=>`<span class="hp">${m}</span>`)}).join('\n')+'\n';
+    return esc(line).replace(/\[[^\]]*\]/g,m=>`<span class="${/^\[\s*(up|rise|rising)\s*\]$/i.test(m)?'ht up':/^\[\s*(down|fall|falling)\s*\]$/i.test(m)?'ht dn':'hc'}">${m}</span>`).replace(/\*([^*]+)\*/g,'<span class="he">*$1*</span>')
+      .replace(/[\u2191\u2193\u2197\u2198]|(^|\s)\/\/?(?=\s|$)/g,m=>`<span class="ht${/[\u2191\u2197]/.test(m)?' up':/[\u2193\u2198]/.test(m)?' dn':''}">${m}</span>`).replace(/\{[^}\n]*\}/g,m=>`<span class="hp">${m}</span>`)}).join('\n')+'\n';
   $('hl').scrollTop=$('body').scrollTop}
 $('body').addEventListener('scroll',()=>{$('hl').scrollTop=$('body').scrollTop});
 function newScript(body='',title=''){const s={id:uid(),title,body,created:Date.now(),updated:Date.now()};scripts.push(s);saveScripts();openScript(s.id);if(!title)$('title').focus();else $('body').focus()}
@@ -977,8 +981,8 @@ document.querySelector('.tools').addEventListener('click',e=>{const b=e.target.c
     case 'cue':sel?insertText(`[${sel}]`):insertText('[look at camera]',1,15);break;
     case 'pause':insertText((a&&!/\s/.test(ta.value[a-1])?' ':'')+'[pause] ');break;
     case 'em':sel?insertText(`*${sel}*`):insertText('*stressed words*',1,15);break;
-    case 'up':ta.setSelectionRange(z,z);insertText('\u2191');break;
-    case 'down':ta.setSelectionRange(z,z);insertText('\u2193');break;
+    case 'up':ta.setSelectionRange(z,z);insertText('\u2197');break;
+    case 'down':ta.setSelectionRange(z,z);insertText('\u2198');break;
     case 'say':pronFromEditor();break;
     case 'breath':ta.setSelectionRange(z,z);insertText((z&&!/\s/.test(ta.value[z-1])?' ':'')+'/ ');break;
   }});
@@ -1151,11 +1155,11 @@ function showTips(){const row=(code,what)=>`<dt><code>${code}</code></dt><dd>${w
     ${row('[smile]','A direction for you. Amber, never read aloud, and voice tracking skips it.')}
     ${row('[pause] &nbsp;[pause 3]','Pace mode holds for 1.5 seconds, or as many seconds as you write.')}
     ${row('*really*','Stress these words: bold and underlined.')}
-    ${row('true?↑','Your voice rises here. Press <b>Rise</b>, or type ↑ or [up].')}
-    ${row('done.↓','Your voice falls here. Press <b>Fall</b>, or type ↓ or [down].')}
+    ${row('true?<span class="tip-up">↗</span>','Your voice rises here. Press <b>Rise</b>, or type ↗, ↑ or [up].')}
+    ${row('done.<span class="tip-dn">↘</span>','Your voice falls here. Press <b>Fall</b>, or type ↘, ↓ or [down].')}
     ${row('/ &nbsp;&nbsp;//','Take a breath. Two slashes also hold for a moment in Pace mode.')}
     ${row('Nguyen{win}','How to say a hard word, shown above it. Press <b>Say</b> to add one, or save it for every script.')}
-    </dl><p class="meta" style="margin:0">Rise and fall show as small blue arrows next to the word in the prompter. You can hide them in prompter settings.</p>
+    </dl><p class="meta" style="margin:0">In the prompter, a rise shows as a green arrow pointing up at 45°, and a fall as a red arrow pointing down. You can hide them in prompter settings.</p>
     <div class="acts"><button class="btn pri" onclick="this.closest('dialog').close()">Done</button></div>`)}
 $('tipsBtn').onclick=showTips;
 function targetDialog(){const st=quickStats(cur().body,S.wpm),tg=cur().target||0;
@@ -1431,7 +1435,7 @@ function renderContent(){
         else s.textContent=t.text}
       else if(t.k==='c'){s.className='cue';s.textContent=t.text}
       else if(t.k==='h'){s.className='hd';s.textContent=t.text}
-      else if(t.k==='t'){s.className='tone '+t.dir;s.textContent={up:'\u2197',down:'\u2198',breath:'/',pause:'//'}[t.dir];s.setAttribute('aria-label',{up:'voice rises',down:'voice falls',breath:'breath',pause:'pause'}[t.dir])}
+      else if(t.k==='t'){s.className='tone '+t.dir;s.textContent={up:'\u2192',down:'\u2192',breath:'/',pause:'//'}[t.dir];s.setAttribute('aria-label',{up:'voice rises',down:'voice falls',breath:'breath',pause:'pause'}[t.dir])}
       else s.className='hrm';
       t.el=s;d.appendChild(s);d.appendChild(document.createTextNode(gapAfter(toks,i)));
     }
@@ -2405,12 +2409,12 @@ function pipLayout(){const ctx=pip.ctx,W=pip.w,pad=44,fs=Math.round(pip.h/8.2),l
     if(t.k==='br'){if(line.words.length)nl(t.u);continue}
     if(t.k==='hr'||t.k==='h')continue;
     if(t.k==='t'&&!S.tones)continue;
-    const text=t.k==='c'?`[${t.text}]`:t.k==='t'?{up:'\u2197',down:'\u2198',breath:'/',pause:'//'}[t.dir]:t.text,w=ctx.measureText(text).width;
+    const text=t.k==='c'?`[${t.text}]`:t.k==='t'?{up:'\u2192',down:'\u2192',breath:'/',pause:'//'}[t.dir]:t.text,w=ctx.measureText(text).width;
     const glue=t.k==='t'&&(t.dir==='up'||t.dir==='down');
     const nx=P.doc.toks[P.doc.toks.indexOf(t)+1],extra=S.tones&&nx&&nx.k==='t'&&(nx.dir==='up'||nx.dir==='down')?fs*.9:0;
     let ht='',hw=0;if(t.hint&&S.pron!=='off'){ht=`/${t.hint}/`;ctx.font=`600 ${Math.round(fs*.5)}px system-ui,sans-serif`;hw=ctx.measureText(ht).width+sp;ctx.font=`600 ${fs}px "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif`}
     if(!glue&&x>0&&x+w+extra+hw>max)nl(t.u);
-    line.words.push({text,x,c:t.k==='c',tone:t.k==='t',em:t.em,ti:-1});x+=w+sp;
+    line.words.push({text,x,w,c:t.k==='c',tone:t.k==='t',dir:t.k==='t'?t.dir:'',em:t.em,ti:-1});x+=w+sp;
     if(ht){if(x+hw>max&&x>0){nl(t.u+.01)}line.words.push({text:ht,x,pron:true,ti:-1});x+=hw}}
   const res=lines.filter(l=>l.words.length);res.forEach((l,i)=>l.y=i*lh);pip.lines=res;pip.fs=fs;pip.lh=lh;pip.pad=pad}
 function drawPip(force){if(!pip.ctx||!P.doc)return;if(!pip.lines)pipLayout();
@@ -2426,6 +2430,9 @@ function drawPip(force){if(!pip.ctx||!P.doc)return;if(!pip.lines)pipLayout();
     const alpha=yy<rl-pip.lh*.6?.35:1;
     for(const w of ln.words){ctx.font=`${w.h||w.em?700:600} ${w.h?Math.round(pip.fs*.62):w.c?Math.round(pip.fs*.72):pip.fs}px "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif`;
       if(w.pron){ctx.font=`600 ${Math.round(pip.fs*.5)}px system-ui,sans-serif`;ctx.fillStyle=S.theme==='paper'?`rgba(106,63,200,${alpha})`:`rgba(196,162,255,${alpha})`;ctx.fillText(w.text,pip.pad+w.x,yy);continue}
+      if(w.dir==='up'||w.dir==='down'){const up=w.dir==='up',paper=S.theme==='paper';   // rise green, fall red, at 45 degrees
+        ctx.fillStyle=up?(paper?`rgba(26,127,55,${alpha})`:`rgba(61,220,110,${alpha})`):(paper?`rgba(196,43,28,${alpha})`:`rgba(255,107,97,${alpha})`);
+        ctx.save();ctx.translate(pip.pad+w.x+w.w/2,yy+(up?-.22:.08)*pip.fs);ctx.rotate(up?-Math.PI/4:Math.PI/4);ctx.textAlign='center';ctx.fillText(w.text,0,0);ctx.restore();continue}
       ctx.fillStyle=w.tone?`rgba(90,200,250,${alpha})`:w.h||w.c?`rgba(255,178,36,${alpha})`:`rgba(${base},${alpha})`;ctx.fillText(w.text,pip.pad+w.x,yy)}}
   ctx.fillStyle='rgba(255,59,47,.9)';ctx.fillRect(0,H-6,W*(p/(P.doc.total||1)),6)}
 

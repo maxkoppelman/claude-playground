@@ -101,7 +101,7 @@ function layout(take,d,opts){
         const nx=d.placed.find(z=>z.k>w.k),gapX=nx&&nx.t0<s1?(x(w.t1)+x(nx.t0))/2:Math.min(xr-6,x(w.t1)+8),cy=Y(MARK_Y);
         const title=c?`${{up:'Rise',down:'Fall',breath:'Breath',pause:'Pause'}[m.kind]}: ${c.ok===null?'unclear':c.ok?'delivered':'not delivered'}, ${c.how}`:'';
         if(m.kind==='up'||m.kind==='down'){const ax=Math.min(xr-6,x(w.t1)),s=m.kind==='up'?-1:1;
-          P.push({k:'path',d:`M${r1(ax-4.5)} ${r1(cy-s*4.5)}L${r1(ax+4.5)} ${r1(cy+s*4.5)}M${r1(ax+.2)} ${r1(cy+s*4.5)}H${r1(ax+4.5)}V${r1(cy+s*.2)}`,stroke:'tone',sw:1.7,op,dash,fill:null,title})}
+          P.push({k:'path',d:`M${r1(ax-4.5)} ${r1(cy-s*4.5)}L${r1(ax+4.5)} ${r1(cy+s*4.5)}M${r1(ax+.2)} ${r1(cy+s*4.5)}H${r1(ax+4.5)}V${r1(cy+s*.2)}`,stroke:m.kind==='up'?'rise':'fall',sw:1.7,op,dash,fill:null,title})}
         else if(m.kind==='breath'){const p=`M${r1(gapX-2.2)} ${r1(cy-3.2)}a2.2 2.2 0 1 1 4.4 0q0 4.2 -4 6.6q2.2 -2.6 1.4 -4.5a2.2 2.2 0 0 1 -1.8 -2.1Z`;
           P.push(ok===false?{k:'path',d:p,stroke:'cue',sw:1.1,dash,fill:null,op:1,title}:{k:'path',d:p,fill:'cue',op,title})}
         else{P.push({k:'path',d:`M${r1(gapX-6.5)} ${r1(cy+3.5)}A6.5 6.5 0 0 1 ${r1(gapX+6.5)} ${r1(cy+3.5)}`,stroke:'cue',sw:1.6,op,dash,fill:null,title});

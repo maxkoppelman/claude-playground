@@ -7,10 +7,10 @@
    TYPE: Atkinson Hyperlegible Next for the script's words, in the score and the summary. Schibsted Grotesk
          for controls and figures. */
 .cad{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;background:var(--cad-bg);color:var(--cad-ink);font:15px/1.45 var(--ui);color-scheme:dark;
-  --cad-bg:#000;--cad-ink:#F4F2EC;--cad-mute:#9AA1AC;--cad-cue:#FFB224;--cad-tone:#5AC8FA;--cad-tally:#FF3B2F;--cad-cmp:#BFC5CE;--cad-side:#0F1013;--cad-line:#ffffff1c;--cad-txt:#ECEEF1;
+  --cad-bg:#000;--cad-ink:#F4F2EC;--cad-mute:#9AA1AC;--cad-cue:#FFB224;--cad-tone:#5AC8FA;--cad-rise:#3DDC6E;--cad-fall:#FF6B61;--cad-tally:#FF3B2F;--cad-cmp:#BFC5CE;--cad-side:#0F1013;--cad-line:#ffffff1c;--cad-txt:#ECEEF1;
   --s1:#1F2227;--s2:#2A2E35;--line:#343941;--ink:#ECEEF1;--mute:#98A0AB;--cue:var(--cad-cue)}
 .cad[data-theme=amber]{--cad-ink:#FFC24A;--cad-mute:#C99B47;--cad-cue:#F4F2EC;--cad-cmp:#E9D3A0}
-.cad[data-theme=paper]{color-scheme:light;--cad-bg:#fff;--cad-ink:#111;--cad-mute:#5B6270;--cad-cue:#A35800;--cad-tone:#0A6BC2;--cad-cmp:#6B7280;--cad-side:#F4F5F7;--cad-line:#00000017;--cad-txt:#121418;
+.cad[data-theme=paper]{color-scheme:light;--cad-bg:#fff;--cad-ink:#111;--cad-mute:#5B6270;--cad-cue:#A35800;--cad-tone:#0A6BC2;--cad-rise:#1A7F37;--cad-fall:#C42B1C;--cad-cmp:#6B7280;--cad-side:#F4F5F7;--cad-line:#00000017;--cad-txt:#121418;
   --s1:#fff;--s2:#E6E9ED;--line:#D5D9E0;--ink:#121418;--mute:#5B6270}
 .cad[hidden]{display:none!important}
 .cad:focus{outline:none}

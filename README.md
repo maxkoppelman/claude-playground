@@ -39,7 +39,7 @@ A teleprompter for iPhone and Mac that follows your voice, or scrolls at the wor
 - **Appearance:** the sun/moon button in the library switches the workspace between matching your device, Light and Dark. The prompter keeps its own text colours.
 - **Scripts** stay on the device. Import `.docx`, `.md` or `.txt`; back up to JSON.
 
-Write `# Section` lines, `[stage directions]` that are never read aloud, `*stressed words*`, `↑` and `↓` where your voice rises or falls (or `[up]` / `[down]`), and `/` for a breath (`//` holds a little longer in Pace). The editor toolbar inserts all of these.
+Write `# Section` lines, `[stage directions]` that are never read aloud, `*stressed words*`, `↗` and `↘` where your voice rises or falls (`↑`, `↓`, `[up]` and `[down]` work too; the prompter shows rises as green arrows and falls as red ones, at 45°), and `/` for a breath (`//` holds a little longer in Pace). The editor toolbar inserts all of these.
 Voice tracking uses the browser's speech service (Apple's in Safari, Google's in Chrome), so it needs a connection. On iPhone it works best in a Safari tab.
 
 ### Cadence — a score of your delivery (`teleprompter/cadence/`)
@@ -47,7 +47,7 @@ Voice tracking uses the browser's speech service (Apple's in Safari, Google's in
 Turn it on in the prompter's Settings → Cadence. After a take, Cue draws what you did as a score along the script, the way music is engraved:
 
 - **The score:** your pitch as a ribbon on a staff above the words (its thickness is how loud you were), rests where you paused with their length, a pace band in words per minute under each line, and fillers marked. Tap or drag anywhere to hear that moment; zoom in and it stays sharp.
-- **Against the script:** your `*stress*`, `↑`, `↓`, `/` and `//` marks are drawn on the score: solid where you delivered them, dotted where you didn't, with the reason in the summary.
+- **Against the script:** your `*stress*`, rise, fall, `/` and `//` marks are drawn on the score: solid where you delivered them, dotted where you didn't, with the reason in the summary.
 - **Summary in plain sentences:** average pace and range, fastest and slowest sentences, the longest pause and the longest run without one, level-pitch stretches, fillers per minute, and how the take ran against your target length. No scores out of 100.
 - **Compare:** overlay another take of the same script, or load any audio file as a reference and see it in the same notation.
 - **Live strip:** an optional thin pitch and pace line at the top of the prompter. It's off by default and never in a recording.
