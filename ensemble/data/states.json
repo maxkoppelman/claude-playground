@@ -1,0 +1,16 @@
+[
+ {
+  "key": "nc",
+  "name": "North Carolina",
+  "abbr": "NC",
+  "seats": 13,
+  "precincts": 2692
+ },
+ {
+  "key": "pa",
+  "name": "Pennsylvania",
+  "abbr": "PA",
+  "seats": 18,
+  "precincts": 9255
+ }
+]

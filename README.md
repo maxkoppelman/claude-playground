@@ -25,6 +25,7 @@ A teleprompter for iPhone and Mac that follows your voice, or scrolls at the wor
 - **Float:** the prompter in an always-on-top window over Zoom, Meet or Photo Booth (Chrome on a Mac uses Document Picture-in-Picture; Safari uses video picture-in-picture).
 - **Control:** keyboard, presentation clickers, foot pedals, gamepads, or a second phone as a remote (pair with a QR code).
 - **Share links:** ⋯ → Share link… makes a link (and a QR code for shorter scripts) that opens the script in anyone's Cue, ready to add. The script is packed into the link itself after the `#`, so it isn't uploaded anywhere; anyone holding the link can read it.
+- **Appearance:** the sun/moon button in the library switches the workspace between matching your device, Light and Dark. The prompter keeps its own text colours.
 - **Scripts** stay on the device. Import `.docx`, `.md` or `.txt`; back up to JSON.
 
 Write `# Section` lines, `[stage directions]` that are never read aloud, `*stressed words*`, `↑` and `↓` where your voice rises or falls (or `[up]` / `[down]`), and `/` for a breath (`//` holds a little longer in Pace). The editor toolbar inserts all of these.
@@ -44,6 +45,18 @@ Turn it on in the prompter's Settings → Cadence. After a take, Cue draws what 
 Everything is measured on the device: pitch (McLeod method) and loudness in an AudioWorklet, nothing uploaded. Cadence keeps a 16 kHz copy of the take's audio for playback on the device. Backups include the measurements, not the audio. Word timings come from voice following; in Pace mode Cadence lines the words up with your speech approximately and says so. If you never turn Cadence on, Cue doesn't load any of it.
 
 `teleprompter/cadence/test.html` checks the pitch, pause and pace measurements against generated audio with known values.
+
+## Ensemble — is this map gerrymandered? (`ensemble/`)
+
+Paint congressional districts on a real precinct map, and your browser draws thousands of random legal maps to show where yours falls among them. No backend, no account.
+
+- **Draw:** a WebGL map of every precinct in North Carolina (2,692) or Pennsylvania (9,255), with an adjustable brush, pan, zoom, undo and redo. A live table shows each district's population, its deviation from ideal, contiguity warnings and the seats it would win. Start from a blank map or a real enacted or remedial plan.
+- **Random maps:** the ReCom Markov chain runs in Web Workers (merge two neighbouring districts, draw a random spanning tree, cut it where the populations balance). Choose the population tolerance (0.5–5%) and how many maps (10,000–100,000); results stream in as they're drawn.
+- **Verdict:** a seats histogram with your map marked, a ranked-district vote-share plot, the efficiency gap and mean–median gap in plain language, your map against every election on file, and a flipper through sample random maps. Every chart has a table version.
+- **Share:** a plan fits in a link, or save it as `.json` or `.csv`. Export the map and charts as PNG.
+- **Data:** MGGG-States precinct shapefiles with 2008–2016 election returns, preprocessed by `ensemble/tools/build_state.py`. See `ensemble/tools/README.md` to add a state.
+
+The random maps keep districts contiguous and within population tolerance, and nothing else: they don't model the Voting Rights Act, county or city splits, compactness rules or incumbency.
 
 ## Galley — typeset documents (`galley/`)
 

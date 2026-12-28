@@ -1,0 +1,323 @@
+{
+ "key": "pa",
+ "name": "Pennsylvania",
+ "abbr": "PA",
+ "seats": 18,
+ "precincts": 9255,
+ "rings": 9634,
+ "points": 286900,
+ "edges": 25721,
+ "population": 12702379,
+ "grid": 65535,
+ "size": [
+  65535,
+  38530
+ ],
+ "metresPerUnit": 7.616428009412854,
+ "counties": 67,
+ "bridges": [],
+ "unit": "voting tabulation district (VTD)",
+ "elections": [
+  {
+   "key": "PRES16",
+   "label": "2016 President",
+   "dem": 2913965,
+   "rep": 2955453
+  },
+  {
+   "key": "SEN16",
+   "label": "2016 U.S. Senate",
+   "dem": 2852704,
+   "rep": 2935515
+  },
+  {
+   "key": "ATG16",
+   "label": "2016 Attorney General",
+   "dem": 3044021,
+   "rep": 2875190
+  },
+  {
+   "key": "GOV14",
+   "label": "2014 Governor",
+   "dem": 1909487,
+   "rep": 1568774
+  },
+  {
+   "key": "PRES12",
+   "label": "2012 President",
+   "dem": 2983824,
+   "rep": 2676889
+  },
+  {
+   "key": "SEN12",
+   "label": "2012 U.S. Senate",
+   "dem": 3013948,
+   "rep": 2509707
+  },
+  {
+   "key": "ATG12",
+   "label": "2012 Attorney General",
+   "dem": 3118587,
+   "rep": 2312810
+  },
+  {
+   "key": "SEN10",
+   "label": "2010 U.S. Senate",
+   "dem": 1944080,
+   "rep": 2027647
+  },
+  {
+   "key": "GOV10",
+   "label": "2010 Governor",
+   "dem": 1810619,
+   "rep": 2170506
+  }
+ ],
+ "plans": [
+  {
+   "key": "CD_2011",
+   "label": "2011 enacted plan",
+   "note": "Struck down as a partisan gerrymander under the state constitution in League of Women Voters v. Commonwealth (2018)."
+  },
+  {
+   "key": "REMEDIAL",
+   "label": "2018 remedial plan",
+   "note": "Adopted by the Pennsylvania Supreme Court in 2018."
+  },
+  {
+   "key": "GOV",
+   "label": "Governor's proposal (2018)"
+  },
+  {
+   "key": "TS",
+   "label": "Turzai\u2013Scarnati proposal (2018)",
+   "note": "Submitted by the Republican legislative leaders."
+  },
+  {
+   "key": "538DEM",
+   "label": "FiveThirtyEight: Democratic-favouring"
+  },
+  {
+   "key": "538GOP",
+   "label": "FiveThirtyEight: Republican-favouring"
+  },
+  {
+   "key": "538CMPCT",
+   "label": "FiveThirtyEight: most compact"
+  }
+ ],
+ "sections": {
+  "ringPrecinct": {
+   "file": "geometry.bin",
+   "type": "u32",
+   "offset": 0,
+   "length": 9634
+  },
+  "ringStart": {
+   "file": "geometry.bin",
+   "type": "u32",
+   "offset": 38536,
+   "length": 9635
+  },
+  "ringHole": {
+   "file": "geometry.bin",
+   "type": "u8",
+   "offset": 77076,
+   "length": 9634
+  },
+  "points": {
+   "file": "geometry.bin",
+   "type": "u16",
+   "offset": 86712,
+   "length": 573800
+  },
+  "pop": {
+   "file": "graph.bin",
+   "type": "u32",
+   "offset": 0,
+   "length": 9255
+  },
+  "county": {
+   "file": "graph.bin",
+   "type": "u16",
+   "offset": 37020,
+   "length": 9255
+  },
+  "adjStart": {
+   "file": "graph.bin",
+   "type": "u32",
+   "offset": 55532,
+   "length": 9256
+  },
+  "adj": {
+   "file": "graph.bin",
+   "type": "u32",
+   "offset": 92556,
+   "length": 51442
+  },
+  "centroid": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 298324,
+   "length": 18510
+  },
+  "D_PRES16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 372364,
+   "length": 9255
+  },
+  "R_PRES16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 409384,
+   "length": 9255
+  },
+  "D_SEN16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 446404,
+   "length": 9255
+  },
+  "R_SEN16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 483424,
+   "length": 9255
+  },
+  "D_ATG16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 520444,
+   "length": 9255
+  },
+  "R_ATG16": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 557464,
+   "length": 9255
+  },
+  "D_GOV14": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 594484,
+   "length": 9255
+  },
+  "R_GOV14": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 631504,
+   "length": 9255
+  },
+  "D_PRES12": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 668524,
+   "length": 9255
+  },
+  "R_PRES12": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 705544,
+   "length": 9255
+  },
+  "D_SEN12": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 742564,
+   "length": 9255
+  },
+  "R_SEN12": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 779584,
+   "length": 9255
+  },
+  "D_ATG12": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 816604,
+   "length": 9255
+  },
+  "R_ATG12": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 853624,
+   "length": 9255
+  },
+  "D_SEN10": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 890644,
+   "length": 9255
+  },
+  "R_SEN10": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 927664,
+   "length": 9255
+  },
+  "D_GOV10": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 964684,
+   "length": 9255
+  },
+  "R_GOV10": {
+   "file": "graph.bin",
+   "type": "f32",
+   "offset": 1001704,
+   "length": 9255
+  },
+  "plan_CD_2011": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 1038724,
+   "length": 9255
+  },
+  "plan_REMEDIAL": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 1047980,
+   "length": 9255
+  },
+  "plan_GOV": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 1057236,
+   "length": 9255
+  },
+  "plan_TS": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 1066492,
+   "length": 9255
+  },
+  "plan_538DEM": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 1075748,
+   "length": 9255
+  },
+  "plan_538GOP": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 1085004,
+   "length": 9255
+  },
+  "plan_538CMPCT": {
+   "file": "graph.bin",
+   "type": "u8",
+   "offset": 1094260,
+   "length": 9255
+  }
+ },
+ "source": {
+  "repo": "https://github.com/mggg-states/PA-shapefiles",
+  "licence": "Open Database License (ODbL) 1.0; contents under the Database Contents License (DbCL) 1.0",
+  "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "year": "Population: 2010 Census. Elections: 2010 to 2016 general elections. Precincts: 2010 Census VTDs.",
+  "upstream": "U.S. Census Bureau TIGER/Line VTDs and 2010 Census blocks; election results compiled by a private individual and prorated onto VTDs by MGGG and the Voting Rights Data Institute.",
+  "rating": "MGGG rates this file C: election results were checked at state and county level, but sub-county errors are possible. Enacted plans are assigned to VTDs by majority area, so some come out slightly non-contiguous."
+ }
+}
