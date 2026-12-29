@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scuttle — Self-destruct console</title>
+<meta name="claude:search" content="Scuttle is a starship self-destruct simulator and ship management game set on a fictional vessel, the DSV Perihelion. You evacuate the crew, fly the ship clear of a station, route reactor power, handle incidents, then arm the console, pass retina, code, palm and voiceprint checks, turn two keys, set a fuse and commit, or recall the countdown. A dark science fiction console with a live reactor, navigation plot, sound and a spoken countdown.">
+<meta name="description" content="Scuttle a starship properly: get the crew off, fly clear of the station, then run the self-destruct sequence.">
+<meta name="theme-color" content="#101826">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scuttle">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm instrument that gets less calm. IDEA: the room lighting is the state. Night watch at rest (or day shift, if you switch the lights on), amber once armed, red on countdown.
+   PICTURE: a pale console with one dark window onto the reactor. COLOUR/TYPE: porcelain and cobalt by day; Red Hat for the console, Doto dot matrix for the fuse.
+   LAYOUT: procedure left, reactor window and the live control centre, ship state right; one column on phones. Left aligned except the reactor window.
+   a11y: text holds 4.5:1 on its panel in every lighting state; --edge gives controls a 3:1 boundary; state is carried by words and shape as well as colour. */
+:root{
+  --room:#DCE2E9; --panel:#F4F6F9; --inset:#E6EBF1; --ink:#141D29; --mute:#4F5F74; --line:#C2CBD6; --edge:#6D829D;
+  --accent:#1B49C9; --on-accent:#FFFFFF; --ok:#0A7959; --warn:#9B5B00; --crit:#C7261B; --on-crit:#FFFFFF;
+  --well:#0A111D; --glow:#BFD6FF;
+  --display:"Red Hat Display","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --body:"Red Hat Text","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --mono:"Red Hat Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --matrix:"Doto","Red Hat Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+body[data-light="night"]{--room:#101826;--panel:#172133;--inset:#111A29;--ink:#E7EDF6;--mute:#93A2B8;--line:#2D3A50;--edge:#5C7093;--accent:#74AAFF;--on-accent:#06142E;--ok:#3DD6A3;--warn:#FFB224;--crit:#FF6A5C;--on-crit:#1C0300;--glow:#BFD6FF;color-scheme:dark}
+body[data-light="amber"]{--room:#161B25;--panel:#1E2532;--inset:#161C27;--ink:#EEF1F6;--mute:#9AA7B8;--line:#364153;--edge:#5C6F8D;--accent:#FFB224;--on-accent:#1B1200;--ok:#3DD6A3;--warn:#FFB224;--crit:#FF6A5C;--on-crit:#1C0300;--glow:#FFC457;color-scheme:dark}
+body[data-light="red"]{--room:#17070A;--panel:#240C10;--inset:#1A080B;--ink:#FFECE8;--mute:#D09A93;--line:#57211F;--edge:#A73F3C;--accent:#FF4A38;--on-accent:#1C0300;--ok:#58D9AC;--warn:#FFB86B;--crit:#FF4A38;--on-crit:#1C0300;--glow:#FF5A47;color-scheme:dark}
+body[data-light="void"]{--room:#04060B;--panel:#0C111B;--inset:#070B12;--ink:#E9EEF5;--mute:#8A97AA;--line:#232C3B;--edge:#4D6181;--accent:#9DB7FF;--on-accent:#06102A;--ok:#58D9AC;--warn:#FFB86B;--crit:#FF6A5C;--on-crit:#1C0300;--glow:#9DB7FF;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--room);color:var(--ink);font:400 15px/1.45 var(--body);-webkit-font-smoothing:antialiased}
+body,.panel,.window-frame,.step-mark,.tag,.status,.bar,.slots span,.authcard,.orders-code{transition:background-color .9s ease,color .9s ease,border-color .9s ease}
+h1,h2,h3,h4,p,ol,ul,dl,dd,figure{margin:0;padding:0}
+ol,ul{list-style:none}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-light="night" data-stage="standby">
+
+<style>
+.shell{max-width:1320px;margin:0 auto;padding:14px clamp(16px,2.4vw,28px) 28px;display:grid;gap:14px}
+.top{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-right:auto}
+.brand h1{font:900 26px/1 var(--display);letter-spacing:-.01em}
+.brand p{color:var(--mute);font-size:14px}
+.status{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 10px;border-radius:16px;border:1px solid var(--line);background:var(--panel);font:700 13px var(--display)}
+.lamp{width:10px;height:10px;border-radius:50%;background:var(--ok)}
+body[data-stage="auth"] .lamp,body[data-stage="keys"] .lamp,body[data-stage="fuse"] .lamp,body[data-stage="interlocks"] .lamp{background:var(--warn);border-radius:2px}
+body[data-stage="countdown"] .lamp,body[data-stage="destroyed"] .lamp{background:var(--crit);border-radius:0;transform:rotate(45deg)}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.clock{font:500 13px var(--mono);color:var(--mute);font-variant-numeric:tabular-nums;margin-right:4px}
+.btn{height:36px;padding:0 14px;border-radius:9px;border:1px solid var(--edge);background:var(--panel);font:700 13px var(--display);cursor:pointer;transition:background-color .15s,border-color .15s,transform .08s}
+.btn:hover{border-color:var(--mute)}
+.btn:active{transform:translateY(1px)}
+.btn.toggle[aria-pressed="false"]{color:var(--mute);border-style:dashed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+</style>
+<div class="shell" id="shell">
+<header class="top">
+  <div class="brand">
+    <h1>Scuttle</h1>
+    <p>Self-destruct console, DSV Perihelion</p>
+  </div>
+  <div class="status" aria-live="polite"><span class="lamp" aria-hidden="true"></span><span id="statusText">Standing by</span></div>
+  <div class="tools">
+    <span class="clock"><span class="sr">Console clock </span><span id="clock">00:00</span></span>
+    <button class="btn toggle" id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+    <button class="btn toggle" id="voiceBtn" type="button" aria-pressed="true">Voice on</button>
+    <button class="btn" id="lightBtn" type="button">Day lighting</button>
+    <button class="btn" id="resetBtn" type="button">Reset</button>
+  </div>
+</header>
+
+<style>
+.console{display:grid;gap:14px;grid-template-columns:minmax(240px,286px) minmax(0,1fr) minmax(280px,328px);grid-template-areas:"rail core ship";align-items:start}
+.core{grid-area:core;display:grid;gap:14px;min-width:0}
+.rail{grid-area:rail;display:grid;gap:14px;min-width:0}
+.ship{grid-area:ship;display:grid;gap:14px;min-width:0}
+@media (max-width:1120px){.console{grid-template-columns:minmax(0,1fr) minmax(264px,320px);grid-template-areas:"core ship" "rail ship"}}
+@media (max-width:760px){.console{grid-template-columns:minmax(0,1fr);grid-template-areas:"core" "rail" "ship"}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.panel>h2{font:700 13px/1.2 var(--display);color:var(--mute);margin-bottom:12px}
+.rail .panel,.ship .panel{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 2px 4px}
+.rail .panel:first-child,.ship .panel:first-child{border-top:0;padding-top:4px}
+
+/* The one dark surface: a window onto the reactor. Its colours are fixed so the fuse reads the same in any lighting. */
+.window-frame{padding:8px;border-radius:22px;background:var(--panel);border:1px solid var(--line);container-type:inline-size}
+.window{position:relative;aspect-ratio:16/11;border-radius:15px;overflow:hidden;background:var(--well);color:#C9D5E6;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),inset 0 40px 90px rgba(0,0,0,.55)}
+@media (max-width:560px){.window{aspect-ratio:4/5}}
+.window canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;top:14px;font:500 12px/1.3 var(--mono);color:#93A3BA}
+.hud b{display:block;font:700 13px var(--display);color:#DCE5F2}
+.hud-l{left:16px}
+.hud-r{right:16px;text-align:right}
+.fuse{position:absolute;left:0;right:0;bottom:12px;text-align:center;pointer-events:none}
+.fuse-label{font:500 12px var(--mono);color:#93A3BA}
+.timer{font:900 44px/1 var(--matrix);font-size:clamp(32px,11cqw,68px);color:var(--glow);letter-spacing:.01em;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 22px color-mix(in srgb,var(--glow) 55%,transparent);transition:color .9s ease,opacity .4s}
+body:not([data-stage="countdown"]):not([data-stage="recalled"]):not([data-stage="destroyed"]) .timer{opacity:.72}
+.recall-line{font:500 12px var(--mono);color:#93A3BA;margin-top:2px}
+.recall-line[data-state="closed"]{color:#FF8A7A}
+.recall-line[data-state="recalled"]{color:#7FE3BF}
+@container (min-width:556px){
+  .window{aspect-ratio:2/1}
+  .window canvas{width:46%}
+  .fuse{left:46%;right:14px;bottom:auto;top:50%;transform:translateY(-50%)}
+  .timer{font-size:clamp(34px,8cqw,56px)}
+}
+body[data-light="red"]::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 140px 30px rgba(255,40,24,.34);animation:klaxon 2s ease-in-out infinite;z-index:5}
+@keyframes klaxon{0%,100%{opacity:.25}50%{opacity:1}}
+.shell.shake{animation:shake .12s linear infinite}
+@keyframes shake{0%{transform:translate(1px,0)}25%{transform:translate(-1px,1px)}50%{transform:translate(0,-1px)}75%{transform:translate(1px,1px)}100%{transform:translate(-1px,0)}}
+</style>
+<div class="console">
+<main class="core">
+  <section class="window-frame" aria-label="Reactor core">
+    <div class="window">
+      <canvas id="reactor" aria-hidden="true"></canvas>
+      <div class="hud hud-l"><b>Reactor core</b><span id="coreState">Containment stable</span></div>
+      <div class="hud hud-r"><b id="instabVal">6%</b><span>instability</span></div>
+      <div class="fuse">
+        <div class="fuse-label" id="fuseLabel">Fuse</div>
+        <div class="timer" id="timer" role="timer" aria-label="Time to core breach">T-01:00.00</div>
+        <div class="recall-line" id="recallLine" data-state="idle">Not armed</div>
+      </div>
+    </div>
+  </section>
+
+<style>
+.deck{min-height:292px}
+.deckpane{display:grid;gap:16px}
+.deck-copy h3{font:700 20px/1.2 var(--display);text-wrap:balance}
+.deck-copy h3:focus{outline:none}
+.deck-copy p{color:var(--mute);max-width:58ch;margin-top:4px}
+.hint{font-size:13px;color:var(--mute)}
+kbd{font:500 12px var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--inset)}
+.tag{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:11px;border:1px solid var(--line);font:700 12px var(--display);color:var(--mute);white-space:nowrap}
+.tag::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid currentColor}
+.tag[data-ok="true"]{color:var(--ok);border-color:var(--ok)}
+.tag[data-ok="true"]::before{background:currentColor}
+
+/* Step 1: guarded master arm */
+.armbay{display:grid;gap:10px;justify-items:start}
+.armswitch{position:relative;width:248px;height:104px;border-radius:14px;background:var(--inset);border:1px solid var(--line);display:grid;place-items:center;perspective:520px}
+.lever{position:relative;width:176px;height:64px;border-radius:32px;border:1px solid var(--edge);background:var(--panel);padding:0;cursor:pointer;transition:background-color .25s}
+.lever:disabled{cursor:not-allowed}
+.lever-knob{position:absolute;top:5px;left:5px;width:52px;height:52px;border-radius:50%;background:var(--ink);transition:transform .28s cubic-bezier(.3,1.5,.5,1),background-color .25s}
+.lever[aria-checked="true"]{background:var(--accent);border-color:var(--accent)}
+.lever[aria-checked="true"] .lever-knob{transform:translateX(112px);background:var(--on-accent)}
+.guard{position:absolute;inset:-1px;border-radius:14px;border:0;padding:0;cursor:pointer;background:repeating-linear-gradient(-45deg,#C7261B 0 14px,#141D29 14px 28px);transform-origin:50% 0;transition:transform .5s cubic-bezier(.3,1.3,.5,1),opacity .5s}
+.guard span{display:inline-block;padding:5px 12px;border-radius:14px;background:#141D29;color:#fff;font:700 13px var(--display)}
+.armswitch.open .guard span{opacity:0}
+.armswitch.open .guard{transform:rotateX(106deg);opacity:.3;pointer-events:none}
+.arm-legend{display:flex;justify-content:space-between;width:248px;font:500 12px var(--mono);color:var(--mute);margin-top:6px}
+
+/* Step 2: three authorizations */
+.auth{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.auth{grid-template-columns:minmax(0,1fr)}}
+.authcard{display:grid;gap:10px;align-content:start;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--inset);min-width:0}
+.authcard header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.authcard h4{font:700 14px/1.2 var(--display)}
+.slots{display:flex;gap:4px}
+.slots span{flex:1;min-width:0;height:34px;border-radius:6px;border:1px solid var(--edge);background:var(--panel);display:grid;place-items:center;font:500 17px var(--mono)}
+.slots span:nth-child(3){margin-right:6px}
+.slots.bad{animation:nope .32s}
+@keyframes nope{20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+.keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.key{height:38px;border-radius:8px;border:1px solid var(--edge);border-bottom-width:2px;background:var(--panel);font:500 15px var(--mono);cursor:pointer;transition:transform .06s,background-color .12s}
+.key:active{transform:translateY(1px);border-bottom-width:1px}
+.key.word{font:700 12px var(--display)}
+.key:disabled{opacity:.45;cursor:not-allowed}
+.palm{position:relative;width:100%;height:150px;border-radius:12px;border:1px solid var(--edge);background:var(--panel);overflow:hidden;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--p:0;padding:0;display:grid;place-items:center}
+.palm svg{width:92px;height:112px;stroke:var(--mute);fill:none;stroke-width:2;stroke-linecap:round}
+.palm::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--p)*100%);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.palm::after{content:"";position:absolute;left:0;right:0;top:calc(var(--p)*100%);height:2px;background:var(--accent);box-shadow:0 0 14px 2px var(--accent);opacity:0}
+.palm.holding::after{opacity:1}
+.palm.done svg{stroke:var(--ok)}
+.palm:disabled{cursor:default}
+.contact{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 22%,transparent);pointer-events:none}
+.readout{font:500 12px/1.4 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.cadence{display:flex;align-items:flex-end;gap:3px;height:20px}
+.cadence i{flex:1;height:2px;border-radius:2px;background:var(--mute);transition:height .15s}
+.src{font:700 11px/1.5 var(--display);padding:0 7px;border-radius:9px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.src[data-src="live"]{background:var(--ok);border-color:var(--ok);color:var(--panel)}
+.src:empty{visibility:hidden}
+.btn.small{height:30px;padding:0 10px;font-size:12px}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap}
+.voice canvas{width:100%;height:84px;display:block;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+input[type="range"]{width:100%;accent-color:var(--accent);margin:0;height:24px}
+
+/* Step 3: two keys */
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;max-width:520px}
+.keyswitch{display:grid;justify-items:center;gap:8px;background:none;border:0;padding:4px;border-radius:12px;cursor:pointer;font:700 14px var(--display)}
+.keyhole{width:92px;height:92px;border-radius:50%;border:1px solid var(--edge);background:var(--inset);display:grid;place-items:center;box-shadow:inset 0 0 0 8px var(--panel),inset 0 0 0 9px var(--line)}
+.keybit{position:relative;width:16px;height:54px;border-radius:8px;background:var(--ink);transition:transform .28s cubic-bezier(.3,1.5,.5,1),background-color .2s}
+.keybit::after{content:"";position:absolute;top:7px;left:5px;width:6px;height:6px;border-radius:50%;background:var(--inset)}
+.keyswitch.turned .keybit{transform:rotate(90deg);background:var(--accent)}
+.keylink{display:grid;gap:8px;text-align:center}
+.keywindow{height:4px;border-radius:2px;background:var(--edge);overflow:hidden}
+.keywindow i{display:block;height:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0)}
+.keywindow.running i{animation:drain 2s linear forwards}
+@keyframes drain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* Step 4: fuse */
+.fuseform{display:grid;gap:14px;max-width:520px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--edge);border-radius:10px;overflow:hidden;background:var(--inset)}
+.seg label{position:relative;display:grid;place-items:center;height:44px;font:700 14px var(--display);cursor:pointer;border-left:1px solid var(--line)}
+.seg label:first-of-type{border-left:0}
+.seg input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0}
+.seg label.on{background:var(--accent);color:var(--on-accent)}
+.seg label:focus-within{outline:2px solid var(--ink);outline-offset:-4px}
+.seg label.on:focus-within{outline-color:var(--on-accent)}
+.check{display:flex;align-items:center;gap:10px;cursor:pointer}
+.check input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+legend{padding:0;font-size:13px;color:var(--mute);margin-bottom:6px}
+
+/* Step 5: interlocks and commit */
+.locks{display:flex;gap:18px 24px;align-items:center;flex-wrap:wrap}
+.rods{display:grid;grid-template-columns:repeat(4,minmax(0,64px));gap:10px}
+.rod{position:relative;height:164px;border-radius:12px;border:1px solid var(--edge);background:var(--inset);padding:0;overflow:hidden;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--p:0}
+.rod-core{position:absolute;left:50%;bottom:36px;width:18px;height:112px;margin-left:-9px;border-radius:9px;background:var(--accent);background:linear-gradient(var(--accent),color-mix(in srgb,var(--accent) 35%,var(--inset)));transform:translateY(calc(var(--p)*-128%));box-shadow:0 0 calc(var(--p)*20px) var(--accent)}
+.rod-name{position:absolute;left:0;right:0;bottom:8px;font:700 15px var(--display);text-align:center}
+.rod.next{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.rod.out{cursor:default}
+.rod.out .rod-name{color:var(--mute)}
+.rod.refuse{animation:nope .32s}
+.order{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.order b{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;border:1px solid var(--line);font:700 13px var(--display);color:var(--ink)}
+.order b.now{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.order b.done{color:var(--mute);border-style:dashed}
+.commitwrap{display:grid;justify-items:center;gap:8px;width:168px;text-align:center}
+.commitbtn{position:relative;width:128px;height:128px;border-radius:50%;border:0;background:var(--crit);color:var(--on-crit);font:700 14px/1.2 var(--display);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding:0 18px}
+.commitbtn:disabled{background:var(--inset);color:var(--mute);cursor:not-allowed;box-shadow:inset 0 0 0 1px var(--line)}
+.commitbtn svg{position:absolute;inset:-9px;width:146px;height:146px;transform:rotate(-90deg);pointer-events:none}
+.commitbtn circle{fill:none;stroke:var(--ink);stroke-width:4;stroke-linecap:round;stroke-dasharray:440;stroke-dashoffset:440}
+
+/* Countdown: recall */
+.recall{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:560px){.recall{grid-template-columns:minmax(0,1fr)}}
+.recall-pad{display:grid;gap:8px}
+.recall-side{display:grid;gap:10px;justify-items:start}
+.pips{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+.pips i{width:10px;height:10px;border-radius:50%;background:var(--ok)}
+.pips i.spent{background:none;border:1.5px solid var(--crit)}
+
+/* Stations */
+.tabs{display:flex;gap:4px;margin:-4px -4px 14px;padding:4px;border-radius:11px;background:var(--inset);border:1px solid var(--line);overflow-x:auto;transition:background-color .9s ease,border-color .9s ease}
+.tabs button{position:relative;flex:1;min-width:max-content;height:34px;padding:0 12px;border-radius:8px;border:0;background:none;color:var(--mute);font:700 13px var(--display);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.tabs button:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:430px){.tabs button{padding:0 6px;font-size:12px}}
+.badge{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--crit);color:var(--on-crit);font:700 11px var(--display)}
+.helm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:560px){.helm{grid-template-columns:minmax(0,1fr)}}
+.nav{width:100%;aspect-ratio:1/1;display:block;border-radius:12px;border:1px solid var(--line);background:var(--inset);cursor:crosshair;touch-action:none}
+.helm-side{display:grid;gap:8px;min-width:0}
+.reads{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-bottom:4px}
+.reads dt{font-size:12px;color:var(--mute)}
+.reads dd{font:500 15px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.ctl span:last-child{font:500 13px var(--mono);color:var(--ink)}
+.powerbar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;font:500 13px var(--mono)}
+.systems{display:grid;gap:6px}
+.systems li{display:grid;grid-template-columns:minmax(0,1.2fr) auto auto;gap:6px 12px;align-items:center;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--inset)}
+.systems b{font:700 14px var(--display)}
+.systems small{display:block;font-size:12px;color:var(--mute);line-height:1.35}
+.systems li[data-state="tripped"]{border-color:var(--crit)}
+.systems li[data-state="tripped"] small{color:var(--crit)}
+.pips{display:flex;gap:3px}
+.pips i{width:16px;height:22px;border-radius:3px;border:1px solid var(--edge);background:var(--panel)}
+.pips i.on{background:var(--accent);border-color:var(--accent)}
+.stepper{display:flex;gap:4px}
+.stepper button{width:36px;height:36px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);font:500 18px/1 var(--mono);cursor:pointer}
+.stepper button:disabled{opacity:.4;cursor:not-allowed}
+.ops{display:grid;gap:6px}
+.ops li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--inset)}
+.ops b{font:700 14px var(--display)}
+.ops .hint{line-height:1.35}
+.ops .bar{display:block;margin-top:6px}
+.ops .bar i{transform:scaleX(0)}
+.ops .btn{min-width:132px}
+.btn.hold{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.subhead{font:700 13px var(--display);color:var(--mute);margin-top:2px}
+.incidents{display:grid;gap:6px}
+.incidents:focus{outline:none}
+.incidents li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 10px;border-radius:10px;border:1px solid var(--crit);background:var(--inset)}
+.incidents li.none{border-color:var(--line);border-style:dashed;color:var(--mute);font-size:13px;display:block}
+.incidents b{font:700 14px var(--display)}
+
+/* Debrief */
+.debrief{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px}
+.debrief dt{font-size:13px;color:var(--mute)}
+.debrief dd{font:700 18px/1.2 var(--display);font-variant-numeric:tabular-nums}
+</style>
+  <section class="panel deck" aria-label="Stations">
+    <div class="tabs" role="tablist" aria-label="Stations" id="tabs">
+      <button type="button" role="tab" id="tabbtn-destruct" data-tab="destruct" aria-selected="true">Destruct</button>
+      <button type="button" role="tab" id="tabbtn-helm" data-tab="helm" aria-selected="false" tabindex="-1">Helm</button>
+      <button type="button" role="tab" id="tabbtn-eng" data-tab="eng" aria-selected="false" tabindex="-1">Engineering</button>
+      <button type="button" role="tab" id="tabbtn-ops" data-tab="ops" aria-selected="false" tabindex="-1">Operations<span class="badge" id="opsBadge" hidden></span></button>
+    </div>
+    <div class="deckpane" id="deck-standby">
+      <div class="deck-copy">
+        <h3 tabindex="-1">Arm the console</h3>
+        <p>Lift the guard, then throw the master arm switch. Main lighting drops to emergency power once the console is armed.</p>
+      </div>
+      <div class="armbay">
+        <div>
+          <div class="armswitch" id="armswitch">
+            <button class="lever" id="armSwitch" type="button" role="switch" aria-checked="false" aria-label="Master arm" disabled><span class="lever-knob"></span></button>
+            <button class="guard" id="guard" type="button"><span>Lift guard</span></button>
+          </div>
+          <div class="arm-legend" aria-hidden="true"><span>Safe</span><span>Armed</span></div>
+        </div>
+        <p class="hint" id="armHint" role="status">The switch is locked under its guard.</p>
+      </div>
+    </div>
+
+    <div class="deckpane" id="deck-auth" hidden>
+      <div class="deck-copy">
+        <h3 tabindex="-1">Authorize the order</h3>
+        <p>Three officers confirm, each in a different way, in any order.</p>
+      </div>
+      <div class="auth">
+        <article class="authcard" id="auth-co">
+          <header><h4>Commanding officer</h4><span class="tag" id="tag-co">Waiting</span></header>
+          <div class="slots" id="coSlots" role="group" aria-label="Code entered"></div>
+          <div class="keypad" id="coPad"></div>
+          <div class="cadence" id="cadence" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <p class="readout" id="cadenceText">Keystroke cadence: waiting</p>
+          <p class="readout" id="coEcho" hidden></p>
+          <p class="hint" id="coHint" role="status">Key in the code from the sealed orders.</p>
+        </article>
+        <article class="authcard" id="auth-xo">
+          <header><h4>Executive officer</h4><span class="tag" id="tag-xo">Waiting</span></header>
+          <button class="palm" id="palm" type="button" aria-label="Palm scanner. Press and hold to scan.">
+            <svg viewBox="0 0 92 112" aria-hidden="true"><path d="M46 104c-20 0-34-15-34-36V40"/><path d="M46 104c20 0 34-15 34-36V34"/><path d="M24 62V22"/><path d="M35 58V12"/><path d="M46 58V8"/><path d="M57 58V12"/><path d="M68 62V20"/><path d="M30 78c4 8 10 12 16 12s12-4 16-12"/><path d="M36 72c3 5 6 7 10 7s7-2 10-7"/></svg>
+          </button>
+          <p class="readout" id="palmRead">Contacts 0, drift 0 px</p>
+          <p class="hint" id="palmHint" role="status">Press and hold until the scan finishes. Hold still. On a touch screen, three fingers scan faster.</p>
+        </article>
+        <article class="authcard voice" id="auth-ce">
+          <header><h4>Chief engineer</h4><span class="tag" id="tag-ce">Waiting</span></header>
+          <canvas id="voiceCanvas" aria-hidden="true"></canvas>
+          <div class="ctl"><span id="tuneLabel">Carrier</span><span id="matchVal">0% match</span></div>
+          <input type="range" id="tune" min="0" max="1000" value="80" step="5" aria-label="Voiceprint carrier" aria-valuetext="0% match">
+          <p class="hint" id="voiceHint" role="status">Tune until the two traces overlap, then hold still.</p>
+          <div class="btnrow"><button class="btn small" id="micBtn" type="button">Hum it instead</button><button class="btn small" id="toneBtn" type="button">Play the tone</button></div>
+        </article>
+      </div>
+    </div>
+
+    <div class="deckpane" id="deck-keys" hidden>
+      <div class="deck-copy">
+        <h3 tabindex="-1">Turn both keys</h3>
+        <p>The keys sit too far apart for one person. Turn both within two seconds of each other.</p>
+      </div>
+      <div class="keys">
+        <button class="keyswitch" id="keyA" type="button"><span class="keyhole"><span class="keybit"></span></span><span>Key A <kbd>Q</kbd></span></button>
+        <div class="keylink"><div class="keywindow" id="keyWindow"><i></i></div><p class="hint" id="keyHint" role="status">Neither key is turned.</p></div>
+        <button class="keyswitch" id="keyB" type="button"><span class="keyhole"><span class="keybit"></span></span><span>Key B <kbd>P</kbd></span></button>
+      </div>
+    </div>
+
+    <div class="deckpane" id="deck-fuse" hidden>
+      <div class="deck-copy">
+        <h3 tabindex="-1">Set the fuse</h3>
+        <p>Choose how long the crew has. Recall stays possible until ten seconds remain, whatever you pick.</p>
+      </div>
+      <form class="fuseform" id="fuseForm">
+        <fieldset>
+          <legend>Delay before core breach</legend>
+          <div class="seg">
+            <label><input type="radio" name="fuse" id="fuse30" value="30">30 s</label>
+            <label class="on"><input type="radio" name="fuse" id="fuse60" value="60" checked>1 min</label>
+            <label><input type="radio" name="fuse" id="fuse120" value="120">2 min</label>
+            <label><input type="radio" name="fuse" id="fuse300" value="300">5 min</label>
+          </div>
+        </fieldset>
+        <label class="check" for="audible"><input type="checkbox" id="audible" checked><span>Sound the klaxon and call the countdown aloud</span></label>
+        <div><button class="btn primary" type="submit" id="fuseBtn">Set fuse</button></div>
+      </form>
+    </div>
+
+    <div class="deckpane" id="deck-interlocks" hidden>
+      <div class="deck-copy">
+        <h3 tabindex="-1">Withdraw the interlocks</h3>
+        <p>Four rods hold the containment field shut. Press and hold each one to pull it, in the order shown. Then hold the commit button.</p>
+      </div>
+      <p class="order" id="order" aria-live="polite"></p>
+      <div class="locks">
+        <div class="rods" id="rods"></div>
+        <div class="commitwrap">
+          <button class="commitbtn" id="commit" type="button" disabled>
+            <svg viewBox="0 0 146 146" aria-hidden="true"><circle id="commitRing" cx="73" cy="73" r="70"/></svg>
+            <span id="commitText">Commit locked</span>
+          </button>
+          <p class="hint" id="commitHint" role="status">Unlocks when all four rods are out.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="deckpane" id="deck-countdown" hidden>
+      <div class="deck-copy">
+        <h3 tabindex="-1" id="recallTitle">Countdown running</h3>
+        <p>Key in the commanding officer's code to recall. The recall window closes at T&minus;10 s, and three wrong codes lock it early.</p>
+      </div>
+      <div class="recall">
+        <div class="recall-pad" id="recallPadWrap">
+          <div class="slots" id="recallSlots" role="group" aria-label="Recall code entered"></div>
+          <div class="keypad" id="recallPad"></div>
+        </div>
+        <div class="recall-side">
+          <div class="pips" id="pips" aria-live="polite"></div>
+          <p class="hint" id="recallHint" aria-live="polite">Recall is open.</p>
+          <p class="readout" id="recallEcho" hidden></p>
+          <button class="btn" id="silenceBtn" type="button" aria-pressed="false">Silence klaxon</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="deckpane" id="tab-helm" hidden>
+      <div class="deck-copy">
+        <h3 tabindex="-1">Helm</h3>
+        <p>Tethys Anchorage is 4 km off the bow with 3,180 people aboard. Put 50 km between it and this ship before the core goes. The tugs can only reach pods launched within 25 km.</p>
+      </div>
+      <div class="helm">
+        <canvas class="nav" id="nav" role="img" aria-label="Navigation plot. Click or drag to order a heading."></canvas>
+        <div class="helm-side">
+          <dl class="reads">
+            <div><dt>Range to anchorage</dt><dd id="navRange">4.0 km</dd></div>
+            <div><dt>Speed</dt><dd id="navSpeed">0 m/s</dd></div>
+            <div><dt>Heading</dt><dd id="navHeading">270&deg;</dd></div>
+            <div><dt>Acceleration</dt><dd id="navAcc">0 m/s&sup2;</dd></div>
+          </dl>
+          <label class="ctl" for="heading"><span>Ordered heading</span><span id="headingOut">270&deg;</span></label>
+          <input type="range" id="heading" min="0" max="359" step="1" value="270">
+          <label class="ctl" for="throttle"><span>Throttle</span><span id="throttleOut">0%</span></label>
+          <input type="range" id="throttle" min="0" max="100" step="5" value="0">
+          <div class="btnrow"><button class="btn small" id="awayBtn" type="button">Steer directly away</button><button class="btn small" id="stopBtn" type="button">All stop</button></div>
+          <p class="hint" id="helmHint" aria-live="polite">The bow points at the anchorage. Turning takes time.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="deckpane" id="tab-eng" hidden>
+      <div class="deck-copy">
+        <h3 tabindex="-1">Engineering</h3>
+        <p>The reactor gives ten units of power. Every unit you give one system comes out of another.</p>
+      </div>
+      <div class="powerbar"><span id="powerText">10 of 10 units in use</span><span class="bar" aria-hidden="true"><i id="powerFill"></i></span></div>
+      <ul class="systems" id="systems"></ul>
+      <p class="hint" id="powerHint" aria-live="polite"></p>
+    </div>
+
+    <div class="deckpane" id="tab-ops" hidden>
+      <div class="deck-copy">
+        <h3 tabindex="-1">Operations</h3>
+        <p>Get the crew off and leave nothing behind worth salvaging.</p>
+      </div>
+      <ul class="ops">
+        <li><div><b>General evacuation</b><p class="hint" id="evacState">Not sounded.</p></div><button class="btn" id="evacBtn" type="button">Sound evacuation</button></li>
+        <li><div><b>Distress call</b><p class="hint" id="distressState">Tells the anchorage to stand clear and send tugs.</p></div><button class="btn" id="distressBtn" type="button">Transmit</button></li>
+        <li><div><b>Computer core</b><p class="hint" id="purgeState">Navigation logs, codes and charts are still in memory.</p><span class="bar" aria-hidden="true"><i id="purgeFill"></i></span></div><button class="btn" id="purgeBtn" type="button">Start purge</button></li>
+        <li><div><b>Log buoy</b><p class="hint" id="buoyState">Carries the ship's record home.</p></div><button class="btn" id="buoyBtn" type="button">Launch buoy</button></li>
+        <li><div><b>Cargo</b><p class="hint" id="cargoState">Dropping it makes the ship lighter and the engines 15% stronger.</p></div><button class="btn hold" id="cargoBtn" type="button">Hold to jettison</button></li>
+      </ul>
+      <h4 class="subhead">Incidents</h4>
+      <ul class="incidents" id="incidents" tabindex="-1" aria-live="polite"></ul>
+    </div>
+
+    <div class="deckpane" id="deck-end" hidden>
+      <div class="deck-copy">
+        <h3 tabindex="-1" id="endTitle">Destruct recalled</h3>
+        <p id="endCopy"></p>
+      </div>
+      <dl class="debrief" id="debrief"></dl>
+      <div><button class="btn primary" type="button" id="againBtn">Reset console</button></div>
+    </div>
+  </section>
+</main>
+
+<style>
+.steps{display:grid;gap:2px;counter-reset:step}
+.steps li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:2px 10px;padding:8px;border-radius:10px;counter-increment:step}
+.step-mark{grid-row:span 2;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font:700 12px var(--display);color:var(--mute)}
+.step-mark::before{content:counter(step)}
+.steps b{font:700 14px/1.3 var(--display)}
+.steps small{font-size:13px;color:var(--mute);line-height:1.35}
+.steps li[data-state="current"]{background:var(--inset)}
+.steps li[data-state="current"] .step-mark{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.steps li[data-state="done"] .step-mark{border-color:var(--ok);color:var(--ok)}
+.steps li[data-state="done"] .step-mark::before{content:"\2713"}
+.steps li[data-state="todo"] b{color:var(--mute)}
+.orders p{font-size:13px;color:var(--mute)}
+.orders-code{margin:10px 0;padding:12px;border-radius:10px;border:1px dashed var(--line);background:var(--inset);font:500 24px/1 var(--mono);letter-spacing:.08em;text-align:center;font-variant-numeric:tabular-nums}
+.scanrow{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:center;margin:10px 0}
+.scope{width:104px;height:104px;border-radius:50%;border:1px solid var(--edge);background:var(--well);padding:0;overflow:hidden;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.scope:disabled{cursor:default}
+.scope canvas{width:100%;height:100%;display:block;border-radius:50%}
+.scanside{display:grid;gap:8px;justify-items:start}
+.meters{display:flex;gap:5px;flex-wrap:wrap}
+.meters li{font:700 11px/1.5 var(--display);padding:0 7px;border-radius:9px;border:1px solid var(--line);color:var(--mute)}
+.meters li[data-ok="true"]{border-color:var(--ok);color:var(--ok)}
+.meters li[data-ok="true"]::before{content:"\2713\00a0"}
+.bio{display:grid;gap:7px}
+.bio li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.bio .bv{font:500 12px var(--mono);color:var(--mute);text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ecg{width:100%;height:40px;display:block;margin:8px 0}
+.orders-code.sealed{color:transparent;background:repeating-linear-gradient(-45deg,var(--inset) 0 8px,var(--panel) 8px 16px);user-select:none}
+</style>
+<aside class="rail">
+  <section class="panel">
+    <h2>Procedure</h2>
+    <ol class="steps" id="steps">
+      <li data-step="standby"><span class="step-mark"></span><b>Arm the console</b><small>Guard up, master arm on.</small></li>
+      <li data-step="auth"><span class="step-mark"></span><b>Authorize the order</b><small>Retina, code, palm and voiceprint.</small></li>
+      <li data-step="keys"><span class="step-mark"></span><b>Turn both keys</b><small>Within two seconds.</small></li>
+      <li data-step="fuse"><span class="step-mark"></span><b>Set the fuse</b><small>30 seconds to 5 minutes.</small></li>
+      <li data-step="interlocks"><span class="step-mark"></span><b>Withdraw the interlocks</b><small>Four rods in order, then commit.</small></li>
+      <li data-step="countdown"><span class="step-mark"></span><b>Countdown</b><small>Recall closes at T&minus;10 s.</small></li>
+    </ol>
+  </section>
+  <section class="panel orders">
+    <h2>Sealed orders</h2>
+    <p>The commanding officer's destruct code, sealed to a retina scan. The same code recalls a running countdown.</p>
+    <div class="scanrow">
+      <button class="scope" id="scope" type="button" aria-label="Retina scanner. Press and hold to scan."><canvas id="scopeCanvas" aria-hidden="true"></canvas></button>
+      <div class="scanside">
+        <ul class="meters" id="eyeMeters" hidden><li id="mLight">Light</li><li id="mFocus">Focus</li><li id="mStill">Stillness</li></ul>
+        <p class="hint" id="scopeHint" aria-live="polite">Press and hold the scanner.</p>
+        <button class="btn small" id="camBtn" type="button">Use the camera</button>
+      </div>
+    </div>
+    <div class="orders-code sealed" id="ordersCode" tabindex="-1" aria-hidden="true">000 000</div>
+    <video id="camVideo" playsinline muted aria-hidden="true" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+  </section>
+  <section class="panel">
+    <h2>Operator biometrics</h2>
+    <ul class="bio">
+      <li><span>Retina</span><span class="bv" id="bioEye">Not scanned</span><span class="src" id="srcEye"></span></li>
+      <li><span>Key cadence</span><span class="bv" id="bioKeys">Not measured</span><span class="src" id="srcKeys"></span></li>
+      <li><span>Palm</span><span class="bv" id="bioPalm">Not scanned</span><span class="src" id="srcPalm"></span></li>
+      <li><span>Voiceprint</span><span class="bv" id="bioVoice">Not matched</span><span class="src" id="srcVoice"></span></li>
+      <li><span>Pulse</span><span class="bv" id="bioPulse">64 bpm</span><span class="src" data-src="emu">Emulated</span></li>
+    </ul>
+    <canvas class="ecg" id="ecg" aria-hidden="true"></canvas>
+    <p class="hint">Live readings come from this device's own sensors and stay on this page. Nothing is recorded or sent.</p>
+  </section>
+</aside>
+
+<style>
+.shipmap{width:100%;height:auto;display:block;margin-bottom:10px;overflow:visible}
+.shipmap .hull{fill:var(--inset);stroke:var(--ink);stroke-width:1.2;transition:fill .6s,stroke .9s}
+.shipmap .hull[data-state="evac"]{fill:color-mix(in srgb,var(--accent) 38%,var(--inset))}
+.shipmap .hull[data-state="clear"]{fill:var(--panel);stroke:var(--mute);stroke-dasharray:3 3}
+.shipmap .band{fill:none;stroke:var(--inset);stroke-width:7;transition:stroke .6s}
+.shipmap .band[data-state="evac"]{stroke:color-mix(in srgb,var(--accent) 38%,var(--inset))}
+.shipmap .band[data-state="clear"]{stroke:var(--panel)}
+.shipmap .thin{stroke:var(--ink);stroke-width:1.2;fill:none;transition:stroke .9s}
+.shipmap .pod{fill:var(--ink);transition:transform 2.4s cubic-bezier(.2,.6,.3,1),opacity 2.4s ease-in,fill .9s}
+.shipmap .pod.away{opacity:0}
+.sections{display:grid;gap:6px}
+.sections li{display:grid;grid-template-columns:minmax(0,1fr) 64px 34px;gap:8px;align-items:center;font-size:13px}
+.bar{height:6px;border-radius:3px;background:var(--inset);overflow:hidden;border:1px solid var(--edge)}
+.bar i{display:block;height:100%;background:var(--ink);transform-origin:0 50%;transition:transform .3s linear,background-color .9s}
+.sections .n{font:500 13px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.sections li[data-state="clear"]{color:var(--mute)}
+.totals{display:flex;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.totals b{color:var(--ink);font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.objs{display:grid;gap:7px}
+.objs li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.objs .bv{font:500 12px var(--mono);color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.obj-mark{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--mute);display:grid;place-items:center;font:700 10px/1 var(--display)}
+.objs li[data-state="done"] .obj-mark{border-color:var(--ok);background:var(--ok);color:var(--panel)}
+.objs li[data-state="done"] .obj-mark::before{content:"\2713"}
+.objs li[data-state="bad"] .obj-mark{border-color:var(--crit);border-radius:2px;color:var(--crit)}
+.objs li[data-state="bad"] .obj-mark::before{content:"\00d7"}
+.tele{display:grid;gap:8px}
+.tele li{display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:10px;align-items:center;font-size:13px}
+.tele .v{font:500 13px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tele .v::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px}
+.tele li[data-level="warn"] .v::before{background:var(--warn);border-radius:1px}
+.tele li[data-level="crit"] .v::before{background:var(--crit);border-radius:0;transform:rotate(45deg)}
+.tele canvas{width:84px;height:24px;display:block}
+.log{display:grid;gap:5px;max-height:216px;overflow-y:auto;font-size:13px;line-height:1.35;overscroll-behavior:contain}
+.log li{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px}
+.log time{font:400 12px/1.5 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.log li[data-kind="crit"] span{color:var(--crit)}
+.log li[data-kind="ok"] span{color:var(--ok)}
+.foot{font-size:13px;color:var(--mute)}
+</style>
+<aside class="ship">
+  <section class="panel">
+    <h2>Ship and crew</h2>
+    <svg class="shipmap" id="shipmap" viewBox="0 0 320 124" role="img" aria-label="Plan view of the DSV Perihelion with twelve escape pods">
+      <line class="thin" x1="34" y1="62" x2="266" y2="62"/>
+      <polygon class="hull" data-sec="reactor" points="30,34 62,46 62,78 30,90 22,78 22,46"/>
+      <polygon class="thin" points="36,30 58,6 66,6 52,34"/>
+      <polygon class="thin" points="36,94 58,118 66,118 52,90"/>
+      <circle class="hull" data-sec="reactor" cx="44" cy="62" r="9"/>
+      <rect class="hull" data-sec="eng" x="70" y="46" width="44" height="32" rx="4"/>
+      <g data-sec-group="hangar">
+        <rect class="hull" data-sec="hangar" x="124" y="38" width="16" height="18" rx="2"/><rect class="hull" data-sec="hangar" x="144" y="38" width="16" height="18" rx="2"/>
+        <rect class="hull" data-sec="hangar" x="124" y="68" width="16" height="18" rx="2"/><rect class="hull" data-sec="hangar" x="144" y="68" width="16" height="18" rx="2"/>
+      </g>
+      <circle class="band" data-sec="ring" cx="210" cy="62" r="34"/>
+      <circle class="thin" cx="210" cy="62" r="30.5"/><circle class="thin" cx="210" cy="62" r="37.5"/>
+      <line class="thin" x1="210" y1="31" x2="210" y2="93"/>
+      <circle class="hull" data-sec="ring" cx="210" cy="62" r="7"/>
+      <rect class="hull" data-sec="bridge" x="262" y="50" width="36" height="24" rx="10"/>
+      <line class="thin" x1="298" y1="62" x2="312" y2="62"/>
+      <g id="pods"></g>
+    </svg>
+    <ul class="sections" id="sections"></ul>
+    <div class="totals"><span>Aboard <b id="aboard">412</b></span><span>Pods away <b id="podsAway">0 of 12</b></span></div>
+  </section>
+  <section class="panel">
+    <h2>Objectives</h2>
+    <ul class="objs" id="objs">
+      <li><span class="obj-mark" aria-hidden="true"></span><span>Crew away, within reach of the tugs</span><span class="bv" id="obj0">0 of 412</span></li>
+      <li><span class="obj-mark" aria-hidden="true"></span><span>50 km clear of the anchorage</span><span class="bv" id="obj1">4.0 km</span></li>
+      <li><span class="obj-mark" aria-hidden="true"></span><span>Computer core purged</span><span class="bv" id="obj2">Not started</span></li>
+      <li><span class="obj-mark" aria-hidden="true"></span><span>Log buoy away</span><span class="bv" id="obj3">Aboard</span></li>
+      <li><span class="obj-mark" aria-hidden="true"></span><span>Anchorage warned</span><span class="bv" id="obj4">Not sent</span></li>
+    </ul>
+  </section>
+  <section class="panel">
+    <h2>Reactor telemetry</h2>
+    <ul class="tele" id="tele">
+      <li data-level="ok"><span>Core temperature</span><span class="v" id="tv0">148 MK</span><canvas id="ts0" aria-hidden="true"></canvas></li>
+      <li data-level="ok"><span>Containment field</span><span class="v" id="tv1">100%</span><canvas id="ts1" aria-hidden="true"></canvas></li>
+      <li data-level="ok"><span>Coolant pressure</span><span class="v" id="tv2">212 bar</span><canvas id="ts2" aria-hidden="true"></canvas></li>
+      <li data-level="ok"><span>Neutron flux</span><span class="v" id="tv3">1.0&times;</span><canvas id="ts3" aria-hidden="true"></canvas></li>
+    </ul>
+  </section>
+  <section class="panel">
+    <h2>Event log</h2>
+    <ol class="log" id="log" role="log" aria-label="Event log" tabindex="0"></ol>
+  </section>
+</aside>
+</div>
+<p class="foot">A simulator. The ship, its crew and its codes are invented, and nothing here does anything outside this page. Sound starts with your first click.</p>
+</div>
+
+<style>
+.aftermath{position:fixed;inset:0;z-index:20;background:#04060B;display:grid;align-items:end;justify-items:start;padding:clamp(20px,5vw,56px);overflow:auto}
+.aftermath canvas{position:fixed;inset:0;width:100%;height:100%}
+.aftercard{position:relative;max-width:760px;width:100%;display:grid;gap:16px;opacity:0;transform:translateY(8px);transition:opacity 1.2s ease,transform 1.2s ease;color:#E9EEF5;text-shadow:0 1px 12px #04060B}
+.aftercard.show{opacity:1;transform:none}
+.aftercard h2{font:900 34px/1.05 var(--matrix);font-size:clamp(30px,5.4vw,58px);color:#E9EEF5;margin:0;text-wrap:balance}
+.aftercard h2:focus{outline:none}
+.aftercard p{color:#A9B5C7;max-width:56ch}
+.aftercard .debrief dt{color:#A9B5C7}
+.aftercard .btn{text-shadow:none}
+</style>
+<div class="aftermath" id="aftermath" hidden>
+  <canvas id="blast" aria-hidden="true"></canvas>
+  <section class="aftercard" id="aftercard" role="dialog" aria-modal="true" aria-labelledby="afterTitle">
+    <h2 id="afterTitle" tabindex="-1">The Perihelion is gone</h2>
+    <p id="afterCopy"></p>
+    <dl class="debrief" id="afterDebrief"></dl>
+    <div><button class="btn primary" type="button" id="afterBtn">Reset console</button></div>
+  </section>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
