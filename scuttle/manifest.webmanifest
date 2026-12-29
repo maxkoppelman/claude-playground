@@ -1,0 +1,16 @@
+{
+  "name": "Scuttle \u2014 Self-destruct console",
+  "short_name": "Scuttle",
+  "description": "Scuttle a starship properly: evacuate, fly clear, then run the self-destruct sequence.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0A111D",
+  "theme_color": "#0A111D",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

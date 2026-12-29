@@ -100,3 +100,24 @@ Drop in PDFs, Markdown, text or Word files and Corpus splits them into passages,
 - **Try an example:** eleven Federalist Papers with the work already done, so it opens instantly.
 
 The model is [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2) (22.7M parameters, Apache-2.0), run with transformers.js on WebGPU where available and WebAssembly otherwise. It is downloaded once from huggingface.co (about 30 MB, or 52 MB for the faster WebGPU version) and cached; that download is the only request Corpus makes off the device. See `corpus/README.md`.
+
+## Scuttle — scuttle a starship properly (`scuttle/`)
+
+A ship-management game built around a self-destruct sequence, on a starship that does not exist. The DSV Perihelion is holding 4 km off Tethys Anchorage with 412 crew aboard and orders to scuttle. It is an original console that borrows the genre's habits (several officers must agree, two keys sit too far apart for one person, there is a point after which nobody can stop it) without copying any one film's design. The room lighting is the state: night watch at rest, amber once the console is armed, red during the countdown.
+
+- **The orders:** get the crew off while the tugs can still reach their pods (within 25 km), put 50 km between the ship and the anchorage, purge the computer core, launch the log buoy, warn the anchorage, then scuttle. The ending grades you against all five.
+- **Destruct:** lift the guard and throw the master arm switch, pass three authorizations, turn both keys within two seconds, set the fuse (30 seconds to 5 minutes, audible or silent), press and hold the four reactor interlocks in the order shown, then hold the commit button. Key in the commanding officer's code to recall. Recall closes at T−10 s, and three wrong codes lock it early.
+- **Helm:** a live navigation plot with the tug and blast rings. Order a heading by dragging on the plot or with the slider, set the throttle, and the ship turns at 14° a second and accelerates for real. It keeps burning after the bridge crew have left.
+- **Engineering:** ten units of reactor power between engines, pod launch rails, life support, computer core, comms and sensors. Life support has to carry whoever is still aboard; everything you give the engines comes out of something else.
+- **Operations:** sound the evacuation, send the distress call, start the core purge, launch the buoy, jettison cargo, and deal with incidents as they come: jammed pod clamps, corridor fires, tripped breakers.
+- **Biometrics, some of them real:** each reading is marked live or emulated.
+  - *Retina* opens the sealed orders that hold the code. Press and hold for an emulated scan, or use the camera, which checks light, focus and stillness. It cannot tell whose eye it is.
+  - *Keystroke cadence* is timed as the code is typed, and compared with the rhythm of whoever types the recall code.
+  - *Palm* reads real pointer contacts and fails the scan if the hand drifts more than 18 px. Three fingers on a touch screen scan faster.
+  - *Voiceprint* is a slider, or hum the tone into the microphone and the page tracks the pitch of your voice (any octave counts).
+  - *Pulse* is emulated.
+- **Sound** is synthesised with Web Audio; nothing is loaded. **Voice** uses the browser's speech synthesis where it has one.
+- **Privacy:** camera and microphone are asked for only when you choose them, are processed in the page, and are released as soon as the scan ends. Nothing is recorded or sent.
+- **Keyboard and assistive tech:** everything works without a pointer. Number keys fill the active keypad, Q and P turn the keys, Space or Enter held down does a press and hold, and a screen reader's click completes a hold on its own.
+
+The physics is a toy (no fuel, no gravity) and nothing here models anything real. Reduced-motion settings calm the reactor and remove the shake and flash. "Day lighting" in the header swaps the resting palette for a pale one.
